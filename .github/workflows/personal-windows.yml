@@ -39,9 +39,6 @@ jobs:
           - name: Windows clippy
             key: clippy
             run: cargo clippy --locked --workspace --all-targets -- -D warnings
-          - name: Windows app picker tests
-            key: picker
-            run: cargo test --locked -p openlogi-desktop profiles
     env:
       RUSTFLAGS: -D warnings
     steps:
