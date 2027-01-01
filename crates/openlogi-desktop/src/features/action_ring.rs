@@ -2,6 +2,7 @@
 
 mod action_icons;
 mod editor;
+mod photoshop;
 
 use crate::ui::theme::FocusRingStyle as _;
 use gpui::{
@@ -25,7 +26,7 @@ use openlogi_core::binding::{
 use openlogi_ui::action_icons::RING_CANCEL_ICON;
 
 use self::action_icons::action_icon_path;
-use self::editor::{PowerUserInputs, action_library};
+use self::editor::{LibraryProfile, PowerUserInputs, SelectedSlot, action_library};
 use crate::features::keyboard::editors::{PowerUserKind, text_editor_placeholder};
 use crate::state::{AppState, StateEvent};
 use crate::ui::action::localized_action_label;
@@ -115,6 +116,7 @@ impl Render for ActionRingPanel {
         let pal = theme::palette(cx);
         let (ring, layout) = action_ring_editor_state(cx);
         let haptics_supported = current_device_supports_haptics(cx);
+        let profile = LibraryProfile::open(cx);
         let application_input = editor_input(
             &mut self.application_input,
             tr!("action_ring.application_folder_path_or_url"),
@@ -170,11 +172,14 @@ impl Render for ActionRingPanel {
                             .child(ring_switches(&ring, haptics_supported, pal, cx)),
                     )
                     .child(action_library(
-                        self.selected_slot,
-                        layout.slots.get(&self.selected_slot),
+                        SelectedSlot {
+                            slot: self.selected_slot,
+                            entry: layout.slots.get(&self.selected_slot),
+                        },
                         &application_input,
                         &shortcut_input,
                         &power_user,
+                        profile,
                         &self.library_scroll,
                         pal,
                     )),

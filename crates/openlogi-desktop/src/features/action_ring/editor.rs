@@ -16,13 +16,13 @@ use openlogi_core::binding::{
 };
 
 use super::action_icons::action_icon_path;
+use super::{entry_caption, photoshop};
 use crate::features::binding_editor::{
     ActionOffer, PickFn, WorkflowScope, action_rows_with, add_field_editor, application_editor,
     editor_section, workflow_button,
 };
 use crate::features::keyboard::editors::{PowerUserKind, TextEditorKind};
 use crate::state::AppState;
-use crate::ui::action::localized_action_label;
 use crate::ui::components::{LIST_FADE_H, list_fade};
 use crate::ui::theme::{Palette, Typography as _};
 
@@ -52,19 +52,77 @@ impl PowerUserInputs {
     }
 }
 
+/// What the open profile adds to the library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum LibraryProfile {
+    /// The default layout, which applies to every application.
+    Default,
+    /// A profile of an application without functions of its own.
+    OtherApp,
+    /// A Photoshop profile, and whether it has a saved layout.
+    Photoshop { saved: bool },
+}
+
+impl LibraryProfile {
+    pub(super) fn open(cx: &gpui::App) -> Self {
+        let Some(state) = AppState::try_read(cx) else {
+            return Self::Default;
+        };
+        match state.editing_action_ring_app() {
+            None => Self::Default,
+            Some(app) if photoshop::is_photoshop_profile(app, state.app_aliases()) => {
+                Self::Photoshop {
+                    saved: state.action_ring_layout_is_saved(),
+                }
+            }
+            Some(_) => Self::OtherApp,
+        }
+    }
+
+    fn section(
+        self,
+        slot: ActionRingSlot,
+        current: Option<&ActionRingEntry>,
+        power_user: &PowerUserInputs,
+        pal: Palette,
+    ) -> Option<gpui::Div> {
+        match self {
+            Self::Default => Some(photoshop::profile_hint(pal)),
+            Self::OtherApp => None,
+            Self::Photoshop { saved } => {
+                let on_validation = power_user.on_validation.clone();
+                let on_picked: Rc<dyn Fn(&mut gpui::App)> =
+                    Rc::new(move |cx| on_validation(None, cx));
+                Some(photoshop::function_sections(
+                    slot, current, saved, &on_picked, pal,
+                ))
+            }
+        }
+    }
+}
+
+/// The slot being edited and what it holds.
+#[derive(Clone, Copy)]
+pub(super) struct SelectedSlot<'a> {
+    pub(super) slot: ActionRingSlot,
+    pub(super) entry: Option<&'a ActionRingEntry>,
+}
+
 pub(super) fn action_library(
-    slot: ActionRingSlot,
-    current: Option<&ActionRingEntry>,
+    selected: SelectedSlot<'_>,
     application_input: &Entity<InputState>,
     shortcut_input: &Entity<InputState>,
     power_user: &PowerUserInputs,
+    profile: LibraryProfile,
     library_scroll: &ScrollHandle,
     pal: Palette,
 ) -> impl IntoElement {
+    let SelectedSlot {
+        slot,
+        entry: current,
+    } = selected;
     let current_action = current.map(ActionRingEntry::action).cloned();
-    let current_label = current_action
-        .as_ref()
-        .map_or_else(|| tr!("action_ring.empty_slot"), localized_action_label);
+    let current_label = current.map_or_else(|| tr!("action_ring.empty_slot"), entry_caption);
 
     v_flex()
         .debug_selector(|| "ring-slot-editor".into())
@@ -107,6 +165,8 @@ pub(super) fn action_library(
             v_flex()
                 .p_1p5()
                 .pb(px(LIST_FADE_H))
+                // Above the icons, which fill more than one screen of the list.
+                .children(profile.section(slot, current, power_user, pal))
                 .when_some(current_action.as_ref(), |library, action| {
                     library.child(icon_editor(
                         slot,
@@ -326,7 +386,17 @@ fn commit_action(slot: ActionRingSlot, action: Action, cx: &mut gpui::App) {
     let Ok(action) = RingAction::new(action) else {
         return;
     };
-    commit_slot(slot, Some(action), cx);
+    let current = AppState::try_read(cx)
+        .and_then(|state| state.current_action_ring_layout().slots.remove(&slot));
+    match current {
+        Some(current) => {
+            let entry = photoshop::replacement(&current, action);
+            AppState::apply(cx, |state| {
+                state.commit_action_ring_entries([(slot, entry)])
+            });
+        }
+        None => commit_slot(slot, Some(action), cx),
+    }
 }
 
 fn commit_slot(slot: ActionRingSlot, action: Option<RingAction>, cx: &mut gpui::App) {
@@ -360,11 +430,14 @@ mod tests {
         fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let cut = RingAction::new(Action::Cut).expect("Cut is a ring action");
             h_flex().w(px(640.0)).items_start().child(action_library(
-                ActionRingSlot::Top,
-                Some(&ActionRingEntry::new(cut)),
+                SelectedSlot {
+                    slot: ActionRingSlot::Top,
+                    entry: Some(&ActionRingEntry::new(cut)),
+                },
                 &self.application,
                 &self.shortcut,
                 &self.power_user,
+                LibraryProfile::Default,
                 &self.library_scroll,
                 theme::palette(cx),
             ))

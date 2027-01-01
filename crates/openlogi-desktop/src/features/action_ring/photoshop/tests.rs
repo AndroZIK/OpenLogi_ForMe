@@ -1,0 +1,226 @@
+use std::collections::{BTreeMap, HashSet};
+
+use gpui::{AppContext as _, Modifiers, TestAppContext, VisualTestContext, px, size};
+use openlogi_core::config::Config;
+
+use super::*;
+use crate::features::action_ring::ActionRingPanel;
+
+const PHOTOSHOP: &str = r"c:\program files\adobe\adobe photoshop 2026\photoshop.exe";
+
+fn ring_action(action: Action) -> RingAction {
+    RingAction::new(action).expect("a valid ring action")
+}
+
+#[test]
+fn every_function_is_a_distinct_named_shortcut() {
+    let mut chords = HashSet::new();
+    let mut names = HashSet::new();
+    for function in functions() {
+        assert!(chords.insert(function.action()), "{function:?}");
+        assert!(names.insert(function.name_key), "{function:?}");
+        assert_ne!(
+            rust_i18n::t!(function.name_key, locale = "en"),
+            function.name_key,
+            "{function:?} has no name"
+        );
+    }
+}
+
+#[test]
+fn a_stored_function_survives_the_config_file_and_a_language_change() {
+    for function in functions() {
+        let russian = rust_i18n::t!(function.name_key, locale = "ru").into_owned();
+        let entry = ActionRingEntry::presented(
+            ring_action(function.action()),
+            Some(function.icon),
+            Some(russian),
+        );
+        let text = toml::to_string(&entry).expect("serializes");
+        let read: ActionRingEntry = toml::from_str(&text).expect("deserializes");
+        assert_eq!(read, entry);
+        assert_eq!(function_of(&read), Some(function));
+    }
+}
+
+#[test]
+fn replacing_a_function_drops_its_name_and_icon() {
+    let replaced = replacement(&NEW_LAYER.entry(), ring_action(Action::Copy));
+    assert_eq!(replaced, ActionRingEntry::new(ring_action(Action::Copy)));
+
+    // An icon the user chose for the slot is theirs.
+    let (_, _, label) = NEW_LAYER.entry().into_parts();
+    let restyled = ActionRingEntry::presented(
+        ring_action(NEW_LAYER.action()),
+        Some(ActionRingIcon::Heart),
+        label,
+    );
+    let replaced = replacement(&restyled, ring_action(Action::Copy));
+    assert_eq!(replaced.custom_icon(), Some(ActionRingIcon::Heart));
+    assert_eq!(replaced.custom_label(), None);
+}
+
+#[test]
+fn replacing_a_hand_named_shortcut_keeps_its_name_and_icon() {
+    let own = ActionRingEntry::presented(
+        ring_action(NEW_LAYER.action()),
+        Some(ActionRingIcon::Star),
+        Some("My layer".into()),
+    );
+    let replaced = replacement(&own, ring_action(Action::Copy));
+    assert_eq!(replaced.custom_icon(), Some(ActionRingIcon::Star));
+    assert_eq!(replaced.custom_label(), Some("My layer"));
+}
+
+#[test]
+fn only_photoshop_itself_is_a_photoshop_profile() {
+    #[derive(serde::Deserialize)]
+    struct Apps {
+        apps: AppAliases,
+    }
+    let Apps { apps } = toml::from_str(concat!(
+        "[apps.editor]\n",
+        "macos = \"com.adobe.Photoshop\"\nlinux = \"photoshop.exe\"\n",
+        "windows = \"c:\\\\ps\\\\photoshop.exe\"\n",
+    ))
+    .expect("alias table");
+    for key in [
+        PHOTOSHOP,
+        r"D:\Adobe\Photoshop.exe",
+        "exe:photoshop.exe",
+        "com.adobe.Photoshop",
+        "app:editor",
+    ] {
+        assert!(is_photoshop_profile(&key.into(), &apps), "{key}");
+    }
+    for key in [
+        r"c:\program files\adobe\adobe photoshop 2026\sniffer.exe",
+        r"c:\photoshop.exe\other.exe",
+        "exe:photoshopelements.exe",
+        "com.apple.Safari",
+    ] {
+        assert!(!is_photoshop_profile(&key.into(), &apps), "{key}");
+    }
+}
+
+fn draw(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+fn open_panel(cx: &mut TestAppContext) -> &mut VisualTestContext {
+    cx.update(gpui_kit::init);
+    cx.update(|cx| {
+        let state = cx.new(|_| {
+            crate::state::tests::state_with_inventory(
+                Config::default(),
+                &[crate::state::tests::direct_inventory(
+                    [0xa3, 0x93, 0xca, 0xe0].into(),
+                )],
+            )
+            .0
+        });
+        AppState::set_global(state, cx);
+    });
+    let (_, cx) = cx.add_window_view(|_, cx| ActionRingPanel::new(cx));
+    cx.simulate_resize(size(px(1200.), px(1000.)));
+    draw(cx);
+    cx
+}
+
+fn open_profile(app: &str, cx: &mut VisualTestContext) {
+    cx.update(|_, cx| {
+        AppState::apply(cx, |state| {
+            state.set_editing_action_ring_app(Some(app.into()))
+        });
+    });
+    draw(cx);
+}
+
+/// Scrolls the library until `selector` can be clicked, then clicks it.
+fn click(selector: &'static str, cx: &mut VisualTestContext) {
+    let editor = cx.debug_bounds("ring-slot-editor").expect("the editor");
+    let target = cx
+        .debug_bounds(selector)
+        .unwrap_or_else(|| panic!("{selector} is offered"));
+    cx.simulate_event(gpui::ScrollEvent {
+        position: editor.center(),
+        delta: gpui::ScrollDelta::Pixels(gpui::point(
+            px(0.),
+            editor.center().y - target.center().y,
+        )),
+        ..Default::default()
+    });
+    draw(cx);
+    let target = cx.debug_bounds(selector).expect("still drawn");
+    cx.simulate_click(target.center(), Modifiers::none());
+    draw(cx);
+}
+
+fn slots(cx: &mut VisualTestContext) -> BTreeMap<ActionRingSlot, ActionRingEntry> {
+    cx.update(|_, cx| {
+        AppState::try_read(cx)
+            .expect("state")
+            .current_action_ring()
+            .per_app
+            .get(PHOTOSHOP)
+            .expect("the Photoshop profile is saved")
+            .slots
+            .clone()
+    })
+}
+
+#[gpui::test]
+fn functions_are_offered_in_a_photoshop_profile_only(cx: &mut TestAppContext) {
+    let _locale = crate::services::i18n::LOCALE_LOCK.lock().unwrap();
+    let cx = open_panel(cx);
+    assert!(cx.debug_bounds("ring-photoshop.new_layer").is_none());
+    open_profile(r"c:\tools\other.exe", cx);
+    assert!(cx.debug_bounds("ring-photoshop.new_layer").is_none());
+    open_profile(PHOTOSHOP, cx);
+    assert!(cx.debug_bounds("ring-photoshop.new_layer").is_some());
+}
+
+#[gpui::test]
+fn picking_a_function_fills_the_slot_and_another_action_replaces_it(cx: &mut TestAppContext) {
+    let _locale = crate::services::i18n::LOCALE_LOCK.lock().unwrap();
+    let cx = open_panel(cx);
+    open_profile(PHOTOSHOP, cx);
+
+    click("ring-photoshop.merge_down", cx);
+    let saved = slots(cx);
+    let top = &saved[&ActionRingSlot::Top];
+    assert_eq!(
+        function_of(top).map(|f| f.name_key),
+        Some("photoshop.merge_down")
+    );
+    assert_eq!(top.custom_icon(), Some(ActionRingIcon::Merge));
+    cx.update(|_, cx| {
+        let ring = AppState::try_read(cx).expect("state").current_action_ring();
+        assert_eq!(
+            ring.default.slots[&ActionRingSlot::Top].action(),
+            &Action::Cut,
+            "the default ring is untouched"
+        );
+    });
+
+    click("ring-action-Copy", cx);
+    assert_eq!(
+        slots(cx)[&ActionRingSlot::Top],
+        ActionRingEntry::new(ring_action(Action::Copy))
+    );
+}
+
+#[gpui::test]
+fn the_starter_set_fills_a_new_profile_and_is_then_withdrawn(cx: &mut TestAppContext) {
+    let _locale = crate::services::i18n::LOCALE_LOCK.lock().unwrap();
+    let cx = open_panel(cx);
+    open_profile(PHOTOSHOP, cx);
+
+    click("ring-photoshop-starter-set", cx);
+    let saved = slots(cx);
+    assert_eq!(saved.len(), ActionRingSlot::ALL.len());
+    assert_eq!(saved[&ActionRingSlot::Left].action(), &Action::Undo);
+    assert_eq!(saved[&ActionRingSlot::Top], NEW_LAYER.entry());
+    assert!(cx.debug_bounds("ring-photoshop-starter-set").is_none());
+}

@@ -1,6 +1,7 @@
 use openlogi_core::app::AppProfileKey;
 use openlogi_core::binding::{
-    ActionRingConfig, ActionRingIcon, ActionRingLayout, ActionRingSize, ActionRingSlot, RingAction,
+    ActionRingConfig, ActionRingEntry, ActionRingIcon, ActionRingLayout, ActionRingSize,
+    ActionRingSlot, RingAction,
 };
 
 use super::events::StateEvents;
@@ -64,6 +65,25 @@ impl AppState {
         self.edit_action_ring_layout("Actions Ring slot", |layout| {
             layout.set_action(slot, action);
         })
+    }
+
+    /// Fill slots of the open layout, each with its own icon and label. One
+    /// call is one save, however many slots it fills.
+    pub fn commit_action_ring_entries(
+        &mut self,
+        entries: impl IntoIterator<Item = (ActionRingSlot, ActionRingEntry)>,
+    ) -> StateEvents {
+        self.edit_action_ring_layout("Actions Ring slots", |layout| {
+            layout.slots.extend(entries);
+        })
+    }
+
+    /// Whether the open layout has been saved, rather than standing in for a
+    /// profile that has none yet.
+    #[must_use]
+    pub fn action_ring_layout_is_saved(&self) -> bool {
+        self.editing_action_ring_app()
+            .is_none_or(|app| self.current_action_ring().per_app.contains_key(app))
     }
 
     /// `None` restores the action-derived icon.

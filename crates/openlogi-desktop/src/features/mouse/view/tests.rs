@@ -325,7 +325,7 @@ fn record_fills_the_custom_shortcut_from_the_next_key_press(cx: &mut TestAppCont
     );
 
     click_picker_control(cx, "inspector-action-custom-shortcut-record");
-    press(cx, "f21");
+    press(cx, "f25");
     view.read_with(cx, |view, _| {
         assert_eq!(picker_drafts(view).invalid.shortcut, Some(Unrecognized));
     });
@@ -364,6 +364,50 @@ fn record_fills_the_custom_shortcut_from_the_next_key_press(cx: &mut TestAppCont
         cx,
         &Action::CustomShortcut("Ctrl+Shift+PageUp".parse().unwrap()),
     );
+
+    drop(view);
+    cx.update(|window, _| window.remove_window());
+    cx.run_until_parked();
+}
+
+/// No keyboard key to record: one click binds F13 to F24 (F20 on macOS) to a
+/// side button, in the chosen mode.
+#[gpui::test]
+fn one_click_binds_a_side_button_to_an_extra_function_key(cx: &mut TestAppContext) {
+    let _locale = LOCALE_LOCK.lock().unwrap();
+    rust_i18n::set_locale("en");
+    cx.update(gpui_kit::init);
+    install_app_state(cx);
+    let (view, cx) = cx.add_window_view(MouseModelView::new);
+    cx.simulate_resize(size(px(1200.), px(1000.)));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    click_picker_control(cx, "label-card-Button(Forward)");
+
+    let inspector = cx
+        .debug_bounds("binding-inspector")
+        .expect("the inspector renders");
+    for (selector, key) in [
+        ("inspector-action-function-key-F13", "F13"),
+        ("inspector-action-function-key-F18", "F18"),
+        ("inspector-action-function-key-F20", "F20"),
+        #[cfg(not(target_os = "macos"))]
+        ("inspector-action-function-key-F24", "F24"),
+    ] {
+        click_picker_control(cx, "inspector-current-action");
+        let button = cx.debug_bounds(selector).expect(selector);
+        assert!(
+            button.left() >= inspector.left() && button.right() <= inspector.right(),
+            "{selector}: {button:?} leaves the inspector {inspector:?}"
+        );
+        click_picker_control(cx, selector);
+        view.read_with(cx, |view, _| assert!(!picker_open(view)));
+        assert_forward_binding(cx, &Action::CustomShortcut(key.parse().unwrap()));
+    }
+
+    click_picker_control(cx, "inspector-current-action");
+    click_picker_control(cx, "inspector-action-shortcut-hold");
+    click_picker_control(cx, "inspector-action-function-key-F13");
+    assert_forward_binding(cx, &Action::HoldShortcut("F13".parse().unwrap()));
 
     drop(view);
     cx.update(|window, _| window.remove_window());
@@ -779,7 +823,7 @@ fn rotation_preset_editor_records_a_shortcut_without_the_tap_picker(cx: &mut Tes
             .is_some()
     );
 
-    cx.simulate_keystrokes("f21");
+    cx.simulate_keystrokes("f25");
     cx.update(|window, cx| window.draw(cx).clear(cx));
     view.read_with(cx, |view, _| {
         assert_eq!(picker_drafts(view).invalid.shortcut, Some(Unrecognized));

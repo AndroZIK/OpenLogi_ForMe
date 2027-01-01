@@ -121,7 +121,7 @@ fn representative_smartshift_status() -> SmartShiftStatus {
 /// unreleased version and leave this pin alone (`crates/openlogi-ipc/AGENTS.md`).
 #[test]
 fn protocol_version_is_pinned() {
-    assert_eq!(PROTOCOL_VERSION, 49);
+    assert_eq!(PROTOCOL_VERSION, 50);
 }
 
 #[test]
@@ -555,6 +555,8 @@ fn easy_switch_channel_icons() {
     assert_wire(&ActionRingIcon::Channel1, "36");
     assert_wire(&ActionRingIcon::Channel2, "37");
     assert_wire(&ActionRingIcon::Channel3, "38");
+    assert_wire(&ActionRingIcon::Move, "39");
+    assert_wire(&ActionRingIcon::Ruler, "5e");
 }
 
 /// The agent identity is frozen: a helper from any build has to be able to

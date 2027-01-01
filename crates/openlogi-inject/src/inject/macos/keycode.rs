@@ -6,6 +6,9 @@
 //! One usage reads in a single direction only: a Mac keyboard has no Print
 //! Screen key, and macOS reads a PC keyboard's Print Screen as F13, so
 //! [`hid_usage_to_macos`] presses F13 for it and F13 reads back as F13.
+//!
+//! F21 to F24 have no keycode: HIToolbox `Events.h` ends at `kVK_F20`. A chord
+//! with one of them is valid in a shared config but presses nothing here.
 
 use openlogi_core::binding::KeyboardUsage;
 use openlogi_core::config::FunctionKey;
@@ -182,10 +185,17 @@ mod tests {
     use super::{hid_usage_to_macos, keys, macos_to_hid_usage, pressed_usage, read_by_macos};
     use crate::inject::macos::keyboard_layout::typing_keys;
 
+    /// F21 to F24, which macOS has no keycode for.
+    const WITHOUT_KEYCODE: std::ops::RangeInclusive<u8> = 0x70..=0x73;
+
     #[test]
     fn every_shortcut_usage_round_trips() {
         for code in 0..=u8::MAX {
             if KeyboardUsage::try_new(code).is_err() {
+                continue;
+            }
+            if WITHOUT_KEYCODE.contains(&code) {
+                assert_eq!(hid_usage_to_macos(code), None, "usage {code:#04x}");
                 continue;
             }
             let vk = hid_usage_to_macos(code)
