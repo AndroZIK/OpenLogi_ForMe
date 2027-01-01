@@ -4,6 +4,7 @@ use openlogi_core::config::AppControls;
 
 use super::fn_lock::drain;
 use super::*;
+use crate::features::action_ring::photoshop;
 use crate::services::ipc::Command;
 
 const ANY_VERSION: &str = "exe:photoshop.exe";
@@ -46,7 +47,7 @@ fn a_mouse_gets_its_photoshop_controls_and_the_agent_reloads() {
     let (mut state, mut receiver) = mouse_state(Config::default(), true);
     let key = device_key(&state);
 
-    let events = state.add_photoshop_controls_to(&ANY_VERSION.into());
+    let events = state.add_controls_of(&photoshop::APP, &ANY_VERSION.into());
 
     assert_eq!(events, [StateEvent::BindingsChanged(key.clone())]);
     assert!(matches!(
@@ -81,11 +82,11 @@ fn removed_photoshop_controls_stay_removed() {
     let (mut state, mut receiver) = mouse_state(Config::default(), true);
     let key = device_key(&state);
     let profile = AppProfileKey::from(ANY_VERSION);
-    let _ = state.add_photoshop_controls_to(&profile);
+    let _ = state.add_controls_of(&photoshop::APP, &profile);
     let _ = state.remove_all_app_profiles(&key, &profile);
     drain(&mut receiver);
 
-    assert!(state.add_photoshop_controls_to(&profile).is_empty());
+    assert!(state.add_controls_of(&photoshop::APP, &profile).is_empty());
 
     assert!(drain(&mut receiver).is_empty());
     assert_eq!(action_in_photoshop(&state, ButtonId::Back), None);
@@ -103,7 +104,7 @@ fn an_existing_photoshop_profile_is_completed_and_its_choices_are_kept() {
     let _ = state.commit_action_ring_entries([(ActionRingSlot::Top, paste)]);
     let ring = state.config.device(&key).action_ring.clone();
 
-    let _ = state.add_photoshop_controls_to(&ANY_VERSION.into());
+    let _ = state.add_controls_of(&photoshop::APP, &ANY_VERSION.into());
 
     assert_eq!(
         action_in_photoshop(&state, ButtonId::Back),
@@ -136,7 +137,7 @@ fn a_mouse_without_a_thumb_wheel_gets_none() {
     let (mut state, _receiver) = mouse_state(Config::default(), false);
     assert!(
         state
-            .add_photoshop_controls_to(&ANY_VERSION.into())
+            .add_controls_of(&photoshop::APP, &ANY_VERSION.into())
             .is_empty()
     );
 }
@@ -167,7 +168,7 @@ fn an_earlier_wheel_is_switched_to_scrolling_once() {
     let key = device_key(&state);
     let profile = AppProfileKey::from(ANY_VERSION);
 
-    assert!(!state.add_photoshop_controls_to(&profile).is_empty());
+    assert!(!state.add_controls_of(&photoshop::APP, &profile).is_empty());
     for (button, action) in [
         (
             ButtonId::ThumbwheelScrollUp,
@@ -188,14 +189,14 @@ fn an_earlier_wheel_is_switched_to_scrolling_once() {
     let _ = state.commit_binding(ButtonId::ThumbwheelScrollUp, Action::IncreaseValue);
     let _ = state.commit_binding(ButtonId::ThumbwheelScrollDown, Action::DecreaseValue);
     let chosen = state.config.device(&key).per_app_bindings.clone();
-    assert!(state.add_photoshop_controls_to(&profile).is_empty());
+    assert!(state.add_controls_of(&photoshop::APP, &profile).is_empty());
     assert_eq!(state.config.device(&key).per_app_bindings, chosen);
 }
 
 #[test]
 fn a_wheel_the_user_changed_is_not_switched() {
     let mut state = set_up_earlier(Action::VolumeUp);
-    let _ = state.add_photoshop_controls_to(&ANY_VERSION.into());
+    let _ = state.add_controls_of(&photoshop::APP, &ANY_VERSION.into());
     assert_eq!(
         action_in_photoshop(&state, ButtonId::ThumbwheelScrollUp),
         Some(Action::VolumeUp)

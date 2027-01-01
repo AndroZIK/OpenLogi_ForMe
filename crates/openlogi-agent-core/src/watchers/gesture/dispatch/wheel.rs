@@ -6,6 +6,7 @@
 //! binding or sensitivity discards progress and cooldown from the previous
 //! configuration.
 
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use openlogi_core::binding::{Action, ButtonId, Effect};
@@ -30,6 +31,23 @@ const ACTION_COOLDOWN: Duration = Duration::from_millis(200);
 /// Bound synchronous action dispatch for one captured event.
 const MAX_REPEATS_PER_EVENT: i32 = 20;
 
+/// How far back a roll's speed is measured.
+const SPEED_WINDOW: Duration = Duration::from_millis(100);
+
+/// Rotation within [`SPEED_WINDOW`], in revolutions, from which a playhead
+/// takes long steps: 1.5 revolutions per second. Placing a cut by single frames
+/// stays well below it.
+const FAST_ROLL: f64 = 0.15;
+
+/// Rotation within [`SPEED_WINDOW`] below which it takes single frames again.
+/// Lower than [`FAST_ROLL`], so a roll near that speed does not switch to and
+/// fro.
+const SLOW_ROLL: f64 = 0.08;
+
+/// Increments per revolution of a wheel that does not report it, as on an MX
+/// Master 4.
+const USUAL_INCREMENTS: u16 = 120;
+
 /// Reversing the physical wheel must not cancel progress already earned in the
 /// other direction.
 #[derive(Default)]
@@ -37,6 +55,37 @@ pub(super) struct WheelAccumulators {
     up: WheelDirection,
     down: WheelDirection,
     undecided: Option<Undecided>,
+    roll: Roll,
+}
+
+/// The rotation of the last [`SPEED_WINDOW`], all in one direction.
+#[derive(Default)]
+struct Roll {
+    direction: Option<PhysicalDirection>,
+    reports: VecDeque<(Instant, i32)>,
+    fast: bool,
+}
+
+impl Roll {
+    fn is_fast(&mut self, rotation: WheelRotation, per_revolution: u16, now: Instant) -> bool {
+        if self.direction != Some(rotation.direction) {
+            *self = Self {
+                direction: Some(rotation.direction),
+                ..Self::default()
+            };
+        }
+        self.reports
+            .retain(|(at, _)| now.saturating_duration_since(*at) < SPEED_WINDOW);
+        self.reports.push_back((now, rotation.magnitude));
+        let increments: f64 = self
+            .reports
+            .iter()
+            .map(|(_, magnitude)| f64::from(*magnitude))
+            .sum();
+        let limit = if self.fast { SLOW_ROLL } else { FAST_ROLL };
+        self.fast = increments >= limit * f64::from(per_revolution);
+        self.fast
+    }
 }
 
 /// Rotation that arrived before it was known what it should do.
@@ -85,6 +134,34 @@ impl WheelAccumulators {
                 });
                 None
             }
+        }
+    }
+
+    /// The action each step of `action` performs at the speed the wheel turns
+    /// now. A playhead goes by single frames, and by longer steps in a fast
+    /// roll, which keeps the app from falling behind a long run of frames.
+    ///
+    /// It has to see every rotation, also one too small to fire.
+    pub(super) fn stride(
+        &mut self,
+        rotation: WheelRotation,
+        action: &Action,
+        resolution: WheelResolution,
+        now: Instant,
+    ) -> Action {
+        let Effect::Playhead(step) = action.effect() else {
+            self.roll = Roll::default();
+            return action.clone();
+        };
+        let per_revolution = if resolution.diverted_res == 0 {
+            USUAL_INCREMENTS
+        } else {
+            resolution.diverted_res
+        };
+        if self.roll.is_fast(rotation, per_revolution, now) {
+            Action::CustomShortcut(step.long_key())
+        } else {
+            action.clone()
         }
     }
 
@@ -329,12 +406,12 @@ fn is_repeatable(action: &Action) -> bool {
 fn is_fine_step(action: &Action) -> bool {
     matches!(
         action.effect(),
-        Effect::Value(_) | Effect::Caret(_) | Effect::ValueOrScroll(..)
+        Effect::Value(_) | Effect::Caret(_) | Effect::ValueOrScroll(..) | Effect::Playhead(_)
     )
 }
 
-/// A value is dialled in, and a line of text crossed, over dozens of steps, so
-/// each takes half the rotation of any other action. At the default sensitivity
+/// A value is dialled in, and a line of text or a clip's frames crossed, over
+/// dozens of steps, so each takes half the rotation of any other action. At the default sensitivity
 /// that is about one native ratchet of an MX Master 4.
 fn action_threshold(action: &Action, sensitivity: ThumbwheelSensitivity) -> i32 {
     let threshold = sensitivity.action_threshold();

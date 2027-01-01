@@ -16,7 +16,8 @@ use openlogi_core::binding::{
 };
 
 use super::action_icons::action_icon_path;
-use super::{entry_caption, photoshop};
+use super::app_functions::{self, AppFunctions};
+use super::entry_caption;
 use crate::features::binding_editor::{
     ActionOffer, PickFn, WorkflowScope, action_rows_with, add_field_editor, application_editor,
     editor_section, workflow_button,
@@ -53,14 +54,18 @@ impl PowerUserInputs {
 }
 
 /// What the open profile adds to the library.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub(super) enum LibraryProfile {
     /// The default layout, which applies to every application.
     Default,
     /// A profile of an application without functions of its own.
     OtherApp,
-    /// A Photoshop profile, and whether it has a saved layout.
-    Photoshop { saved: bool },
+    /// A profile of an application with functions, and whether it has a saved
+    /// layout.
+    WithFunctions {
+        app: &'static AppFunctions,
+        saved: bool,
+    },
 }
 
 impl LibraryProfile {
@@ -70,12 +75,13 @@ impl LibraryProfile {
         };
         match state.editing_action_ring_app() {
             None => Self::Default,
-            Some(app) if photoshop::is_photoshop_profile(app, state.app_aliases()) => {
-                Self::Photoshop {
+            Some(key) => match AppFunctions::for_profile(key, state.app_aliases()) {
+                Some(app) => Self::WithFunctions {
+                    app,
                     saved: state.action_ring_layout_is_saved(),
-                }
-            }
-            Some(_) => Self::OtherApp,
+                },
+                None => Self::OtherApp,
+            },
         }
     }
 
@@ -87,15 +93,13 @@ impl LibraryProfile {
         pal: Palette,
     ) -> Option<gpui::Div> {
         match self {
-            Self::Default => Some(photoshop::profile_hint(pal)),
+            Self::Default => Some(app_functions::profile_hint(pal)),
             Self::OtherApp => None,
-            Self::Photoshop { saved } => {
+            Self::WithFunctions { app, saved } => {
                 let on_validation = power_user.on_validation.clone();
                 let on_picked: Rc<dyn Fn(&mut gpui::App)> =
                     Rc::new(move |cx| on_validation(None, cx));
-                Some(photoshop::function_sections(
-                    slot, current, saved, &on_picked, pal,
-                ))
+                Some(app.function_sections(slot, current, saved, &on_picked, pal))
             }
         }
     }
@@ -390,7 +394,7 @@ fn commit_action(slot: ActionRingSlot, action: Action, cx: &mut gpui::App) {
         .and_then(|state| state.current_action_ring_layout().slots.remove(&slot));
     match current {
         Some(current) => {
-            let entry = photoshop::replacement(&current, action);
+            let entry = app_functions::replacement(&current, action);
             AppState::apply(cx, |state| {
                 state.commit_action_ring_entries([(slot, entry)])
             });

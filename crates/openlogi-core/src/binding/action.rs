@@ -275,6 +275,13 @@ pub enum Action {
     IncreaseBrushOrScrollRight,
     /// The opposite of [`Action::IncreaseBrushOrScrollRight`].
     DecreaseBrushOrScrollLeft,
+    /// Move a video editor's playhead one frame back with the Left key.
+    ///
+    /// Bound to the thumb wheel, it repeats as the wheel turns, and a fast
+    /// turn presses Shift+Left instead: one second in DaVinci Resolve.
+    PlayheadBack,
+    /// The opposite of [`Action::PlayheadBack`].
+    PlayheadForward,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -341,6 +348,8 @@ macro_rules! for_each_unit_action {
             DecreaseBrushOrScrollRight "Decrease Brush Size or Scroll Right" "actions.decrease_brush_or_scroll_right" Editing Minus,
             IncreaseBrushOrScrollRight "Increase Brush Size or Scroll Right" "actions.increase_brush_or_scroll_right" Editing Plus,
             DecreaseBrushOrScrollLeft "Decrease Brush Size or Scroll Left" "actions.decrease_brush_or_scroll_left" Editing Minus,
+            PlayheadBack "Playhead Back" "actions.playhead_back" Editing ScrollLeft,
+            PlayheadForward "Playhead Forward" "actions.playhead_forward" Editing ScrollRight,
             Find "Find" "actions.find" Editing Search,
             Save "Save" "common.save" Editing Save,
             BrowserBack "Browser Back" "actions.browser_back" Browser ArrowLeft,

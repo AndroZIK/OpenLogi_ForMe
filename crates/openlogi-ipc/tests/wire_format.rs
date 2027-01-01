@@ -1535,6 +1535,13 @@ fn brush_or_scroll_actions() {
     assert_wire(&Action::DecreaseBrushOrScrollLeft, "4d");
 }
 
+#[test]
+fn playhead_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::PlayheadBack, "4e");
+    assert_wire(&Action::PlayheadForward, "4f");
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {

@@ -200,6 +200,8 @@ pub enum AppControls {
     /// The thumb wheel that scrolls with tools without a brush size, in place
     /// of the one [`Self::Photoshop`] first stood for, which zooms.
     PhotoshopWheelScroll,
+    /// DaVinci Resolve.
+    Resolve,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

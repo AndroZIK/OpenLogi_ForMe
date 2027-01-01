@@ -596,7 +596,7 @@ impl Runtime {
                     &self.resolver,
                     &self.cams,
                 );
-                let controls = state.add_photoshop_controls();
+                let controls = state.add_app_controls();
                 let changed = !(events.is_empty() && controls.is_empty());
                 events.emit(cx);
                 controls.emit(cx);
