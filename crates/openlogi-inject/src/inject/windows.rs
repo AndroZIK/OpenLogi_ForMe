@@ -7,8 +7,10 @@
 mod microphone;
 mod photoshop;
 mod text;
+mod text_focus;
 
 pub(super) use text::type_text;
+pub(super) use text_focus::text_focus;
 
 use std::mem::size_of;
 use std::os::windows::process::CommandExt;
@@ -29,12 +31,12 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{XBUTTON1, XBUTTON2};
 
 use openlogi_core::binding::{
-    Action, Effect, KeyCombo, KeyboardUsage, MediaKey, MouseButton, NativeAction, ScrollDirection,
-    Shortcut, ValueStep,
+    Action, CaretStep, Effect, KeyCombo, KeyboardUsage, MediaKey, MouseButton, NativeAction,
+    ScrollDirection, Shortcut, ValueStep,
 };
 use openlogi_core::scroll::ScrollDelta;
 
-use super::{HeldKey, HeldOutput, KeyPhase, QuantizedScroll, ScrollQuantizer};
+use super::{HeldKey, HeldOutput, KeyPhase, QuantizedScroll, ScrollQuantizer, TextFocus};
 
 mod focused_field;
 mod keyboard_layout;
@@ -169,6 +171,7 @@ pub(super) fn execute(action: &Action) {
         Effect::Key(combo) | Effect::HeldKey(combo) => press_combo(combo),
         Effect::Scroll(direction) => dispatch_scroll(direction),
         Effect::Value(step) => step_value(step),
+        Effect::Caret(step) => step_caret(step),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(native),
         Effect::Script(script) => super::dispatch_script(script),
@@ -478,6 +481,14 @@ fn step_value(step: ValueStep) {
         press_combo(&step.field_key());
     } else if !(photoshop::is_foreground() && photoshop::queue(step)) {
         press_combo(&step.brush_key());
+    }
+}
+
+fn step_caret(step: CaretStep) {
+    if text_focus::text_focus_now() == TextFocus::Editing {
+        press_combo(&step.key());
+    } else {
+        dispatch_scroll(step.scroll());
     }
 }
 

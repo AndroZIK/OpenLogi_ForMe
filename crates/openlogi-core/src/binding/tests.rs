@@ -476,6 +476,8 @@ fn persisted_action_variant_names_are_stable() {
         "TapKeyHoldingModifiers",
         "TogglePrecisionMode",
         "ToggleSmartShift",
+        "TextCursorLeft",
+        "TextCursorRight",
         "TypeText",
         "Undo",
         "VolumeDown",
@@ -1075,5 +1077,26 @@ fn a_value_step_has_a_key_for_a_field_and_one_for_the_brush() {
         assert_eq!(step.field_key().rendered_label(), field);
         assert_eq!(step.brush_key().rendered_label(), brush);
         assert!(step.zoom_key().has_command());
+    }
+}
+
+/// The fallback must be the scrolling the thumb wheel does by default, so that
+/// binding the cursor to it changes nothing outside text.
+#[test]
+fn a_text_cursor_step_falls_back_to_scrolling_the_same_way() {
+    for (action, key, scroll) in [
+        (Action::TextCursorLeft, "Left", Action::HorizontalScrollLeft),
+        (
+            Action::TextCursorRight,
+            "Right",
+            Action::HorizontalScrollRight,
+        ),
+    ] {
+        let Effect::Caret(step) = action.effect() else {
+            panic!("{action:?} moves the text cursor");
+        };
+        assert_eq!(step.key(), key.parse().expect("a key"));
+        assert_eq!(step.scroll_action(), scroll);
+        assert_eq!(scroll.effect(), Effect::Scroll(step.scroll()));
     }
 }

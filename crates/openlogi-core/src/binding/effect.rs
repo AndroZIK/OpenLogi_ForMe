@@ -36,8 +36,11 @@ pub enum Effect<'a> {
     /// Synthesise one scroll tick; each backend applies its own tick magnitude.
     Scroll(ScrollDirection),
     /// Step the focused value field, or the brush when none is focused. In
-    /// Photoshop on Windows, a tool without a brush zooms instead.
+    /// Photoshop on Windows, a tool without a brush zooms instead, and text
+    /// being edited gets its cursor moved.
     Value(ValueStep),
+    /// Move the text cursor, or scroll when no text is being edited.
+    Caret(CaretStep),
     /// Fire a media/volume key.
     Media(MediaKey),
     /// A window-manager or power action with no shared cross-platform chord.
@@ -113,6 +116,16 @@ impl ValueStep {
         })
     }
 
+    /// The step that moves the text cursor of a text layer being edited. It
+    /// goes the way the thumb wheel scrolls by default: up is left.
+    #[must_use]
+    pub const fn caret_step(self) -> CaretStep {
+        match self {
+            Self::Increase => CaretStep::Left,
+            Self::Decrease => CaretStep::Right,
+        }
+    }
+
     /// The chord that zooms the document in or out.
     #[must_use]
     pub fn zoom_key(self) -> KeyCombo {
@@ -120,6 +133,44 @@ impl ValueStep {
             Self::Increase => "Cmd+=",
             Self::Decrease => "Cmd+-",
         })
+    }
+}
+
+/// Which way an [`Effect::Caret`] goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaretStep {
+    /// Towards the start of the line.
+    Left,
+    /// Towards the end of the line.
+    Right,
+}
+
+impl CaretStep {
+    /// The key that moves the text cursor.
+    #[must_use]
+    pub fn key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Left => "Left",
+            Self::Right => "Right",
+        })
+    }
+
+    /// The scrolling done where no text is being edited.
+    #[must_use]
+    pub const fn scroll(self) -> ScrollDirection {
+        match self {
+            Self::Left => ScrollDirection::Left,
+            Self::Right => ScrollDirection::Right,
+        }
+    }
+
+    /// The action bound to [`Self::scroll`].
+    #[must_use]
+    pub const fn scroll_action(self) -> Action {
+        match self {
+            Self::Left => Action::HorizontalScrollLeft,
+            Self::Right => Action::HorizontalScrollRight,
+        }
     }
 }
 
@@ -281,6 +332,8 @@ impl Action {
             Action::SelectAll => Effect::Shortcut(Shortcut::SelectAll),
             Action::IncreaseValue => Effect::Value(ValueStep::Increase),
             Action::DecreaseValue => Effect::Value(ValueStep::Decrease),
+            Action::TextCursorLeft => Effect::Caret(CaretStep::Left),
+            Action::TextCursorRight => Effect::Caret(CaretStep::Right),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 

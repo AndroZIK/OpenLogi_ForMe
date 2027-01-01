@@ -36,6 +36,10 @@ mod space_switch;
 
 #[cfg(any(target_os = "windows", test))]
 mod photoshop;
+#[cfg(any(target_os = "windows", test))]
+mod question;
+#[cfg(any(target_os = "windows", test))]
+mod text_focus;
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -75,6 +79,28 @@ trait MicrophoneEndpoint {
         let endpoint = self.default_endpoint()?;
         let muted = self.read_mute(&endpoint)?;
         self.write_mute(&endpoint, !muted)
+    }
+}
+
+/// Whether the keyboard focus is in text that can be edited.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextFocus {
+    /// Arrow keys move a text cursor.
+    Editing,
+    /// The focus is on something else, or nobody can tell.
+    Elsewhere,
+    /// The app with the focus has been asked and has not answered yet. This
+    /// lasts for a fraction of a second at most.
+    Pending,
+}
+
+/// Asks without waiting, so a caller with a stream of input asks again at its
+/// next event. Only Windows can tell; elsewhere no text is ever edited.
+#[must_use]
+pub fn text_focus() -> TextFocus {
+    cfg_select! {
+        target_os = "windows" => { windows::text_focus() }
+        _ => { TextFocus::Elsewhere }
     }
 }
 

@@ -247,10 +247,20 @@ pub enum Action {
     /// brush key.
     ///
     /// Photoshop on Windows also says which tool is active, and with one that
-    /// has no brush size this zooms in instead.
+    /// has no brush size this zooms in instead. While a text layer is being
+    /// edited there, it moves the text cursor left.
     IncreaseValue,
     /// The opposite of [`Action::IncreaseValue`].
     DecreaseValue,
+    /// Move the text cursor one character left while text is being edited, and
+    /// scroll left otherwise.
+    ///
+    /// Shift and Ctrl held on the keyboard apply to the cursor, so they select
+    /// and go by words. Only Windows can tell whether text is being edited;
+    /// macOS and Linux always scroll.
+    TextCursorLeft,
+    /// The opposite of [`Action::TextCursorLeft`].
+    TextCursorRight,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -311,6 +321,8 @@ macro_rules! for_each_unit_action {
             SelectAll "Select All" "common.select_all" Editing SelectAll,
             IncreaseValue "Increase Brush Size or Value" "actions.increase_value" Editing Plus,
             DecreaseValue "Decrease Brush Size or Value" "actions.decrease_value" Editing Minus,
+            TextCursorLeft "Text Cursor or Scroll Left" "actions.text_cursor_left" Editing ScrollLeft,
+            TextCursorRight "Text Cursor or Scroll Right" "actions.text_cursor_right" Editing ScrollRight,
             Find "Find" "actions.find" Editing Search,
             Save "Save" "common.save" Editing Save,
             BrowserBack "Browser Back" "actions.browser_back" Browser ArrowLeft,

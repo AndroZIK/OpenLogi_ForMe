@@ -57,10 +57,12 @@ pub(crate) enum ThumbwheelPreset {
     VerticalScrollReversed,
     HorizontalScroll,
     HorizontalScrollReversed,
+    TextCursor,
+    TextCursorReversed,
 }
 
 impl ThumbwheelPreset {
-    pub(crate) const ALL: [Self; 15] = [
+    pub(crate) const ALL: [Self; 17] = [
         Self::BackForward,
         Self::UndoRedo,
         Self::BrushSizeOrValue,
@@ -76,6 +78,8 @@ impl ThumbwheelPreset {
         Self::VerticalScrollReversed,
         Self::HorizontalScroll,
         Self::HorizontalScrollReversed,
+        Self::TextCursor,
+        Self::TextCursorReversed,
     ];
 
     #[must_use]
@@ -101,6 +105,9 @@ impl ThumbwheelPreset {
             Self::HorizontalScrollReversed => {
                 (Action::HorizontalScrollLeft, Action::HorizontalScrollRight)
             }
+            // The same directions as the scrolling it falls back to.
+            Self::TextCursor => (Action::TextCursorRight, Action::TextCursorLeft),
+            Self::TextCursorReversed => (Action::TextCursorLeft, Action::TextCursorRight),
         };
         ThumbwheelPair { backward, forward }
     }
@@ -133,6 +140,8 @@ impl ThumbwheelPreset {
             Self::VerticalScrollReversed => "pointer.vertical_scroll_reversed",
             Self::HorizontalScroll => "pointer.horizontal_scroll",
             Self::HorizontalScrollReversed => "pointer.horizontal_scroll_reversed",
+            Self::TextCursor => "pointer.text_cursor",
+            Self::TextCursorReversed => "pointer.text_cursor_reversed",
         }
     }
 
@@ -152,6 +161,7 @@ impl ThumbwheelPreset {
             Self::HorizontalScroll | Self::HorizontalScrollReversed => {
                 "action-icons/chevrons-right.svg"
             }
+            Self::TextCursor | Self::TextCursorReversed => "action-icons/type.svg",
         }
     }
 }
@@ -189,6 +199,8 @@ mod tests {
             (Action::ScrollUp, Action::ScrollDown),
             (Action::HorizontalScrollRight, Action::HorizontalScrollLeft),
             (Action::HorizontalScrollLeft, Action::HorizontalScrollRight),
+            (Action::TextCursorRight, Action::TextCursorLeft),
+            (Action::TextCursorLeft, Action::TextCursorRight),
         ];
 
         assert_eq!(expected.len(), ThumbwheelPreset::ALL.len());

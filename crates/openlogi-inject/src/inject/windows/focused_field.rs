@@ -1,4 +1,4 @@
-//! Whether the keyboard focus is in a field that Up and Down step.
+//! What the focused window tells about itself without being asked.
 //!
 //! The focused window's class is the only thing every app tells another
 //! process about its fields. An app that draws its fields itself has no window
@@ -17,14 +17,19 @@ pub(super) fn is_focused() -> bool {
     field
 }
 
+/// Whether the focused window shows the system's text cursor. An app that draws
+/// its own, as browsers do, has none.
+pub(super) fn has_caret() -> bool {
+    focus_info(FOREGROUND_THREAD).is_some_and(|info| !info.hwndCaret.is_null())
+}
+
 /// Covers the system's `Edit`, the `RichEdit` family, and the names toolkits
 /// derive from them, such as `WindowsForms10.EDIT.app.0.1`.
 fn is_field_class(class: &str) -> bool {
     class.to_ascii_lowercase().contains("edit")
 }
 
-/// `None` when the thread has no focused window.
-fn focused_class(thread: u32) -> Option<String> {
+fn focus_info(thread: u32) -> Option<GUITHREADINFO> {
     let mut info = GUITHREADINFO {
         cbSize: u32::try_from(size_of::<GUITHREADINFO>()).ok()?,
         flags: 0,
@@ -43,9 +48,12 @@ fn focused_class(thread: u32) -> Option<String> {
     };
     // SAFETY: `info` is a live, writable GUITHREADINFO whose `cbSize` is set.
     let read = unsafe { GetGUIThreadInfo(thread, &raw mut info) };
-    if read == 0 || info.hwndFocus.is_null() {
-        return None;
-    }
+    (read != 0).then_some(info)
+}
+
+/// `None` when the thread has no focused window.
+fn focused_class(thread: u32) -> Option<String> {
+    let info = focus_info(thread).filter(|info| !info.hwndFocus.is_null())?;
     // The longest class name Windows registers is 256 characters.
     let mut name = [0u16; 257];
     let capacity = i32::try_from(name.len()).ok()?;
