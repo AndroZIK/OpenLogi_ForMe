@@ -1074,5 +1074,6 @@ fn a_value_step_has_a_key_for_a_field_and_one_for_the_brush() {
         assert_eq!(action.effect(), Effect::Value(step));
         assert_eq!(step.field_key().rendered_label(), field);
         assert_eq!(step.brush_key().rendered_label(), brush);
+        assert!(step.zoom_key().has_command());
     }
 }

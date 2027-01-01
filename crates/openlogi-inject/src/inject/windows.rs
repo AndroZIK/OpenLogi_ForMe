@@ -5,6 +5,7 @@
 )]
 
 mod microphone;
+mod photoshop;
 mod text;
 
 pub(super) use text::type_text;
@@ -473,11 +474,11 @@ fn send_scroll(delta: QuantizedScroll) {
 }
 
 fn step_value(step: ValueStep) {
-    press_combo(&if focused_field::is_focused() {
-        step.field_key()
-    } else {
-        step.brush_key()
-    });
+    if focused_field::is_focused() {
+        press_combo(&step.field_key());
+    } else if !(photoshop::is_foreground() && photoshop::queue(step)) {
+        press_combo(&step.brush_key());
+    }
 }
 
 pub(super) fn press_combo(combo: &KeyCombo) {

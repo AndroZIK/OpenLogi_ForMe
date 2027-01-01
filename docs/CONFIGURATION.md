@@ -707,7 +707,9 @@ field has the keyboard focus, such as an opacity or a slider's number in
 Photoshop, they press Up and Down in it; otherwise, and always on macOS and
 Linux, they press `]` and `[`, which change the brush size in Photoshop and most
 painting apps. Holding Shift on the keyboard applies to both. Bound to the thumb
-wheel, they repeat for as long as it turns.
+wheel, they repeat for as long as it turns. In Photoshop on Windows they follow
+the active tool: one without a brush size, such as Move or Hand, zooms with
+Ctrl+= and Ctrl+- instead.
 
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the
