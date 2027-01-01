@@ -38,7 +38,8 @@ pub use succession::Identity;
 /// The note below covers the current version only; git history has the earlier
 /// ones.
 ///
-/// v50: `ActionRingIcon` gained the image-editing glyphs, `Move` to `Ruler`.
+/// v50: `ActionRingIcon` gained the image-editing glyphs, `Move` to `Ruler`,
+/// and `Action` gained `IncreaseValue` and `DecreaseValue`.
 pub const PROTOCOL_VERSION: u32 = 50;
 
 /// The agent hands a supervised helper the run token it will serve, so the

@@ -617,3 +617,27 @@ fn a_roll_crossing_the_dead_zone_scrolls_its_full_distance() {
         WheelOutput::Scroll(ScrollDelta::wheel_ticks(-1.0, 0.0))
     );
 }
+
+/// Turned steadily, the wheel dials a value in instead of stepping it once per
+/// flick, one step per native ratchet at the default sensitivity.
+#[test]
+fn a_value_step_repeats_about_once_per_ratchet() {
+    let scale = ScrollScale::new(TRACED, ThumbwheelSensitivity::DEFAULT);
+    let now = Instant::now();
+    let mut direction = WheelDirection::default();
+    let steps: u32 = (0..120)
+        .map(
+            |_| match direction.advance(&Action::IncreaseValue, 1, scale, now) {
+                WheelOutput::FireAction(repeats) => repeats,
+                _ => 0,
+            },
+        )
+        .sum();
+    assert_eq!(steps, 17);
+
+    let fastest = ScrollScale::new(TRACED, ThumbwheelSensitivity::MAX);
+    assert_eq!(
+        direction.advance(&Action::DecreaseValue, 1, fastest, now),
+        WheelOutput::FireAction(1)
+    );
+}

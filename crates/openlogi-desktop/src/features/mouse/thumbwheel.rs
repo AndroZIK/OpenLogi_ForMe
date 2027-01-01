@@ -44,6 +44,7 @@ pub(crate) struct ThumbwheelPair {
 pub(crate) enum ThumbwheelPreset {
     BackForward,
     UndoRedo,
+    BrushSizeOrValue,
     BrowserHistory,
     Tabs,
     Desktops,
@@ -59,9 +60,10 @@ pub(crate) enum ThumbwheelPreset {
 }
 
 impl ThumbwheelPreset {
-    pub(crate) const ALL: [Self; 14] = [
+    pub(crate) const ALL: [Self; 15] = [
         Self::BackForward,
         Self::UndoRedo,
+        Self::BrushSizeOrValue,
         Self::BrowserHistory,
         Self::Tabs,
         Self::Desktops,
@@ -81,6 +83,7 @@ impl ThumbwheelPreset {
         let (backward, forward) = match self {
             Self::BackForward => (Action::MouseBack, Action::MouseForward),
             Self::UndoRedo => (Action::Undo, Action::Redo),
+            Self::BrushSizeOrValue => (Action::DecreaseValue, Action::IncreaseValue),
             Self::BrowserHistory => (Action::BrowserBack, Action::BrowserForward),
             Self::Tabs => (Action::PrevTab, Action::NextTab),
             Self::Desktops => (Action::PreviousDesktop, Action::NextDesktop),
@@ -115,6 +118,7 @@ impl ThumbwheelPreset {
         match self {
             Self::BackForward => "pointer.back_forward",
             Self::UndoRedo => "pointer.undo_redo",
+            Self::BrushSizeOrValue => "pointer.brush_size_or_value",
             Self::BrowserHistory => "pointer.browser_back_forward",
             Self::Tabs => "pointer.previous_next_tab",
             Self::Desktops => "pointer.previous_next_desktop",
@@ -137,6 +141,7 @@ impl ThumbwheelPreset {
         match self {
             Self::BackForward => "action-icons/circle-arrow-right.svg",
             Self::UndoRedo => "action-icons/redo-2.svg",
+            Self::BrushSizeOrValue => "action-icons/brush.svg",
             Self::BrowserHistory => "action-icons/arrow-right.svg",
             Self::Tabs => "action-icons/chevron-right.svg",
             Self::Desktops | Self::DesktopsReversed => "action-icons/square-arrow-right.svg",
@@ -171,6 +176,7 @@ mod tests {
         let expected = [
             (Action::MouseBack, Action::MouseForward),
             (Action::Undo, Action::Redo),
+            (Action::DecreaseValue, Action::IncreaseValue),
             (Action::BrowserBack, Action::BrowserForward),
             (Action::PrevTab, Action::NextTab),
             (Action::PreviousDesktop, Action::NextDesktop),

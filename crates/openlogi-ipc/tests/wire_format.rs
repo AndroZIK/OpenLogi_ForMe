@@ -1512,6 +1512,13 @@ fn extra_mouse_button_actions() {
     assert_wire(&Action::MouseButton9, "45");
 }
 
+#[test]
+fn value_step_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::IncreaseValue, "46");
+    assert_wire(&Action::DecreaseValue, "47");
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {

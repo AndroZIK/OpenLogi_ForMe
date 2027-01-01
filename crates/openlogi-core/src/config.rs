@@ -38,7 +38,7 @@ mod wheel_hold;
 mod tests;
 
 pub use device::{
-    DeviceConfig, DeviceIdentity, DisableKey, LinkConfig, LinkOverrides, LinkSetting,
+    AppControls, DeviceConfig, DeviceIdentity, DisableKey, LinkConfig, LinkOverrides, LinkSetting,
 };
 #[cfg(feature = "fs")]
 pub use edit::{ConfigEdit, DeviceEdit, DeviceEditError, DeviceSetting};

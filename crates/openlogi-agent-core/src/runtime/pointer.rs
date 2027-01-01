@@ -173,6 +173,7 @@ fn needs_focus(action: &Action) -> bool {
         | Effect::Key(_)
         | Effect::HeldKey(_)
         | Effect::Text(_)
+        | Effect::Value(_)
         | Effect::Script(_)
         | Effect::Native(NativeAction::AppExpose) => true,
         Effect::AgentSide => action.held_modifier().is_some(),

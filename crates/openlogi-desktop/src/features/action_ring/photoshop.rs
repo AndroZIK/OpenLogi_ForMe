@@ -13,10 +13,11 @@ use gpui::{
 use gpui_kit::component::{Icon, Selectable as _, button::Button, v_flex};
 use openlogi_core::app::{AppAliases, AppProfileKey};
 use openlogi_core::binding::{
-    Action, ActionRingEntry, ActionRingIcon, ActionRingSlot, KeyCombo, RingAction,
+    Action, ActionRingEntry, ActionRingIcon, ActionRingSlot, ButtonId, KeyCombo, RingAction,
 };
 
 use crate::features::binding_editor::editor_section;
+use crate::features::mouse::thumbwheel::ThumbwheelPreset;
 use crate::state::AppState;
 use crate::ui::components::MenuRow;
 use crate::ui::theme::{Palette, Typography as _};
@@ -276,7 +277,7 @@ pub(super) fn replacement(current: &ActionRingEntry, action: RingAction) -> Acti
 
 /// Whether the profile under `key` applies to Photoshop: the functions are bare
 /// shortcuts that mean something else, or type letters, everywhere else.
-pub(super) fn is_photoshop_profile(key: &AppProfileKey, aliases: &AppAliases) -> bool {
+pub(crate) fn is_photoshop_profile(key: &AppProfileKey, aliases: &AppAliases) -> bool {
     match aliases.for_profile_key(key) {
         Some((_, alias)) => alias
             .identifiers_here()
@@ -299,7 +300,7 @@ fn is_photoshop(identifier: &str) -> bool {
     file == "photoshop.exe" || file.starts_with("com.adobe.photoshop")
 }
 
-fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
+pub(crate) fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
     let undo = RingAction::new(Action::Undo).ok().map(ActionRingEntry::new);
     undo.map(|entry| (ActionRingSlot::Left, entry))
         .into_iter()
@@ -316,6 +317,18 @@ fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
             .map(|(slot, function)| (slot, function.entry())),
         )
         .collect()
+}
+
+/// What the thumb wheel and the side buttons do in Photoshop, as Logi Options+
+/// sets them: brush size, undo and redo.
+pub(crate) fn mouse_controls() -> [(ButtonId, Action); 4] {
+    let wheel = ThumbwheelPreset::BrushSizeOrValue.pair();
+    [
+        (ButtonId::ThumbwheelScrollUp, wheel.forward),
+        (ButtonId::ThumbwheelScrollDown, wheel.backward),
+        (ButtonId::Back, Action::Undo),
+        (ButtonId::Forward, REDO.action()),
+    ]
 }
 
 /// Every function, for the slot editor of a Photoshop profile. The starter set

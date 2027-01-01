@@ -167,7 +167,7 @@ impl WheelDirection {
             action: action.clone(),
             sensitivity,
         };
-        let threshold = next_binding.sensitivity.action_threshold();
+        let threshold = action_threshold(action, sensitivity);
         let (output, progress) = if is_repeatable(action) {
             let (mut increments, last_event) = match std::mem::take(&mut self.state) {
                 WheelState::Action {
@@ -273,7 +273,23 @@ fn advance_non_repeatable(
 }
 
 fn is_repeatable(action: &Action) -> bool {
-    matches!(action, Action::VolumeUp | Action::VolumeDown)
+    matches!(action, Action::VolumeUp | Action::VolumeDown) || is_value_step(action)
+}
+
+fn is_value_step(action: &Action) -> bool {
+    matches!(action, Action::IncreaseValue | Action::DecreaseValue)
+}
+
+/// A value is dialled in over dozens of steps, so it takes half the rotation
+/// of any other action. At the default sensitivity that is about one native
+/// ratchet of an MX Master 4.
+fn action_threshold(action: &Action, sensitivity: ThumbwheelSensitivity) -> i32 {
+    let threshold = sensitivity.action_threshold();
+    if is_value_step(action) {
+        (threshold / 2).max(1)
+    } else {
+        threshold
+    }
 }
 
 #[derive(Default)]
