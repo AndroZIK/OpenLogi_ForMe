@@ -245,6 +245,9 @@ pub enum Action {
     /// both, which in Photoshop means steps of ten and the brush's hardness.
     /// Only Windows tells the two apart; macOS and Linux always press the
     /// brush key.
+    ///
+    /// Photoshop on Windows also says which tool is active, and with one that
+    /// has no brush size this zooms in instead.
     IncreaseValue,
     /// The opposite of [`Action::IncreaseValue`].
     DecreaseValue,

@@ -35,7 +35,8 @@ pub enum Effect<'a> {
     HeldKey(&'a KeyCombo),
     /// Synthesise one scroll tick; each backend applies its own tick magnitude.
     Scroll(ScrollDirection),
-    /// Step the focused value field, or the brush when none is focused.
+    /// Step the focused value field, or the brush when none is focused. In
+    /// Photoshop on Windows, a tool without a brush zooms instead.
     Value(ValueStep),
     /// Fire a media/volume key.
     Media(MediaKey),
@@ -109,6 +110,15 @@ impl ValueStep {
         named_key(match self {
             Self::Increase => "]",
             Self::Decrease => "[",
+        })
+    }
+
+    /// The chord that zooms the document in or out.
+    #[must_use]
+    pub fn zoom_key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Increase => "Cmd+=",
+            Self::Decrease => "Cmd+-",
         })
     }
 }
