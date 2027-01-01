@@ -709,7 +709,16 @@ Linux, they press `]` and `[`, which change the brush size in Photoshop and most
 painting apps. Holding Shift on the keyboard applies to both. Bound to the thumb
 wheel, they repeat for as long as it turns. In Photoshop on Windows they follow
 the active tool: one without a brush size, such as Move or Hand, zooms with
-Ctrl+= and Ctrl+- instead.
+Ctrl+= and Ctrl+- instead, and while a text layer is being edited they move its
+cursor left and right.
+
+`TextCursorLeft` and `TextCursorRight` move the text cursor with the Left and
+Right keys while text is being edited, and scroll sideways the rest of the time.
+Shift held on the keyboard selects, and Ctrl goes by words. Only Windows can tell
+whether text is being edited, by the system's text cursor or by asking the app
+with the focus through UI Automation; macOS and Linux always scroll. An app that
+answers neither is scrolled too. Browsers turn their accessibility support on
+when they are asked. Bound to the thumb wheel, they repeat as it turns.
 
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the

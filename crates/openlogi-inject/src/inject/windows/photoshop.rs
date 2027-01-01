@@ -8,7 +8,7 @@
 )]
 
 use std::sync::LazyLock;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use openlogi_core::binding::ValueStep;
@@ -18,19 +18,27 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::System::Ole::GetActiveObject;
 use windows::Win32::System::Variant::VARIANT;
-use windows::core::{BSTR, GUID, HSTRING, Interface as _, PCWSTR, w};
-use windows_sys::Win32::Foundation::CloseHandle;
+use windows::core::{BSTR, Error, GUID, HSTRING, Interface as _, PCWSTR, Result, w};
+use windows_sys::Win32::Foundation::{
+    CloseHandle, RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER,
+};
 use windows_sys::Win32::System::Threading::{
     OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_LBUTTON;
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
-use super::super::photoshop::{Steps, ToolReader};
-use super::press_combo;
+use super::super::photoshop::{Steps, ToolAnswer, ToolReader};
+use super::super::question::Question;
+use super::{async_key_down, press_combo};
 
 /// A step that waited longer, behind a Photoshop that did not answer, would
 /// arrive after the hand has stopped.
 const STEP_LIFETIME: Duration = Duration::from_millis(400);
+
+/// How often the tool is looked up while the wheel rests and Photoshop is in
+/// front.
+const WATCH_INTERVAL: Duration = Duration::from_millis(500);
 
 const LOCALE_USER_DEFAULT: u32 = 0x0400;
 
@@ -49,31 +57,47 @@ pub(super) fn queue(step: ValueStep) -> bool {
 }
 
 fn start() -> std::io::Result<Sender<(ValueStep, Instant)>> {
-    let mut entered = false;
-    let tools = ToolReader::spawn(move || {
-        if !entered {
-            // SAFETY: the thread belongs to the reader and lives as long as the
-            // process, so its apartment is never left.
-            let result = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-            if let Err(error) = result.ok() {
-                tracing::warn!(%error, "no COM apartment to ask Photoshop from");
-                return None;
-            }
-            entered = true;
+    let question = Question::spawn("photoshop-tool", || {
+        // SAFETY: the thread belongs to the question and lives as long as the
+        // process, so its apartment is never left.
+        let apartment = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok();
+        if let Err(error) = &apartment {
+            tracing::warn!(%error, "no COM apartment to ask Photoshop from");
         }
-        let tool = active_tool();
-        tracing::debug!(?tool, "Photoshop's active tool");
-        tool
+        let mut last = None;
+        move || {
+            let tool = if apartment.is_ok() {
+                active_tool()
+            } else {
+                ToolAnswer::Unavailable
+            };
+            if last.as_ref() != Some(&tool) {
+                tracing::debug!(?tool, "Photoshop's active tool");
+                last = Some(tool.clone());
+            }
+            tool
+        }
     })?;
     let (sender, queued) = channel();
     std::thread::Builder::new()
         .name("photoshop-wheel".into())
-        .spawn(move || run(Steps::new(tools), &queued))?;
+        .spawn(move || run(Steps::new(ToolReader::new(question)), &queued))?;
     Ok(sender)
 }
 
 fn run(mut steps: Steps, queued: &Receiver<(ValueStep, Instant)>) {
-    while let Ok((step, at)) = queued.recv() {
+    loop {
+        let (step, at) = match queued.recv_timeout(WATCH_INTERVAL) {
+            Ok(step) => step,
+            Err(RecvTimeoutError::Timeout) => {
+                // Not in the middle of a brush stroke or a drag.
+                if is_foreground() && !async_key_down(VK_LBUTTON) {
+                    steps.watch();
+                }
+                continue;
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        };
         if at.elapsed() > STEP_LIFETIME {
             continue;
         }
@@ -120,55 +144,88 @@ fn foreground_executable() -> Option<String> {
         .map(String::from_utf16_lossy)
 }
 
-fn active_tool() -> Option<String> {
-    registered_instance()
-        .and_then(|photoshop| text_property(&photoshop, "CurrentTool"))
-        .or_else(|| {
-            running_instance().and_then(|photoshop| text_property(&photoshop, "CurrentTool"))
-        })
+fn active_tool() -> ToolAnswer {
+    match registered_instance().and_then(|photoshop| current_tool(&photoshop)) {
+        Ok(tool) => ToolAnswer::Tool(tool),
+        Err(error) if is_refusal(&error) => ToolAnswer::Refused,
+        Err(_) => running_instance_tool(),
+    }
 }
 
-fn registered_instance() -> Option<IDispatch> {
+fn current_tool(photoshop: &IDispatch) -> Result<String> {
+    text_property(photoshop, "CurrentTool")
+}
+
+/// Photoshop answers this way to every question while text is being edited.
+fn is_refusal(error: &Error) -> bool {
+    [
+        RPC_E_CALL_REJECTED,
+        RPC_E_SERVERCALL_REJECTED,
+        RPC_E_SERVERCALL_RETRYLATER,
+    ]
+    .contains(&error.code().0)
+}
+
+fn registered_instance() -> Result<IDispatch> {
     let mut object = None;
     // SAFETY: the class id outlives the call, and `object` is writable.
     unsafe {
-        let class = CLSIDFromProgID(w!("Photoshop.Application")).ok()?;
-        GetActiveObject(&raw const class, None, &raw mut object).ok()?;
+        let class = CLSIDFromProgID(w!("Photoshop.Application"))?;
+        GetActiveObject(&raw const class, None, &raw mut object)?;
     }
-    object?.cast().ok()
+    object.ok_or_else(Error::empty)?.cast()
 }
 
 /// Photoshop 28 was reported to run under another class than the registered one
 /// (Adobe is investigating), so its object is searched for by name.
-fn running_instance() -> Option<IDispatch> {
-    // SAFETY: every interface is owned here and used on the thread that got it.
-    unsafe {
-        let table = GetRunningObjectTable(0).ok()?;
-        let objects = table.EnumRunning().ok()?;
-        loop {
-            let mut moniker = [None];
-            if objects.Next(&mut moniker, None).is_err() {
-                return None;
-            }
-            let [Some(moniker)] = moniker else {
-                return None;
-            };
-            let photoshop = table
-                .GetObject(&moniker)
-                .and_then(|object| object.cast::<IDispatch>())
-                .ok()
-                .filter(|object| {
-                    text_property(object, "Name")
-                        .is_some_and(|name| name.starts_with("Adobe Photoshop"))
-                });
-            if photoshop.is_some() {
-                return photoshop;
-            }
+fn running_instance_tool() -> ToolAnswer {
+    // One that refuses cannot give its name either. Photoshop is in front when
+    // this is asked, so if it is not among the others, it is taken for it.
+    let mut refused = false;
+    for object in running_objects().unwrap_or_default() {
+        let tool = text_property(&object, "Name").and_then(|name| {
+            name.starts_with("Adobe Photoshop")
+                .then(|| current_tool(&object))
+                .transpose()
+        });
+        match tool {
+            Ok(Some(tool)) => return ToolAnswer::Tool(tool),
+            Ok(None) => {}
+            Err(error) => refused |= is_refusal(&error),
         }
+    }
+    if refused {
+        ToolAnswer::Refused
+    } else {
+        ToolAnswer::Unavailable
     }
 }
 
-fn text_property(object: &IDispatch, name: &str) -> Option<String> {
+fn running_objects() -> Result<Vec<IDispatch>> {
+    let mut running = Vec::new();
+    // SAFETY: every interface is owned here and used on the thread that got it.
+    unsafe {
+        let table = GetRunningObjectTable(0)?;
+        let monikers = table.EnumRunning()?;
+        loop {
+            let mut moniker = [None];
+            if monikers.Next(&mut moniker, None).is_err() {
+                break;
+            }
+            let [Some(moniker)] = moniker else {
+                break;
+            };
+            running.extend(
+                table
+                    .GetObject(&moniker)
+                    .and_then(|object| object.cast::<IDispatch>()),
+            );
+        }
+    }
+    Ok(running)
+}
+
+fn text_property(object: &IDispatch, name: &str) -> Result<String> {
     let name = HSTRING::from(name);
     let names = PCWSTR(name.as_ptr());
     let mut id = 0;
@@ -177,29 +234,25 @@ fn text_property(object: &IDispatch, name: &str) -> Option<String> {
     // SAFETY: the name, the empty argument list and the two results outlive the
     // calls that use them.
     unsafe {
-        object
-            .GetIDsOfNames(
-                &GUID::zeroed(),
-                &raw const names,
-                1,
-                LOCALE_USER_DEFAULT,
-                &raw mut id,
-            )
-            .ok()?;
-        object
-            .Invoke(
-                id,
-                &GUID::zeroed(),
-                LOCALE_USER_DEFAULT,
-                DISPATCH_PROPERTYGET,
-                &raw const arguments,
-                Some(&raw mut value),
-                None,
-                None,
-            )
-            .ok()?;
+        object.GetIDsOfNames(
+            &GUID::zeroed(),
+            &raw const names,
+            1,
+            LOCALE_USER_DEFAULT,
+            &raw mut id,
+        )?;
+        object.Invoke(
+            id,
+            &GUID::zeroed(),
+            LOCALE_USER_DEFAULT,
+            DISPATCH_PROPERTYGET,
+            &raw const arguments,
+            Some(&raw mut value),
+            None,
+            None,
+        )?;
     }
-    BSTR::try_from(&value).ok().map(|text| text.to_string())
+    BSTR::try_from(&value).map(|text| text.to_string())
 }
 
 #[cfg(test)]
@@ -224,9 +277,10 @@ mod tests {
                     CoCreateInstance(&raw const class, None, CLSCTX_ALL).expect("a shell");
                 let directory = text_property(&shell, "CurrentDirectory").expect("a directory");
                 assert!(std::path::Path::new(&directory).is_dir(), "{directory}");
-                assert_eq!(text_property(&shell, "CurrentTool"), None);
+                let missing = text_property(&shell, "CurrentTool").expect_err("no such property");
+                assert!(!is_refusal(&missing), "{missing}");
             }
-            assert_eq!(active_tool(), None);
+            assert_eq!(active_tool(), ToolAnswer::Unavailable);
             CoUninitialize();
         }
     }
