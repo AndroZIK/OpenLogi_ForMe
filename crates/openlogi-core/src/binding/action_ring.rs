@@ -192,6 +192,21 @@ impl ActionRingEntry {
         }
     }
 
+    /// Create a slot with its own icon and label, where `None` keeps the
+    /// action-derived one.
+    #[must_use]
+    pub const fn presented(
+        action: RingAction,
+        icon: Option<ActionRingIcon>,
+        label: Option<String>,
+    ) -> Self {
+        Self {
+            action,
+            icon,
+            label,
+        }
+    }
+
     /// Executable action for this slot.
     #[must_use]
     pub fn action(&self) -> &Action {

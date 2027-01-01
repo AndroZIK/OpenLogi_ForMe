@@ -1005,6 +1005,17 @@ Top = { action = { CustomShortcut = "Cmd+Shift+P" }, icon = "Keyboard", label = 
 
 `ShowActionsRing` is rejected inside a ring slot to prevent recursive rings.
 
+While a Photoshop profile is open, the ring editor also lists Photoshop's
+functions: tools, brush, layers, selection, image adjustments, and view. The
+profile can be keyed by any path to `Photoshop.exe`, `exe:photoshop.exe`, or an
+`app:` alias that lists one. Each function is stored in the form above, as
+Photoshop's default shortcut with an icon and a label, so OpenLogi neither
+installs a plug-in nor knows whether Photoshop ran the command. After you change
+a shortcut in Photoshop, record the new one with **Custom shortcut**. A tool's
+single-letter shortcut types that letter while a text layer is being edited.
+Photoshop's Redo is listed there because the ordinary Redo action sends `Ctrl+Y`
+on Windows, which Photoshop uses for Proof Colors.
+
 The ring chooses a slot by direction. A slot lights up as soon as the pointer
 leaves the centre circle. Inside the circle nothing is chosen: a click there,
 or a held trigger released there, closes the ring. While the ring is open, aim
