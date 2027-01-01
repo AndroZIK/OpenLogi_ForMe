@@ -1,5 +1,6 @@
 //! Per-application profiles shared by device feature editors.
 
+mod browse;
 mod catalog;
 mod picker;
 mod shell;
@@ -9,9 +10,10 @@ use gpui_kit::component::h_flex;
 use openlogi_core::app::{AppAliases, AppContext, AppProfileKey, overlay_for};
 use std::collections::{BTreeMap, HashSet};
 
+use self::browse::ChosenApplication;
 pub(crate) use self::catalog::{AppCatalogPicker, ProfileIconCache};
 use self::shell::ProfileScopeShell;
-use crate::state::{AppState, ConfigKey};
+use crate::state::{AppState, ConfigKey, DeviceRecord};
 use crate::ui::components::Confirmation;
 use crate::ui::theme::{self, Typography as _};
 
@@ -124,6 +126,24 @@ impl ProfileScopeActions {
             ProfileScope::Buttons => state.set_editing_app(app),
             ProfileScope::Ring => state.set_editing_action_ring_app(app),
         });
+    }
+
+    /// Opens the saved profile that already applies to the application, or a
+    /// draft when there is none.
+    fn open_application(&self, application: &ChosenApplication, cx: &mut App) {
+        let Some(state) = AppState::try_read(cx) else {
+            return;
+        };
+        // The selection can change while the file dialog is open.
+        if state.current_record().map(DeviceRecord::device_key) != Some(self.key.clone()) {
+            return;
+        }
+        let saved = match self.scope {
+            ProfileScope::Buttons => state.button_profile_for(&application.id),
+            ProfileScope::Ring => state.action_ring_profile_for(&application.id),
+        };
+        let key = saved.unwrap_or(&application.key).clone();
+        self.select(Some(key), cx);
     }
 
     pub(super) fn reset(&self, profile: &ProfileChoice, window: &mut Window, cx: &mut App) {

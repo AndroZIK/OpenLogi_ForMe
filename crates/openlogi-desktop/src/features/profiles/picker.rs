@@ -14,6 +14,7 @@ use gpui_kit::component::{
     v_flex,
 };
 
+use super::browse::{self, BrowseError};
 use super::catalog::{AppCatalogPicker, ApplicationIconState, ProfileIconCache};
 use super::shell::application_mark;
 use super::{
@@ -44,13 +45,14 @@ pub(super) fn add_app_popover(
         .appearance(false)
         .trigger(
             control_button(format!("{id_base}:add-app-profile"))
+                .debug_selector(move || format!("{id_base}:add-app-profile"))
                 .outline()
                 .icon(IconName::Plus)
                 .label(tr!("profiles.add_app")),
         )
         .on_open_change(move |open, window, cx| {
             if *open {
-                catalog_on_open.update(cx, |catalog, cx| catalog.clear_search(window, cx));
+                catalog_on_open.update(cx, |catalog, cx| catalog.reset(window, cx));
             }
         })
         .content(move |_state, window, cx| {
@@ -83,6 +85,7 @@ fn add_app_content(
     let query = search.read(cx).value().trim().to_lowercase();
     let show_applications = catalog_state.expanded() || !query.is_empty();
     let list_scroll = catalog_state.list_scroll();
+    let browse_error = catalog_state.browse_error();
     catalog.update(cx, |picker, cx| {
         for choice in &choices.recent {
             picker.ensure_icon(&choice.icon, cx);
@@ -125,15 +128,7 @@ fn add_app_content(
                 .prefix(IconName::Search),
         )
         .when(!recent_rows.is_empty(), |card| {
-            card.child(
-                div()
-                    .px_2()
-                    .pt_2()
-                    .pb_1()
-                    .text_caption()
-                    .text_color(pal.text_muted)
-                    .child(tr!("profiles.recent_applications")),
-            )
+            card.child(recent_heading(pal))
         })
         .children(recent_rows)
         .child(div().pt_1().w_full().child(divider(pal)))
@@ -169,6 +164,90 @@ fn add_app_content(
         })
         .when(show_applications && no_matches, |card| {
             card.child(catalog_message(tr!("profiles.no_applications_found"), pal))
+        })
+        .when(browse::AVAILABLE, |card| {
+            card.child(choose_file_section(
+                id_base,
+                browse_error,
+                actions,
+                catalog,
+                popover,
+                pal,
+            ))
+        })
+}
+
+fn recent_heading(pal: Palette) -> gpui::Div {
+    div()
+        .px_2()
+        .pt_2()
+        .pb_1()
+        .text_caption()
+        .text_color(pal.text_muted)
+        .child(tr!("profiles.recent_applications"))
+}
+
+fn choose_file_section(
+    id_base: &'static str,
+    error: Option<BrowseError>,
+    actions: &ProfileScopeActions,
+    catalog: &Entity<AppCatalogPicker>,
+    popover: WeakEntity<PopoverState>,
+    pal: Palette,
+) -> gpui::Div {
+    v_flex()
+        .w_full()
+        .child(div().pt_1().w_full().child(divider(pal)))
+        .child(choose_file_row(
+            id_base,
+            actions.clone(),
+            catalog.downgrade(),
+            popover,
+        ))
+        .when_some(error, |section, error| {
+            section.child(catalog_message(
+                match error {
+                    BrowseError::NotAnExecutable => tr!("profiles.choose_file_rejected"),
+                    BrowseError::DialogFailed => tr!("profiles.choose_file_failed"),
+                },
+                pal,
+            ))
+        })
+}
+
+fn choose_file_row(
+    id_base: &'static str,
+    actions: ProfileScopeActions,
+    catalog: WeakEntity<AppCatalogPicker>,
+    popover: WeakEntity<PopoverState>,
+) -> MenuRow {
+    MenuRow::new(format!("{id_base}:choose-application-file"))
+        .child(
+            h_flex()
+                .min_w_0()
+                .gap_2()
+                .child(
+                    // The same icon slot as the toggle and the application rows above.
+                    h_flex()
+                        .w(px(ROW_ICON_EDGE))
+                        .flex_none()
+                        .justify_center()
+                        .child(Icon::new(IconName::FolderOpen).size_4()),
+                )
+                .child(div().truncate().child(tr!("profiles.choose_file"))),
+        )
+        .debug_selector(move || format!("{id_base}:choose-application-file"))
+        .on_click(move |_event, window, cx| {
+            catalog
+                .update(cx, AppCatalogPicker::clear_browse_error)
+                .ok();
+            browse::choose_application(
+                actions.clone(),
+                catalog.clone(),
+                popover.clone(),
+                window,
+                cx,
+            );
         })
 }
 
