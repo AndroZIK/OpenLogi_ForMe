@@ -1,13 +1,14 @@
 //! What a value step does in Photoshop, which depends on the active tool.
 //!
 //! Only Photoshop knows its tool, and it can take long to answer, or answer
-//! only once a dialog closes. [`ToolReader`] therefore asks on a thread of its
-//! own and goes on with the last answer when none comes in time.
+//! only once a dialog closes. [`ToolReader`] therefore asks through a
+//! [`Question`] and goes on with the last answer when none comes in time.
 
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use openlogi_core::binding::{KeyCombo, ValueStep};
+
+use super::question::Question;
 
 /// How long an answer stands while the wheel keeps turning. A hand that changes
 /// the tool pauses for longer than this.
@@ -15,6 +16,10 @@ const ANSWER_LIFETIME: Duration = Duration::from_millis(250);
 
 /// The longest a step waits for Photoshop, short enough to feel immediate.
 const ANSWER_TIMEOUT: Duration = Duration::from_millis(150);
+
+/// A refusal that lasts this long is a state Photoshop is in, not a moment of
+/// work.
+const LASTING_REFUSAL: Duration = Duration::from_millis(500);
 
 /// A zoom step is as large as several brush steps, so it takes this many.
 const STEPS_PER_ZOOM: u8 = 2;
@@ -45,6 +50,12 @@ fn has_brush_size(tool: &str) -> bool {
     BRUSH_TOOLS.contains(&tool) || tool.to_ascii_lowercase().contains("brush")
 }
 
+/// Photoshop has four: for text and for a selection in its shape, each also
+/// vertical.
+fn is_type_tool(tool: &str) -> bool {
+    tool.starts_with("type")
+}
+
 /// Turns value steps into the chords Photoshop gets.
 pub(super) struct Steps {
     tools: ToolReader,
@@ -63,12 +74,32 @@ impl Steps {
     /// name keeps the brush size, which is what the step does in other apps.
     pub(super) fn chord(&mut self, step: ValueStep) -> Option<KeyCombo> {
         let tool = self.tools.active_tool();
-        if tool.is_none_or(has_brush_size) {
+        let (brush, text) = (
+            tool.is_none_or(has_brush_size),
+            tool.is_some_and(is_type_tool),
+        );
+        let known = tool.is_some();
+        if text && self.tools.is_refusing_for(Duration::ZERO) {
+            return Some(step.caret_step().key());
+        }
+        // Brush keys would be typed into text that is being edited.
+        let patience = if known {
+            LASTING_REFUSAL
+        } else {
+            Duration::ZERO
+        };
+        if brush && !self.tools.is_refusing_for(patience) {
             return Some(step.brush_key());
         }
         self.zoom
             .advance(step, Instant::now())
             .then(|| step.zoom_key())
+    }
+
+    /// Keeps the tool known between steps. Photoshop cannot be asked for it
+    /// any more once text is being edited.
+    pub(super) fn watch(&mut self) {
+        self.tools.watch();
     }
 }
 
@@ -94,87 +125,111 @@ impl ZoomPacer {
     }
 }
 
+/// What Photoshop says when asked for its tool.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum ToolAnswer {
+    /// Photoshop's identifier for the active tool.
+    Tool(String),
+    /// Photoshop runs but takes no questions. It does so for as long as text is
+    /// edited, a transformation is pending or a dialog is open, and for a
+    /// moment while it works.
+    Refused,
+    /// No running Photoshop was found.
+    Unavailable,
+}
+
 /// The active tool, as of the last answer.
 pub(super) struct ToolReader {
-    requests: Sender<()>,
-    answers: Receiver<Option<String>>,
-    /// A question is out, so another one would only queue behind it.
-    asked: bool,
+    question: Question<ToolAnswer>,
     answered_at: Option<Instant>,
     tool: Option<String>,
+    /// Since when every answer has been a refusal.
+    refused_since: Option<Instant>,
 }
 
 impl ToolReader {
-    /// `read` runs on a thread of its own, and may block.
-    pub(super) fn spawn(
-        mut read: impl FnMut() -> Option<String> + Send + 'static,
-    ) -> std::io::Result<Self> {
-        let (requests, asked) = channel::<()>();
-        let (reply, answers) = channel();
-        std::thread::Builder::new()
-            .name("photoshop-tool".into())
-            .spawn(move || {
-                while asked.recv().is_ok() {
-                    if reply.send(read()).is_err() {
-                        break;
-                    }
-                }
-            })?;
-        Ok(Self {
-            requests,
-            answers,
-            asked: false,
+    pub(super) fn new(question: Question<ToolAnswer>) -> Self {
+        Self {
+            question,
             answered_at: None,
             tool: None,
-        })
+            refused_since: None,
+        }
     }
 
     fn active_tool(&mut self) -> Option<&str> {
-        let fresh = self
-            .answered_at
-            .is_some_and(|at| at.elapsed() <= ANSWER_LIFETIME);
-        if !fresh {
-            self.refresh();
+        // An answer that was left waiting may be out of date, and is then only
+        // the reason to ask again.
+        self.take_answer(Duration::ZERO);
+        if !self.is_fresh() {
+            // A question that has already timed out once is only looked in on,
+            // so a busy Photoshop delays one step and not every one.
+            let wait = ANSWER_TIMEOUT.saturating_sub(self.question.ask().elapsed());
+            self.take_answer(wait);
         }
         self.tool.as_deref()
     }
 
-    fn refresh(&mut self) {
-        // A question that has already timed out once is only looked in on, so a
-        // busy Photoshop delays one step and not every one.
-        let wait = if self.asked {
-            Duration::ZERO
-        } else {
-            self.asked = self.requests.send(()).is_ok();
-            ANSWER_TIMEOUT
+    /// Asks without waiting for the answer, which the next call picks up.
+    fn watch(&mut self) {
+        self.take_answer(Duration::ZERO);
+        self.question.ask();
+    }
+
+    fn is_fresh(&self) -> bool {
+        self.answered_at
+            .is_some_and(|at| at.elapsed() <= ANSWER_LIFETIME)
+    }
+
+    fn take_answer(&mut self, wait: Duration) {
+        let Some(answer) = self.question.answer(wait) else {
+            return;
         };
-        match self.answers.recv_timeout(wait) {
-            Ok(answer) => {
-                self.asked = false;
-                self.answered_at = Some(Instant::now());
-                // No answer does not mean no tool: Photoshop refuses questions
-                // while it is busy.
-                if answer.is_some() {
-                    self.tool = answer;
-                }
-            }
-            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {}
+        self.answered_at = Some(answer.at);
+        if answer.value == ToolAnswer::Refused {
+            self.refused_since.get_or_insert(answer.at);
+        } else {
+            self.refused_since = None;
         }
+        if let ToolAnswer::Tool(tool) = answer.value {
+            self.tool = Some(tool);
+        }
+    }
+
+    fn is_refusing_for(&self, duration: Duration) -> bool {
+        self.refused_since
+            .is_some_and(|since| since.elapsed() >= duration)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc::channel;
+
+    use openlogi_core::binding::CaretStep;
+
     use super::*;
 
-    fn steps(read: impl FnMut() -> Option<String> + Send + 'static) -> Steps {
-        let mut tools = ToolReader::spawn(read).expect("a thread starts");
-        // A loaded machine may take longer than one step waits.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while tools.answered_at.is_none() && Instant::now() < deadline {
-            tools.refresh();
-        }
-        Steps::new(tools)
+    fn reader(read: impl FnMut() -> ToolAnswer + Send + 'static) -> ToolReader {
+        ToolReader::new(Question::spawn("photoshop-test", move || read).expect("a thread"))
+    }
+
+    fn steps(read: impl FnMut() -> ToolAnswer + Send + 'static) -> Steps {
+        Steps::new(reader(read))
+    }
+
+    fn tool(name: &str) -> ToolAnswer {
+        ToolAnswer::Tool(name.into())
+    }
+
+    /// Answers once with `first`, and refuses from then on.
+    fn then_refuses(first: ToolAnswer) -> impl FnMut() -> ToolAnswer + Send + 'static {
+        let mut first = Some(first);
+        move || first.take().unwrap_or(ToolAnswer::Refused)
+    }
+
+    fn outlive_the_answer() {
+        std::thread::sleep(ANSWER_LIFETIME + Duration::from_millis(20));
     }
 
     #[test]
@@ -205,7 +260,7 @@ mod tests {
 
     #[test]
     fn a_brush_changes_size_on_every_step() {
-        let mut steps = steps(|| Some("paintbrushTool".into()));
+        let mut steps = steps(|| tool("paintbrushTool"));
         for step in [ValueStep::Increase, ValueStep::Decrease] {
             assert_eq!(steps.chord(step), Some(step.brush_key()));
         }
@@ -213,7 +268,7 @@ mod tests {
 
     #[test]
     fn another_tool_zooms_on_every_second_step() {
-        let mut steps = steps(|| Some("moveTool".into()));
+        let mut steps = steps(|| tool("moveTool"));
         let step = ValueStep::Increase;
         assert_eq!(steps.chord(step), None);
         assert_eq!(steps.chord(step), Some(step.zoom_key()));
@@ -238,28 +293,68 @@ mod tests {
 
     #[test]
     fn an_unknown_tool_keeps_the_brush_size() {
-        let mut steps = steps(|| None);
+        let mut steps = steps(|| ToolAnswer::Unavailable);
         let step = ValueStep::Increase;
         assert_eq!(steps.chord(step), Some(step.brush_key()));
     }
 
     #[test]
-    fn a_refused_question_keeps_the_last_tool() {
-        let mut answers = vec![None, Some("moveTool".to_owned())];
-        let mut reader = ToolReader::spawn(move || answers.pop().flatten()).expect("a thread");
-        reader.refresh();
-        reader.refresh();
-        assert_eq!(reader.tool.as_deref(), Some("moveTool"));
+    fn text_being_edited_gets_its_cursor_moved() {
+        let mut steps = steps(then_refuses(tool("typeCreateOrEditTool")));
+        // The type tool alone is a tool without a brush.
+        assert_eq!(steps.chord(ValueStep::Increase), None);
+        outlive_the_answer();
+        for (step, key) in [
+            (ValueStep::Increase, CaretStep::Left),
+            (ValueStep::Decrease, CaretStep::Right),
+        ] {
+            assert_eq!(steps.chord(step), Some(key.key()));
+        }
+    }
+
+    /// The tool can be picked and the text entered without touching the wheel.
+    #[test]
+    fn a_watched_type_tool_is_known_before_its_text_is_edited() {
+        let mut steps = steps(then_refuses(tool("typeCreateOrEditTool")));
+        steps.watch();
+        std::thread::sleep(Duration::from_millis(50));
+        steps.watch();
+        outlive_the_answer();
+        assert_eq!(
+            steps.chord(ValueStep::Increase),
+            Some(CaretStep::Left.key())
+        );
+    }
+
+    /// `[` and `]` would be typed into text that is edited under a tool nobody
+    /// saw, as after a double click on a text layer.
+    #[test]
+    fn a_lasting_refusal_never_types_a_bracket() {
+        let step = ValueStep::Increase;
+        let mut brush = steps(then_refuses(tool("paintbrushTool")));
+        assert_eq!(brush.chord(step), Some(step.brush_key()));
+        outlive_the_answer();
+        assert_eq!(
+            brush.chord(step),
+            Some(step.brush_key()),
+            "a moment's work is no reason to give the brush up"
+        );
+        std::thread::sleep(LASTING_REFUSAL);
+        assert_eq!(brush.chord(step), None);
+        assert_eq!(brush.chord(step), Some(step.zoom_key()));
+
+        let mut unknown = steps(|| ToolAnswer::Refused);
+        assert_eq!(unknown.chord(step), None);
+        assert_eq!(unknown.chord(step), Some(step.zoom_key()));
     }
 
     #[test]
     fn a_silent_photoshop_delays_one_step_and_is_asked_once() {
         let (release, held) = channel::<()>();
-        let mut reader = ToolReader::spawn(move || {
-            held.recv().ok()?;
-            Some("moveTool".into())
-        })
-        .expect("a thread");
+        let mut reader = reader(move || {
+            held.recv()
+                .map_or(ToolAnswer::Unavailable, |()| tool("moveTool"))
+        });
         assert_eq!(reader.active_tool(), None);
         let second = Instant::now();
         assert_eq!(reader.active_tool(), None);

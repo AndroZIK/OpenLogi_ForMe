@@ -381,13 +381,21 @@ impl InputDispatcher {
         let key = session.device_key();
         let button = rotation.button();
         let configuration = WheelConfiguration::for_plan(plan);
-        let action = configuration.action(rotation);
         let wheels = self.wheels.for_session(session);
+        let now = Instant::now();
+        let Some((rotation, action)) = wheels.settle(
+            rotation,
+            configuration.action(rotation),
+            openlogi_inject::text_focus,
+            now,
+        ) else {
+            return;
+        };
         match wheels.advance(
             rotation,
-            action,
+            &action,
             ScrollScale::new(resolution, configuration.sensitivity),
-            Instant::now(),
+            now,
         ) {
             WheelOutput::Idle => {}
             WheelOutput::Scroll(delta) => {
@@ -398,7 +406,7 @@ impl InputDispatcher {
                 debug!(%key, ?button, action = %action.label(), repeats, "thumb wheel → action");
                 for _ in 0..repeats {
                     self.outputs.actions.dispatch_pointer_action(
-                        action,
+                        &action,
                         Some(key),
                         plan.pointer.as_ref().map(|pointer| pointer.press(button)),
                     );

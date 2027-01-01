@@ -1519,6 +1519,13 @@ fn value_step_actions() {
     assert_wire(&Action::DecreaseValue, "47");
 }
 
+#[test]
+fn text_cursor_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::TextCursorLeft, "48");
+    assert_wire(&Action::TextCursorRight, "49");
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {

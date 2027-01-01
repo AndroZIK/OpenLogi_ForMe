@@ -8,10 +8,11 @@
 
 use std::time::{Duration, Instant};
 
-use openlogi_core::binding::{Action, ButtonId};
+use openlogi_core::binding::{Action, ButtonId, Effect};
 use openlogi_core::config::ThumbwheelSensitivity;
 use openlogi_core::scroll::ScrollDelta;
 use openlogi_hid::thumbwheel::WheelResolution;
+use openlogi_inject::TextFocus;
 
 /// Idle gap after which a partly accumulated discrete action or scroll dead
 /// zone is forgotten, so slow intermittent nudges do not eventually cross it.
@@ -35,9 +36,59 @@ const MAX_REPEATS_PER_EVENT: i32 = 20;
 pub(super) struct WheelAccumulators {
     up: WheelDirection,
     down: WheelDirection,
+    undecided: Option<Undecided>,
+}
+
+/// Rotation that arrived before it was known what it should do.
+struct Undecided {
+    direction: PhysicalDirection,
+    magnitude: i32,
+    last_event: Instant,
 }
 
 impl WheelAccumulators {
+    /// What a text cursor action does now, and the rotation it does it with:
+    /// the cursor action itself while text is being edited, or the scrolling
+    /// that stands in for it. `None` while that is not known yet; the rotation
+    /// is then added to the next one.
+    ///
+    /// `focus` is only consulted for a text cursor action. Any other passes
+    /// through.
+    pub(super) fn settle(
+        &mut self,
+        rotation: WheelRotation,
+        action: &Action,
+        focus: impl FnOnce() -> TextFocus,
+        now: Instant,
+    ) -> Option<(WheelRotation, Action)> {
+        let held = self.undecided.take();
+        let Effect::Caret(step) = action.effect() else {
+            return Some((rotation, action.clone()));
+        };
+        let held = held
+            .filter(|held| {
+                held.direction == rotation.direction
+                    && now.saturating_duration_since(held.last_event) <= ACTION_DECAY
+            })
+            .map_or(0, |held| held.magnitude);
+        let rotation = WheelRotation {
+            magnitude: rotation.magnitude.saturating_add(held),
+            ..rotation
+        };
+        match focus() {
+            TextFocus::Editing => Some((rotation, action.clone())),
+            TextFocus::Elsewhere => Some((rotation, step.scroll_action())),
+            TextFocus::Pending => {
+                self.undecided = Some(Undecided {
+                    direction: rotation.direction,
+                    magnitude: rotation.magnitude,
+                    last_event: now,
+                });
+                None
+            }
+        }
+    }
+
     pub(super) fn advance(
         &mut self,
         rotation: WheelRotation,
@@ -273,19 +324,26 @@ fn advance_non_repeatable(
 }
 
 fn is_repeatable(action: &Action) -> bool {
-    matches!(action, Action::VolumeUp | Action::VolumeDown) || is_value_step(action)
+    matches!(action, Action::VolumeUp | Action::VolumeDown) || is_fine_step(action)
 }
 
-fn is_value_step(action: &Action) -> bool {
-    matches!(action, Action::IncreaseValue | Action::DecreaseValue)
+fn is_fine_step(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::IncreaseValue
+            | Action::DecreaseValue
+            | Action::TextCursorLeft
+            | Action::TextCursorRight
+    )
 }
 
-/// A value is dialled in over dozens of steps, so it takes half the rotation
+/// A value is dialled in, and a line of text crossed, over dozens of steps, so
+/// each takes half the rotation
 /// of any other action. At the default sensitivity that is about one native
 /// ratchet of an MX Master 4.
 fn action_threshold(action: &Action, sensitivity: ThumbwheelSensitivity) -> i32 {
     let threshold = sensitivity.action_threshold();
-    if is_value_step(action) {
+    if is_fine_step(action) {
         (threshold / 2).max(1)
     } else {
         threshold
