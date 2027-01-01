@@ -3,9 +3,11 @@ use std::collections::{BTreeMap, HashSet};
 use gpui::{AppContext as _, Modifiers, TestAppContext, VisualTestContext, px, size};
 use openlogi_core::config::Config;
 
+use super::super::photoshop::NEW_LAYER;
 use super::*;
 use crate::features::action_ring::ActionRingPanel;
 
+const RESOLVE: &str = r"c:\program files\blackmagic design\davinci resolve\resolve.exe";
 const PHOTOSHOP: &str = r"c:\program files\adobe\adobe photoshop 2026\photoshop.exe";
 
 fn ring_action(action: Action) -> RingAction {
@@ -16,9 +18,12 @@ fn ring_action(action: Action) -> RingAction {
 fn every_function_is_a_distinct_named_shortcut() {
     let mut chords = HashSet::new();
     let mut names = HashSet::new();
-    for function in functions() {
-        assert!(chords.insert(function.action()), "{function:?}");
-        assert!(names.insert(function.name_key), "{function:?}");
+    for (app, function) in APPS
+        .into_iter()
+        .flat_map(|app| app.functions().map(move |function| (app.id, function)))
+    {
+        assert!(chords.insert((app, function.action())), "{function:?}");
+        assert!(names.insert((app, function.name_key)), "{function:?}");
         assert_ne!(
             rust_i18n::t!(function.name_key, locale = "en"),
             function.name_key,
@@ -29,7 +34,7 @@ fn every_function_is_a_distinct_named_shortcut() {
 
 #[test]
 fn a_stored_function_survives_the_config_file_and_a_language_change() {
-    for function in functions() {
+    for function in APPS.into_iter().flat_map(AppFunctions::functions) {
         let russian = rust_i18n::t!(function.name_key, locale = "ru").into_owned();
         let entry = ActionRingEntry::presented(
             ring_action(function.action()),
@@ -91,7 +96,10 @@ fn only_photoshop_itself_is_a_photoshop_profile() {
         "com.adobe.Photoshop",
         "app:editor",
     ] {
-        assert!(is_photoshop_profile(&key.into(), &apps), "{key}");
+        assert!(
+            photoshop::APP.applies_to_profile(&key.into(), &apps),
+            "{key}"
+        );
     }
     for key in [
         r"c:\program files\adobe\adobe photoshop 2026\sniffer.exe",
@@ -99,7 +107,10 @@ fn only_photoshop_itself_is_a_photoshop_profile() {
         "exe:photoshopelements.exe",
         "com.apple.Safari",
     ] {
-        assert!(!is_photoshop_profile(&key.into(), &apps), "{key}");
+        assert!(
+            !photoshop::APP.applies_to_profile(&key.into(), &apps),
+            "{key}"
+        );
     }
 }
 
@@ -223,4 +234,42 @@ fn the_starter_set_fills_a_new_profile_and_is_then_withdrawn(cx: &mut TestAppCon
     assert_eq!(saved[&ActionRingSlot::Left].action(), &Action::Undo);
     assert_eq!(saved[&ActionRingSlot::Top], NEW_LAYER.entry());
     assert!(cx.debug_bounds("ring-photoshop-starter-set").is_none());
+}
+
+#[test]
+fn a_profile_finds_its_own_application() {
+    let apps = AppAliases::default();
+    let id = |key: &str| AppFunctions::for_profile(&key.into(), &apps).map(|app| app.id);
+    assert_eq!(id(PHOTOSHOP), Some("photoshop"));
+    for key in [
+        RESOLVE,
+        "exe:resolve.exe",
+        "com.blackmagic-design.DaVinciResolve",
+    ] {
+        assert_eq!(id(key), Some("resolve"), "{key}");
+    }
+    for key in [
+        r"c:\program files\blackmagic design\davinci resolve\fuscript.exe",
+        "exe:resolver.exe",
+    ] {
+        assert_eq!(id(key), None, "{key}");
+    }
+}
+
+#[gpui::test]
+fn a_resolve_profile_offers_resolve_functions(cx: &mut TestAppContext) {
+    let _locale = crate::services::i18n::LOCALE_LOCK.lock().unwrap();
+    let cx = open_panel(cx);
+    open_profile(RESOLVE, cx);
+    assert!(cx.debug_bounds("ring-photoshop.new_layer").is_none());
+
+    click("ring-resolve.add_outside_node", cx);
+    cx.update(|_, cx| {
+        let ring = AppState::try_read(cx).expect("state").current_action_ring();
+        let top = &ring.per_app[&AppProfileKey::from(RESOLVE)].slots[&ActionRingSlot::Top];
+        assert_eq!(
+            function_of(top).map(|f| f.name_key),
+            Some("resolve.add_outside_node")
+        );
+    });
 }

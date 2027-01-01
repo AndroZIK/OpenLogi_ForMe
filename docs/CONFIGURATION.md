@@ -272,7 +272,10 @@ Common device fields are:
   eight common functions. A control the profile already sets is kept. Remove the
   field to have the missing ones added again. `"photoshop_wheel_scroll"` joins it
   once a wheel that an earlier version had set to `IncreaseValue` and
-  `DecreaseValue` there has been switched to the scrolling pair
+  `DecreaseValue` there has been switched to the scrolling pair. `"resolve"`
+  stands for the DaVinci Resolve controls, added the same way: the wheel moves the
+  playhead, Back splits the clip, Forward deletes the selected clip and leaves the
+  gap, and the ring adds and toggles color nodes
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -729,6 +732,12 @@ with the focus through UI Automation; macOS and Linux always scroll. An app that
 answers neither is scrolled too. Browsers turn their accessibility support on
 when they are asked. Bound to the thumb wheel, they repeat as it turns.
 
+`PlayheadBack` and `PlayheadForward` press Left and Right, which move the playhead
+of a video editor by one frame. Bound to the thumb wheel, they repeat for as long
+as it turns, and a fast turn presses Shift+Left and Shift+Right instead, one second
+each in DaVinci Resolve. The keys go to the panel that has the keyboard focus, so
+in Resolve click the timeline first if the Media Pool has it.
+
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the
 only player on the bus. When several players are paused or stopped, the bus
@@ -1048,6 +1057,10 @@ a shortcut in Photoshop, record the new one with **Custom shortcut**. A tool's
 single-letter shortcut types that letter while a text layer is being edited.
 Photoshop's Redo is listed there because the ordinary Redo action sends `Ctrl+Y`
 on Windows, which Photoshop uses for Proof Colors.
+
+A DaVinci Resolve profile, keyed by any path to `Resolve.exe` or by
+`exe:resolve.exe`, lists color node and editing functions in the same way. Resolve
+has no shortcut that adds one particular effect to a node.
 
 The ring chooses a slot by direction. A slot lights up as soon as the pointer
 leaves the centre circle. Inside the circle nothing is chosen: a click there,

@@ -40,8 +40,8 @@ pub use succession::Identity;
 ///
 /// v50: `ActionRingIcon` gained the image-editing glyphs, `Move` to `Ruler`,
 /// and `Action` gained `IncreaseValue`, `DecreaseValue`,
-/// `TextCursorLeft`, `TextCursorRight`, and `IncreaseBrushOrScrollLeft` to
-/// `DecreaseBrushOrScrollLeft`.
+/// `TextCursorLeft`, `TextCursorRight`, `IncreaseBrushOrScrollLeft` to
+/// `DecreaseBrushOrScrollLeft`, `PlayheadBack`, and `PlayheadForward`.
 pub const PROTOCOL_VERSION: u32 = 50;
 
 /// The agent hands a supervised helper the run token it will serve, so the

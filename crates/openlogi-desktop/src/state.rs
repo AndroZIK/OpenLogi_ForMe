@@ -75,6 +75,7 @@ use crate::state::devices::{build_device_list, pick_initial_device};
 
 mod action_ring;
 mod agent;
+mod app_controls;
 mod backlight;
 mod bindings;
 pub use bindings::BindingLayer;
@@ -98,7 +99,6 @@ mod lighting;
 mod load;
 mod onboard;
 mod os_layout;
-mod photoshop;
 mod pointer;
 mod pointer_speed;
 mod receivers;

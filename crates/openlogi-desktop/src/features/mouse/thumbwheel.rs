@@ -61,10 +61,12 @@ pub(crate) enum ThumbwheelPreset {
     HorizontalScrollReversed,
     TextCursor,
     TextCursorReversed,
+    Playhead,
+    PlayheadReversed,
 }
 
 impl ThumbwheelPreset {
-    pub(crate) const ALL: [Self; 19] = [
+    pub(crate) const ALL: [Self; 21] = [
         Self::BackForward,
         Self::UndoRedo,
         Self::BrushSizeOrValue,
@@ -84,6 +86,8 @@ impl ThumbwheelPreset {
         Self::HorizontalScrollReversed,
         Self::TextCursor,
         Self::TextCursorReversed,
+        Self::Playhead,
+        Self::PlayheadReversed,
     ];
 
     #[must_use]
@@ -121,6 +125,9 @@ impl ThumbwheelPreset {
             // The same directions as the scrolling it falls back to.
             Self::TextCursor => (Action::TextCursorRight, Action::TextCursorLeft),
             Self::TextCursorReversed => (Action::TextCursorLeft, Action::TextCursorRight),
+            // As the scrolling does: up goes left, towards the start.
+            Self::Playhead => (Action::PlayheadForward, Action::PlayheadBack),
+            Self::PlayheadReversed => (Action::PlayheadBack, Action::PlayheadForward),
         };
         ThumbwheelPair { backward, forward }
     }
@@ -157,6 +164,8 @@ impl ThumbwheelPreset {
             Self::HorizontalScrollReversed => "pointer.horizontal_scroll_reversed",
             Self::TextCursor => "pointer.text_cursor",
             Self::TextCursorReversed => "pointer.text_cursor_reversed",
+            Self::Playhead => "pointer.playhead",
+            Self::PlayheadReversed => "pointer.playhead_reversed",
         }
     }
 
@@ -179,6 +188,7 @@ impl ThumbwheelPreset {
                 "action-icons/chevrons-right.svg"
             }
             Self::TextCursor | Self::TextCursorReversed => "action-icons/type.svg",
+            Self::Playhead | Self::PlayheadReversed => "action-icons/play.svg",
         }
     }
 }
@@ -226,6 +236,8 @@ mod tests {
             (Action::HorizontalScrollLeft, Action::HorizontalScrollRight),
             (Action::TextCursorRight, Action::TextCursorLeft),
             (Action::TextCursorLeft, Action::TextCursorRight),
+            (Action::PlayheadForward, Action::PlayheadBack),
+            (Action::PlayheadBack, Action::PlayheadForward),
         ];
 
         assert_eq!(expected.len(), ThumbwheelPreset::ALL.len());

@@ -457,6 +457,8 @@ fn persisted_action_variant_names_are_stable() {
         "OpenApplication",
         "Paste",
         "PlayPause",
+        "PlayheadBack",
+        "PlayheadForward",
         "PrevTab",
         "PrevTrack",
         "PreviousDesktop",
@@ -1136,5 +1138,30 @@ fn a_brush_step_falls_back_to_scrolling_either_way() {
         assert_eq!(brush.effect().scroll_fallback(), None);
         assert_eq!(scroll.effect(), Effect::Scroll(direction));
         assert_eq!(direction.action(), scroll);
+    }
+}
+
+#[test]
+fn a_playhead_step_has_a_frame_key_and_a_longer_one() {
+    use crate::binding::PlayheadStep;
+
+    for (action, step, frame, long) in [
+        (
+            Action::PlayheadBack,
+            PlayheadStep::Back,
+            "Left",
+            "Shift+Left",
+        ),
+        (
+            Action::PlayheadForward,
+            PlayheadStep::Forward,
+            "Right",
+            "Shift+Right",
+        ),
+    ] {
+        assert_eq!(action.effect(), Effect::Playhead(step));
+        assert_eq!(step.frame_key(), frame.parse().expect("a key"));
+        assert_eq!(step.long_key(), long.parse().expect("a chord"));
+        assert_eq!(action.effect().scroll_fallback(), None);
     }
 }

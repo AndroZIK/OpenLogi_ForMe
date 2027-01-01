@@ -44,6 +44,8 @@ pub enum Effect<'a> {
     /// Step the focused value field or the brush, or scroll when there is
     /// neither.
     ValueOrScroll(ValueStep, ScrollDirection),
+    /// Move a video editor's playhead.
+    Playhead(PlayheadStep),
     /// Fire a media/volume key.
     Media(MediaKey),
     /// A window-manager or power action with no shared cross-platform chord.
@@ -188,6 +190,36 @@ impl CaretStep {
             Self::Left => ScrollDirection::Left,
             Self::Right => ScrollDirection::Right,
         }
+    }
+}
+
+/// Which way an [`Effect::Playhead`] goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayheadStep {
+    /// Towards the start of the timeline.
+    Back,
+    /// Towards the end of the timeline.
+    Forward,
+}
+
+impl PlayheadStep {
+    /// The key that moves the playhead by one frame.
+    #[must_use]
+    pub fn frame_key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Back => "Left",
+            Self::Forward => "Right",
+        })
+    }
+
+    /// The chord that moves the playhead by a longer step, one second in
+    /// DaVinci Resolve.
+    #[must_use]
+    pub fn long_key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Back => "Shift+Left",
+            Self::Forward => "Shift+Right",
+        })
     }
 }
 
@@ -363,6 +395,8 @@ impl Action {
             Action::DecreaseBrushOrScrollLeft => {
                 Effect::ValueOrScroll(ValueStep::Decrease, ScrollDirection::Left)
             }
+            Action::PlayheadBack => Effect::Playhead(PlayheadStep::Back),
+            Action::PlayheadForward => Effect::Playhead(PlayheadStep::Forward),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 

@@ -1,8 +1,10 @@
 //! Eight-slot Actions Ring editor for the active device.
 
 mod action_icons;
+pub(crate) mod app_functions;
 mod editor;
 pub(crate) mod photoshop;
+mod resolve;
 
 use crate::ui::theme::FocusRingStyle as _;
 use gpui::{

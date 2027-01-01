@@ -173,6 +173,7 @@ pub(super) fn execute(action: &Action) {
         Effect::Value(step) => step_value(step),
         Effect::Caret(step) => step_caret(step),
         Effect::ValueOrScroll(step, scroll) => step_value_or_scroll(step, scroll),
+        Effect::Playhead(step) => press_combo(&step.frame_key()),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(native),
         Effect::Script(script) => super::dispatch_script(script),

@@ -114,6 +114,7 @@ pub(super) fn execute(action: &Action) {
         // Media/volume controls are NX system-defined keys, not ordinary
         // keyboard virtual-key events. Posting kVK_Volume* through
         // CGEventCreateKeyboardEvent is ignored by macOS' volume handler.
+        Effect::Playhead(step) => press_combo(&step.frame_key()),
         Effect::Media(MediaKey::MicrophoneMute) => microphone::toggle(),
         Effect::Media(key) => post_media_key(nx_key(key)),
         Effect::Native(native) => dispatch_native(native),
