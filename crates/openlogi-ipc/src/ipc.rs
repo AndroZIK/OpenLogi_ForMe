@@ -41,6 +41,7 @@ pub use succession::Identity;
 /// v49: `Capabilities::drag_hold` appended — Back/Forward can play a trackpad
 ///      swipe while held and dragged.
 ///      Explicit Easy-Switch slots reject the current-host sentinel `0xff`.
+///      `KeyCombo` accepts the key usages of F21 to F24 (`0x70` to `0x73`).
 pub const PROTOCOL_VERSION: u32 = 49;
 
 /// The agent hands a supervised helper the run token it will serve, so the

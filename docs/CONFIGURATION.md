@@ -844,13 +844,18 @@ last layout it reported counts. A chord that needs a layout before the first
 answer is not sent.
 
 A chord has exactly one other key, and it may stand alone (`PageUp` with no
-modifier): a letter, a digit, `` - = [ ] \ ; ' ` , . / ``, `F1` to `F20`,
+modifier): a letter, a digit, `` - = [ ] \ ; ' ` , . / ``, `F1` to `F24`,
 `Enter`, `Escape` (`Esc`), `Backspace`, `Tab`, `Space`, the arrows `Left`,
 `Right`, `Up`, `Down`, the editing keys `Insert` (`Ins`), `Delete` (`Del`),
 `Home`, `End`, `PageUp` (`PgUp`), and `PageDown` (`PgDn`), or `PrintScreen`
 (`Print`, `PrtSc`, `PrtScn`, `PrtScr`). Names are case-insensitive. On macOS,
 `Insert` presses the Help key and `PrintScreen` presses F13, the key macOS
-reads a PC keyboard's Print Screen as.
+reads a PC keyboard's Print Screen as. macOS has no `F21` to `F24`, so a chord
+with one of them does nothing there.
+
+`F13` to `F24` are on few keyboards, so they rarely clash with an application's
+own shortcuts. A mouse button's action list has a button for each of them under
+**Custom Shortcut**; one click binds the key, as a tap or a hold.
 
 `PrintScreen` presses the key itself, so a screenshot tool that listens for
 Print Screen, such as ShareX or Greenshot, receives it. On Windows and macOS,

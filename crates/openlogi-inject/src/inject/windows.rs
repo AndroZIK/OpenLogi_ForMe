@@ -766,6 +766,12 @@ mod tests {
             ("Space", 0x39),
             ("Backspace", 0x0E),
             ("F5", 0x3F),
+            // F13 to F23 are one run; F24 stands apart from it.
+            ("F13", 0x64),
+            ("F20", 0x6B),
+            ("F21", 0x6C),
+            ("F23", 0x6E),
+            ("F24", 0x76),
         ] {
             let key = Key::for_usage(usage(label), layout)
                 .expect("fixed keys have a Windows virtual key");

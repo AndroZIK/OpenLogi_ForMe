@@ -12,7 +12,8 @@ use gpui_kit::component::{
     scroll::ScrollableElement as _, v_flex,
 };
 use openlogi_core::binding::{
-    Action, ButtonId, GamingLayout, GestureDirection, HeldDrag, default_binding, default_binding_on,
+    Action, ButtonId, GamingLayout, GestureDirection, HeldDrag, KeyCombo, default_binding,
+    default_binding_on,
 };
 
 use super::editor_mode::Selection;
@@ -109,7 +110,7 @@ pub(super) enum ShortcutMode {
 }
 
 impl ShortcutMode {
-    fn action(self, combo: openlogi_core::binding::KeyCombo) -> Action {
+    fn action(self, combo: KeyCombo) -> Action {
         match self {
             Self::Tap => Action::CustomShortcut(combo),
             Self::Hold => Action::HoldShortcut(combo),
@@ -957,7 +958,7 @@ fn action_library(
         .gap_2()
         .pt_1()
         .child(custom_shortcut_editor(
-            id_prefix, &picker, release, on_pick, pal,
+            id_prefix, current, &picker, release, on_pick, pal,
         ))
         .child(application_editor(
             id_prefix,
@@ -1018,6 +1019,7 @@ fn action_library(
 )]
 fn custom_shortcut_editor(
     id_prefix: &'static str,
+    current: Option<&Action>,
     picker: &ActionPickerContext<'_>,
     release: Release,
     on_pick: &PickFn,
@@ -1032,6 +1034,7 @@ fn custom_shortcut_editor(
     let recording = picker.shortcut_recording;
     let view = picker.view;
     let submit_input = input.clone();
+    let function_keys = extra_function_keys(id_prefix, current, mode, on_pick, pal);
     let on_pick = on_pick.clone();
     let record_view = view.clone();
     let view = view.clone();
@@ -1091,7 +1094,7 @@ fn custom_shortcut_editor(
                         .label(tr!("common.add"))
                         .on_click(move |_, window, cx| {
                             let shortcut = submit_input.read(cx).value().to_string();
-                            match shortcut.parse::<openlogi_core::binding::KeyCombo>() {
+                            match shortcut.parse::<KeyCombo>() {
                                 Ok(combo) => (on_pick)(mode.action(combo), window, cx),
                                 Err(_) => view.update(cx, |view, cx| {
                                     view.edit_picker_drafts(|drafts| {
@@ -1126,6 +1129,60 @@ fn custom_shortcut_editor(
                     }),
             )
         })
+        .child(function_keys)
+}
+
+/// macOS has keycodes only up to F20.
+const LAST_FUNCTION_KEY: u8 = if cfg!(target_os = "macos") { 20 } else { 24 };
+
+const FUNCTION_KEYS_PER_ROW: usize = 6;
+
+/// Few keyboards have these keys, so Record cannot capture them. One click
+/// binds the key in the chosen mode.
+fn extra_function_keys(
+    id_prefix: &'static str,
+    current: Option<&Action>,
+    mode: ShortcutMode,
+    on_pick: &PickFn,
+    pal: Palette,
+) -> impl IntoElement + use<> {
+    let bound = current.and_then(|action| match action {
+        Action::CustomShortcut(combo) | Action::HoldShortcut(combo) => Some(combo),
+        _ => None,
+    });
+    let keys: Vec<KeyCombo> = (13..=LAST_FUNCTION_KEY)
+        .filter_map(|number| format!("F{number}").parse().ok())
+        .collect();
+    v_flex()
+        .gap_1()
+        .child(
+            div()
+                .px_2()
+                .pt_1()
+                .text_caption()
+                .text_color(pal.text_muted)
+                .child(tr!("actions.extra_function_keys")),
+        )
+        .children(keys.chunks(FUNCTION_KEYS_PER_ROW).map(|row| {
+            h_flex().gap_1().children(row.iter().map(|combo| {
+                let label = combo.rendered_label();
+                let selected = bound == Some(combo);
+                let id = format!("{id_prefix}-function-key-{label}");
+                let selector = id.clone();
+                let action = mode.action(combo.clone());
+                let on_pick = on_pick.clone();
+                control_button(id)
+                    .debug_selector(move || selector)
+                    .flex_1()
+                    .compact()
+                    .selected(selected)
+                    .when(selected, |button| {
+                        button.selected_border(true, pal).selected_fill(true)
+                    })
+                    .label(label)
+                    .on_click(move |_, window, cx| (on_pick)(action.clone(), window, cx))
+            }))
+        }))
 }
 
 fn shortcut_mode_button(
