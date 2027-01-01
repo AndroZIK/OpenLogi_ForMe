@@ -36,7 +36,7 @@ use openlogi_core::binding::{
 };
 use openlogi_core::scroll::ScrollDelta;
 
-use super::{HeldKey, HeldOutput, KeyPhase, QuantizedScroll, ScrollQuantizer, TextFocus};
+use super::{HeldKey, HeldOutput, KeyPhase, QuantizedScroll, ScrollQuantizer, StepTarget};
 
 mod focused_field;
 mod keyboard_layout;
@@ -172,6 +172,7 @@ pub(super) fn execute(action: &Action) {
         Effect::Scroll(direction) => dispatch_scroll(direction),
         Effect::Value(step) => step_value(step),
         Effect::Caret(step) => step_caret(step),
+        Effect::ValueOrScroll(step, scroll) => step_value_or_scroll(step, scroll),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(native),
         Effect::Script(script) => super::dispatch_script(script),
@@ -484,8 +485,33 @@ fn step_value(step: ValueStep) {
     }
 }
 
+/// What a [`Effect::ValueOrScroll`] finds to step, without waiting for it.
+pub(super) fn value_target() -> StepTarget {
+    if focused_field::is_focused() {
+        StepTarget::Present
+    } else if photoshop::is_foreground() {
+        photoshop::brush_target()
+    } else {
+        StepTarget::Absent
+    }
+}
+
+fn step_value_or_scroll(step: ValueStep, scroll: ScrollDirection) {
+    if focused_field::is_focused() {
+        press_combo(&step.field_key());
+    } else if photoshop::is_foreground()
+        && photoshop::brush_target_now() == StepTarget::Present
+        // Another app may have come to the front during the question.
+        && photoshop::is_foreground()
+    {
+        press_combo(&step.brush_key());
+    } else {
+        dispatch_scroll(scroll);
+    }
+}
+
 fn step_caret(step: CaretStep) {
-    if text_focus::text_focus_now() == TextFocus::Editing {
+    if text_focus::text_focus_now() == StepTarget::Present {
         press_combo(&step.key());
     } else {
         dispatch_scroll(step.scroll());

@@ -17,7 +17,7 @@ use openlogi_core::app::ProcessId;
 use openlogi_core::binding::KeyboardUsage;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use openlogi_core::binding::Modifiers;
-use openlogi_core::binding::{Action, BareModifiers, HeldKeys, KeyCombo, MouseButton};
+use openlogi_core::binding::{Action, BareModifiers, Effect, HeldKeys, KeyCombo, MouseButton};
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use openlogi_core::binding::{Script, WorkflowStep};
 use openlogi_core::scroll::ScrollDelta;
@@ -39,7 +39,7 @@ mod photoshop;
 #[cfg(any(target_os = "windows", test))]
 mod question;
 #[cfg(any(target_os = "windows", test))]
-mod text_focus;
+mod step_target;
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -82,25 +82,34 @@ trait MicrophoneEndpoint {
     }
 }
 
-/// Whether the keyboard focus is in text that can be edited.
+/// Whether an action that scrolls in place of its own step has something to
+/// step now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextFocus {
-    /// Arrow keys move a text cursor.
-    Editing,
-    /// The focus is on something else, or nobody can tell.
-    Elsewhere,
-    /// The app with the focus has been asked and has not answered yet. This
-    /// lasts for a fraction of a second at most.
+pub enum StepTarget {
+    /// The action takes its own step.
+    Present,
+    /// It scrolls: there is nothing to step, or nobody can tell.
+    Absent,
+    /// The app in front has been asked and has not answered yet. This lasts
+    /// for a fraction of a second at most.
     Pending,
 }
 
 /// Asks without waiting, so a caller with a stream of input asks again at its
-/// next event. Only Windows can tell; elsewhere no text is ever edited.
+/// next event. Only Windows can tell; elsewhere no text is ever edited, and
+/// there is always a brush.
 #[must_use]
-pub fn text_focus() -> TextFocus {
-    cfg_select! {
-        target_os = "windows" => { windows::text_focus() }
-        _ => { TextFocus::Elsewhere }
+pub fn step_target(action: &Action) -> StepTarget {
+    match action.effect() {
+        Effect::Caret(_) => cfg_select! {
+            target_os = "windows" => { windows::text_focus() }
+            _ => { StepTarget::Absent }
+        },
+        Effect::ValueOrScroll(..) => cfg_select! {
+            target_os = "windows" => { windows::value_target() }
+            _ => { StepTarget::Present }
+        },
+        _ => StepTarget::Present,
     }
 }
 

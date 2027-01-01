@@ -423,6 +423,8 @@ fn persisted_action_variant_names_are_stable() {
         "CustomShortcut",
         "Cut",
         "CycleDpiPresets",
+        "DecreaseBrushOrScrollLeft",
+        "DecreaseBrushOrScrollRight",
         "DecreaseValue",
         "DpiShift",
         "EasySwitchChannel1",
@@ -433,6 +435,8 @@ fn persisted_action_variant_names_are_stable() {
         "HorizontalScrollRight",
         "HoldModifier",
         "HoldShortcut",
+        "IncreaseBrushOrScrollLeft",
+        "IncreaseBrushOrScrollRight",
         "IncreaseValue",
         "LaunchpadShow",
         "LeftClick",
@@ -1096,7 +1100,41 @@ fn a_text_cursor_step_falls_back_to_scrolling_the_same_way() {
             panic!("{action:?} moves the text cursor");
         };
         assert_eq!(step.key(), key.parse().expect("a key"));
-        assert_eq!(step.scroll_action(), scroll);
-        assert_eq!(scroll.effect(), Effect::Scroll(step.scroll()));
+        assert_eq!(step.scroll().action(), scroll);
+        assert_eq!(action.effect().scroll_fallback(), Some(step.scroll()));
+    }
+}
+
+#[test]
+fn a_brush_step_falls_back_to_scrolling_either_way() {
+    for (action, brush, scroll) in [
+        (
+            Action::IncreaseBrushOrScrollLeft,
+            Action::IncreaseValue,
+            Action::HorizontalScrollLeft,
+        ),
+        (
+            Action::DecreaseBrushOrScrollRight,
+            Action::DecreaseValue,
+            Action::HorizontalScrollRight,
+        ),
+        (
+            Action::IncreaseBrushOrScrollRight,
+            Action::IncreaseValue,
+            Action::HorizontalScrollRight,
+        ),
+        (
+            Action::DecreaseBrushOrScrollLeft,
+            Action::DecreaseValue,
+            Action::HorizontalScrollLeft,
+        ),
+    ] {
+        let Effect::ValueOrScroll(step, direction) = action.effect() else {
+            panic!("{action:?} changes the brush size");
+        };
+        assert_eq!(brush.effect(), Effect::Value(step));
+        assert_eq!(brush.effect().scroll_fallback(), None);
+        assert_eq!(scroll.effect(), Effect::Scroll(direction));
+        assert_eq!(direction.action(), scroll);
     }
 }

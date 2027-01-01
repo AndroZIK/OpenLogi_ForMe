@@ -175,6 +175,7 @@ fn needs_focus(action: &Action) -> bool {
         | Effect::Text(_)
         | Effect::Value(_)
         | Effect::Caret(_)
+        | Effect::ValueOrScroll(..)
         | Effect::Script(_)
         | Effect::Native(NativeAction::AppExpose) => true,
         Effect::AgentSide => action.held_modifier().is_some(),

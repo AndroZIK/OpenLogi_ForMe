@@ -386,7 +386,7 @@ impl InputDispatcher {
         let Some((rotation, action)) = wheels.settle(
             rotation,
             configuration.action(rotation),
-            openlogi_inject::text_focus,
+            openlogi_inject::step_target,
             now,
         ) else {
             return;

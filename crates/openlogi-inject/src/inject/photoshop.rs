@@ -103,6 +103,32 @@ impl Steps {
     }
 }
 
+/// Tells whether there is a brush to resize, from one answer after another.
+/// Where there is none, the caller scrolls, which is always harmless.
+#[derive(Default)]
+pub(super) struct BrushWatch {
+    brush_seen: Option<Instant>,
+}
+
+impl BrushWatch {
+    pub(super) fn has_brush(&mut self, answer: &ToolAnswer, now: Instant) -> bool {
+        match answer {
+            ToolAnswer::Tool(tool) => {
+                self.brush_seen = has_brush_size(tool).then_some(now);
+                self.brush_seen.is_some()
+            }
+            // A moment's work under the brush, unless it lasts: then it may be
+            // text, which the brush keys would be typed into.
+            ToolAnswer::Refused => self
+                .brush_seen
+                .is_some_and(|seen| now.saturating_duration_since(seen) < LASTING_REFUSAL),
+            // Photoshop is in front but cannot be asked at all. The wheel would
+            // never change the brush size again if that meant no brush.
+            ToolAnswer::Unavailable => true,
+        }
+    }
+}
+
 #[derive(Default)]
 struct ZoomPacer {
     gathered: Option<(ValueStep, u8, Instant)>,
@@ -346,6 +372,29 @@ mod tests {
         let mut unknown = steps(|| ToolAnswer::Refused);
         assert_eq!(unknown.chord(step), None);
         assert_eq!(unknown.chord(step), Some(step.zoom_key()));
+    }
+
+    #[test]
+    fn only_a_tool_with_a_brush_size_is_resized() {
+        let now = Instant::now();
+        let mut watch = BrushWatch::default();
+        assert!(watch.has_brush(&tool("eraserTool"), now));
+        assert!(!watch.has_brush(&tool("moveTool"), now));
+        assert!(
+            !watch.has_brush(&ToolAnswer::Refused, now),
+            "the brush was put down before"
+        );
+        assert!(watch.has_brush(&ToolAnswer::Unavailable, now));
+    }
+
+    #[test]
+    fn a_refusal_keeps_the_brush_for_a_moment_only() {
+        let now = Instant::now();
+        let mut watch = BrushWatch::default();
+        assert!(!watch.has_brush(&ToolAnswer::Refused, now));
+        assert!(watch.has_brush(&tool("paintbrushTool"), now));
+        assert!(watch.has_brush(&ToolAnswer::Refused, now + LASTING_REFUSAL / 2));
+        assert!(!watch.has_brush(&ToolAnswer::Refused, now + LASTING_REFUSAL));
     }
 
     #[test]

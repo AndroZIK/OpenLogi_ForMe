@@ -45,6 +45,8 @@ pub(crate) enum ThumbwheelPreset {
     BackForward,
     UndoRedo,
     BrushSizeOrValue,
+    BrushSizeOrScroll,
+    BrushSizeOrScrollReversed,
     BrowserHistory,
     Tabs,
     Desktops,
@@ -62,10 +64,12 @@ pub(crate) enum ThumbwheelPreset {
 }
 
 impl ThumbwheelPreset {
-    pub(crate) const ALL: [Self; 17] = [
+    pub(crate) const ALL: [Self; 19] = [
         Self::BackForward,
         Self::UndoRedo,
         Self::BrushSizeOrValue,
+        Self::BrushSizeOrScroll,
+        Self::BrushSizeOrScrollReversed,
         Self::BrowserHistory,
         Self::Tabs,
         Self::Desktops,
@@ -88,6 +92,15 @@ impl ThumbwheelPreset {
             Self::BackForward => (Action::MouseBack, Action::MouseForward),
             Self::UndoRedo => (Action::Undo, Action::Redo),
             Self::BrushSizeOrValue => (Action::DecreaseValue, Action::IncreaseValue),
+            Self::BrushSizeOrScroll => (
+                Action::DecreaseBrushOrScrollRight,
+                Action::IncreaseBrushOrScrollLeft,
+            ),
+            // Only the scrolling is reversed: up still makes the brush larger.
+            Self::BrushSizeOrScrollReversed => (
+                Action::DecreaseBrushOrScrollLeft,
+                Action::IncreaseBrushOrScrollRight,
+            ),
             Self::BrowserHistory => (Action::BrowserBack, Action::BrowserForward),
             Self::Tabs => (Action::PrevTab, Action::NextTab),
             Self::Desktops => (Action::PreviousDesktop, Action::NextDesktop),
@@ -126,6 +139,8 @@ impl ThumbwheelPreset {
             Self::BackForward => "pointer.back_forward",
             Self::UndoRedo => "pointer.undo_redo",
             Self::BrushSizeOrValue => "pointer.brush_size_or_value",
+            Self::BrushSizeOrScroll => "pointer.brush_size_or_scroll",
+            Self::BrushSizeOrScrollReversed => "pointer.brush_size_or_scroll_reversed",
             Self::BrowserHistory => "pointer.browser_back_forward",
             Self::Tabs => "pointer.previous_next_tab",
             Self::Desktops => "pointer.previous_next_desktop",
@@ -150,7 +165,9 @@ impl ThumbwheelPreset {
         match self {
             Self::BackForward => "action-icons/circle-arrow-right.svg",
             Self::UndoRedo => "action-icons/redo-2.svg",
-            Self::BrushSizeOrValue => "action-icons/brush.svg",
+            Self::BrushSizeOrValue | Self::BrushSizeOrScroll | Self::BrushSizeOrScrollReversed => {
+                "action-icons/brush.svg"
+            }
             Self::BrowserHistory => "action-icons/arrow-right.svg",
             Self::Tabs => "action-icons/chevron-right.svg",
             Self::Desktops | Self::DesktopsReversed => "action-icons/square-arrow-right.svg",
@@ -187,6 +204,14 @@ mod tests {
             (Action::MouseBack, Action::MouseForward),
             (Action::Undo, Action::Redo),
             (Action::DecreaseValue, Action::IncreaseValue),
+            (
+                Action::DecreaseBrushOrScrollRight,
+                Action::IncreaseBrushOrScrollLeft,
+            ),
+            (
+                Action::DecreaseBrushOrScrollLeft,
+                Action::IncreaseBrushOrScrollRight,
+            ),
             (Action::BrowserBack, Action::BrowserForward),
             (Action::PrevTab, Action::NextTab),
             (Action::PreviousDesktop, Action::NextDesktop),
