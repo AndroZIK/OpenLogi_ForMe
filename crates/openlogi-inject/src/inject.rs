@@ -101,14 +101,12 @@ pub enum StepTarget {
 #[must_use]
 pub fn step_target(action: &Action) -> StepTarget {
     match action.effect() {
-        Effect::Caret(_) => cfg_select! {
-            target_os = "windows" => { windows::text_focus() }
-            _ => { StepTarget::Absent }
-        },
-        Effect::ValueOrScroll(..) => cfg_select! {
-            target_os = "windows" => { windows::value_target() }
-            _ => { StepTarget::Present }
-        },
+        #[cfg(target_os = "windows")]
+        Effect::Caret(_) => windows::text_focus(),
+        #[cfg(target_os = "windows")]
+        Effect::ValueOrScroll(..) => windows::value_target(),
+        #[cfg(not(target_os = "windows"))]
+        Effect::Caret(_) => StepTarget::Absent,
         _ => StepTarget::Present,
     }
 }
