@@ -237,6 +237,17 @@ pub enum Action {
     MouseButton8,
     /// Extra mouse button 9; see [`Action::MouseButton6`].
     MouseButton9,
+    /// Raise the number in the value field that has the keyboard focus, or
+    /// make the brush larger when no field has it.
+    ///
+    /// A field takes Up and Down, and Photoshop, like most painting apps,
+    /// takes `]` and `[` for the brush. Shift held on the keyboard applies to
+    /// both, which in Photoshop means steps of ten and the brush's hardness.
+    /// Only Windows tells the two apart; macOS and Linux always press the
+    /// brush key.
+    IncreaseValue,
+    /// The opposite of [`Action::IncreaseValue`].
+    DecreaseValue,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -295,6 +306,8 @@ macro_rules! for_each_unit_action {
             Undo "Undo" "common.undo" Editing Undo,
             Redo "Redo" "common.redo" Editing Redo,
             SelectAll "Select All" "common.select_all" Editing SelectAll,
+            IncreaseValue "Increase Brush Size or Value" "actions.increase_value" Editing Plus,
+            DecreaseValue "Decrease Brush Size or Value" "actions.decrease_value" Editing Minus,
             Find "Find" "actions.find" Editing Search,
             Save "Save" "common.save" Editing Save,
             BrowserBack "Browser Back" "actions.browser_back" Browser ArrowLeft,

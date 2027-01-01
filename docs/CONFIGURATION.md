@@ -265,6 +265,12 @@ Common device fields are:
   To undo an older GUI's Native selection that saved `None`, select Native again;
   existing `None` entries are not migrated because they may be intentional.
   Naming one control under both spellings in the same table is an error, not a merge
+- `app_controls_added`: `["photoshop"]` once the desktop app has given this mouse
+  its Photoshop controls. On Windows and macOS it does so once for every mouse
+  with a thumb wheel: in a Photoshop profile the wheel changes the brush size or
+  the selected value, Back undoes, Forward redoes, and the Actions Ring holds
+  eight common functions. A control the profile already sets is kept. Remove the
+  field to have the missing ones added again
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -695,6 +701,13 @@ one, such as CAD programs, Blender, and games. The desktop app lists them as
 
 Windows cannot synthesize a button past 5. The desktop app leaves these actions
 out there, and one written into the file by hand does nothing when pressed.
+
+`IncreaseValue` and `DecreaseValue` step a number. On Windows, when a value
+field has the keyboard focus, such as an opacity or a slider's number in
+Photoshop, they press Up and Down in it; otherwise, and always on macOS and
+Linux, they press `]` and `[`, which change the brush size in Photoshop and most
+painting apps. Holding Shift on the keyboard applies to both. Bound to the thumb
+wheel, they repeat for as long as it turns.
 
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the

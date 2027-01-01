@@ -59,6 +59,7 @@ pub(crate) mod keypad_pages;
 mod light_adoption;
 mod lighting;
 mod os_layout;
+mod photoshop;
 mod pointer_speed;
 mod profile_scope;
 mod reload;

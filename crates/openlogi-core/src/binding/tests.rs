@@ -380,6 +380,7 @@ fn persisted_name(action: Action) -> String {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "one line for every persisted name")]
 fn persisted_action_variant_names_are_stable() {
     let mut actions = Action::catalog();
     actions.extend([
@@ -422,6 +423,7 @@ fn persisted_action_variant_names_are_stable() {
         "CustomShortcut",
         "Cut",
         "CycleDpiPresets",
+        "DecreaseValue",
         "DpiShift",
         "EasySwitchChannel1",
         "EasySwitchChannel2",
@@ -431,6 +433,7 @@ fn persisted_action_variant_names_are_stable() {
         "HorizontalScrollRight",
         "HoldModifier",
         "HoldShortcut",
+        "IncreaseValue",
         "LaunchpadShow",
         "LeftClick",
         "LockScreen",
@@ -1058,4 +1061,18 @@ fn microphone_mute_is_pickable_and_dispatches_as_a_media_action() {
         toml::from_str::<std::collections::BTreeMap<String, Action>>(&encoded).unwrap()["action"],
         action
     );
+}
+
+#[test]
+fn a_value_step_has_a_key_for_a_field_and_one_for_the_brush() {
+    use crate::binding::ValueStep;
+
+    for (action, step, field, brush) in [
+        (Action::IncreaseValue, ValueStep::Increase, "Up", "]"),
+        (Action::DecreaseValue, ValueStep::Decrease, "Down", "["),
+    ] {
+        assert_eq!(action.effect(), Effect::Value(step));
+        assert_eq!(step.field_key().rendered_label(), field);
+        assert_eq!(step.brush_key().rendered_label(), brush);
+    }
 }

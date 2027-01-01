@@ -98,6 +98,7 @@ mod lighting;
 mod load;
 mod onboard;
 mod os_layout;
+mod photoshop;
 mod pointer;
 mod pointer_speed;
 mod receivers;

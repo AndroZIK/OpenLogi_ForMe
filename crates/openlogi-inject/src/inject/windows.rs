@@ -29,12 +29,13 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{XBUTTON1, XBUTTON2};
 
 use openlogi_core::binding::{
     Action, Effect, KeyCombo, KeyboardUsage, MediaKey, MouseButton, NativeAction, ScrollDirection,
-    Shortcut,
+    Shortcut, ValueStep,
 };
 use openlogi_core::scroll::ScrollDelta;
 
 use super::{HeldKey, HeldOutput, KeyPhase, QuantizedScroll, ScrollQuantizer};
 
+mod focused_field;
 mod keyboard_layout;
 
 use keyboard_layout::ForegroundLayout;
@@ -166,6 +167,7 @@ pub(super) fn execute(action: &Action) {
         Effect::Shortcut(shortcut) => press_shortcut(shortcut),
         Effect::Key(combo) | Effect::HeldKey(combo) => press_combo(combo),
         Effect::Scroll(direction) => dispatch_scroll(direction),
+        Effect::Value(step) => step_value(step),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(native),
         Effect::Script(script) => super::dispatch_script(script),
@@ -468,6 +470,14 @@ fn send_scroll(delta: QuantizedScroll) {
     if !inputs.is_empty() {
         send_inputs(&inputs);
     }
+}
+
+fn step_value(step: ValueStep) {
+    press_combo(&if focused_field::is_focused() {
+        step.field_key()
+    } else {
+        step.brush_key()
+    });
 }
 
 pub(super) fn press_combo(combo: &KeyCombo) {

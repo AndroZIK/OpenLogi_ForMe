@@ -2,7 +2,7 @@
 
 mod action_icons;
 mod editor;
-mod photoshop;
+pub(crate) mod photoshop;
 
 use crate::ui::theme::FocusRingStyle as _;
 use gpui::{

@@ -35,6 +35,8 @@ pub enum Effect<'a> {
     HeldKey(&'a KeyCombo),
     /// Synthesise one scroll tick; each backend applies its own tick magnitude.
     Scroll(ScrollDirection),
+    /// Step the focused value field, or the brush when none is focused.
+    Value(ValueStep),
     /// Fire a media/volume key.
     Media(MediaKey),
     /// A window-manager or power action with no shared cross-platform chord.
@@ -80,6 +82,43 @@ impl ScrollDirection {
             Self::Right => (distance, 0),
         }
     }
+}
+
+/// Which way an [`Effect::Value`] steps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ValueStep {
+    /// Towards a larger value.
+    Increase,
+    /// Towards a smaller value.
+    Decrease,
+}
+
+impl ValueStep {
+    /// The key that steps a focused value field.
+    #[must_use]
+    pub fn field_key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Increase => "Up",
+            Self::Decrease => "Down",
+        })
+    }
+
+    /// The key that steps the brush size.
+    #[must_use]
+    pub fn brush_key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Increase => "]",
+            Self::Decrease => "[",
+        })
+    }
+}
+
+#[expect(
+    clippy::expect_used,
+    reason = "every name is a literal of this file, and a test parses them all"
+)]
+fn named_key(name: &str) -> KeyCombo {
+    name.parse().expect("a supported key")
 }
 
 /// A physical mouse button an [`Effect::Click`] should press.
@@ -230,6 +269,8 @@ impl Action {
             Action::Undo => Effect::Shortcut(Shortcut::Undo),
             Action::Redo => Effect::Shortcut(Shortcut::Redo),
             Action::SelectAll => Effect::Shortcut(Shortcut::SelectAll),
+            Action::IncreaseValue => Effect::Value(ValueStep::Increase),
+            Action::DecreaseValue => Effect::Value(ValueStep::Decrease),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 
