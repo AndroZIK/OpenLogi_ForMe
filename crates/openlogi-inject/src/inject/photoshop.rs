@@ -21,6 +21,10 @@ const ANSWER_TIMEOUT: Duration = Duration::from_millis(150);
 /// work.
 const LASTING_REFUSAL: Duration = Duration::from_millis(500);
 
+/// How long the very first answer is waited for before Photoshop counts as one
+/// that cannot be asked.
+const FIRST_ANSWER_TIMEOUT: Duration = Duration::from_secs(1);
+
 /// A zoom step is as large as several brush steps, so it takes this many.
 const STEPS_PER_ZOOM: u8 = 2;
 
@@ -70,7 +74,8 @@ impl Steps {
         }
     }
 
-    /// `None` while a zoom step is still being gathered. A tool nobody could
+    /// `None` while a zoom step is still being gathered, and while nothing is
+    /// known about Photoshop yet, which may be editing text. A tool nobody could
     /// name keeps the brush size, which is what the step does in other apps.
     pub(super) fn chord(&mut self, step: ValueStep) -> Option<KeyCombo> {
         let tool = self.tools.active_tool();
@@ -79,6 +84,9 @@ impl Steps {
             tool.is_some_and(is_type_tool),
         );
         let known = tool.is_some();
+        if self.tools.awaits_first_answer() {
+            return None;
+        }
         if text && self.tools.is_refusing_for(Duration::ZERO) {
             return Some(step.caret_step().key());
         }
@@ -202,6 +210,10 @@ impl ToolReader {
         self.question.ask();
     }
 
+    fn awaits_first_answer(&mut self) -> bool {
+        self.answered_at.is_none() && self.question.ask().elapsed() < FIRST_ANSWER_TIMEOUT
+    }
+
     fn is_fresh(&self) -> bool {
         self.answered_at
             .is_some_and(|at| at.elapsed() <= ANSWER_LIFETIME)
@@ -240,8 +252,19 @@ mod tests {
         ToolReader::new(Question::spawn("photoshop-test", move || read).expect("a thread"))
     }
 
+    /// Has the first answer already.
     fn steps(read: impl FnMut() -> ToolAnswer + Send + 'static) -> Steps {
-        Steps::new(reader(read))
+        let mut steps = Steps::new(reader(read));
+        next_answer(&mut steps);
+        steps
+    }
+
+    /// Asks again and waits however long a busy machine takes.
+    fn next_answer(steps: &mut Steps) {
+        let before = steps.tools.answered_at;
+        steps.tools.question.ask();
+        steps.tools.take_answer(Duration::from_secs(5));
+        assert_ne!(steps.tools.answered_at, before, "an answer");
     }
 
     fn tool(name: &str) -> ToolAnswer {
@@ -252,10 +275,6 @@ mod tests {
     fn then_refuses(first: ToolAnswer) -> impl FnMut() -> ToolAnswer + Send + 'static {
         let mut first = Some(first);
         move || first.take().unwrap_or(ToolAnswer::Refused)
-    }
-
-    fn outlive_the_answer() {
-        std::thread::sleep(ANSWER_LIFETIME + Duration::from_millis(20));
     }
 
     #[test]
@@ -329,7 +348,7 @@ mod tests {
         let mut steps = steps(then_refuses(tool("typeCreateOrEditTool")));
         // The type tool alone is a tool without a brush.
         assert_eq!(steps.chord(ValueStep::Increase), None);
-        outlive_the_answer();
+        next_answer(&mut steps);
         for (step, key) in [
             (ValueStep::Increase, CaretStep::Left),
             (ValueStep::Decrease, CaretStep::Right),
@@ -341,11 +360,13 @@ mod tests {
     /// The tool can be picked and the text entered without touching the wheel.
     #[test]
     fn a_watched_type_tool_is_known_before_its_text_is_edited() {
-        let mut steps = steps(then_refuses(tool("typeCreateOrEditTool")));
-        steps.watch();
-        std::thread::sleep(Duration::from_millis(50));
-        steps.watch();
-        outlive_the_answer();
+        let mut steps = Steps::new(reader(then_refuses(tool("typeCreateOrEditTool"))));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while steps.tools.tool.is_none() && Instant::now() < deadline {
+            steps.watch();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        next_answer(&mut steps);
         assert_eq!(
             steps.chord(ValueStep::Increase),
             Some(CaretStep::Left.key())
@@ -359,7 +380,7 @@ mod tests {
         let step = ValueStep::Increase;
         let mut brush = steps(then_refuses(tool("paintbrushTool")));
         assert_eq!(brush.chord(step), Some(step.brush_key()));
-        outlive_the_answer();
+        next_answer(&mut brush);
         assert_eq!(
             brush.chord(step),
             Some(step.brush_key()),
@@ -372,6 +393,24 @@ mod tests {
         let mut unknown = steps(|| ToolAnswer::Refused);
         assert_eq!(unknown.chord(step), None);
         assert_eq!(unknown.chord(step), Some(step.zoom_key()));
+    }
+
+    /// The first answer may come late, and may be that text is being edited.
+    #[test]
+    fn nothing_is_pressed_before_the_first_answer() {
+        let (_release, held) = channel::<()>();
+        let mut steps = Steps::new(reader(move || {
+            let _ = held.recv();
+            ToolAnswer::Refused
+        }));
+        let step = ValueStep::Increase;
+        assert_eq!(steps.chord(step), None);
+        std::thread::sleep(FIRST_ANSWER_TIMEOUT);
+        assert_eq!(
+            steps.chord(step),
+            Some(step.brush_key()),
+            "a Photoshop that never answers keeps the brush size"
+        );
     }
 
     #[test]
