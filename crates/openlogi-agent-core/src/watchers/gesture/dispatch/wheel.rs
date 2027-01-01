@@ -12,7 +12,7 @@ use openlogi_core::binding::{Action, ButtonId, Effect};
 use openlogi_core::config::ThumbwheelSensitivity;
 use openlogi_core::scroll::ScrollDelta;
 use openlogi_hid::thumbwheel::WheelResolution;
-use openlogi_inject::TextFocus;
+use openlogi_inject::StepTarget;
 
 /// Idle gap after which a partly accumulated discrete action or scroll dead
 /// zone is forgotten, so slow intermittent nudges do not eventually cross it.
@@ -47,22 +47,21 @@ struct Undecided {
 }
 
 impl WheelAccumulators {
-    /// What a text cursor action does now, and the rotation it does it with:
-    /// the cursor action itself while text is being edited, or the scrolling
-    /// that stands in for it. `None` while that is not known yet; the rotation
-    /// is then added to the next one.
+    /// What an action with a scroll fallback does now, and the rotation it
+    /// does it with: its own step while there is something to step, or the
+    /// scrolling that stands in for it. `None` while that is not known yet; the
+    /// rotation is then added to the next one.
     ///
-    /// `focus` is only consulted for a text cursor action. Any other passes
-    /// through.
+    /// `target` is only consulted for such an action. Any other passes through.
     pub(super) fn settle(
         &mut self,
         rotation: WheelRotation,
         action: &Action,
-        focus: impl FnOnce() -> TextFocus,
+        target: impl FnOnce(&Action) -> StepTarget,
         now: Instant,
     ) -> Option<(WheelRotation, Action)> {
         let held = self.undecided.take();
-        let Effect::Caret(step) = action.effect() else {
+        let Some(scroll) = action.effect().scroll_fallback() else {
             return Some((rotation, action.clone()));
         };
         let held = held
@@ -75,10 +74,10 @@ impl WheelAccumulators {
             magnitude: rotation.magnitude.saturating_add(held),
             ..rotation
         };
-        match focus() {
-            TextFocus::Editing => Some((rotation, action.clone())),
-            TextFocus::Elsewhere => Some((rotation, step.scroll_action())),
-            TextFocus::Pending => {
+        match target(action) {
+            StepTarget::Present => Some((rotation, action.clone())),
+            StepTarget::Absent => Some((rotation, scroll.action())),
+            StepTarget::Pending => {
                 self.undecided = Some(Undecided {
                     direction: rotation.direction,
                     magnitude: rotation.magnitude,
@@ -329,18 +328,14 @@ fn is_repeatable(action: &Action) -> bool {
 
 fn is_fine_step(action: &Action) -> bool {
     matches!(
-        action,
-        Action::IncreaseValue
-            | Action::DecreaseValue
-            | Action::TextCursorLeft
-            | Action::TextCursorRight
+        action.effect(),
+        Effect::Value(_) | Effect::Caret(_) | Effect::ValueOrScroll(..)
     )
 }
 
 /// A value is dialled in, and a line of text crossed, over dozens of steps, so
-/// each takes half the rotation
-/// of any other action. At the default sensitivity that is about one native
-/// ratchet of an MX Master 4.
+/// each takes half the rotation of any other action. At the default sensitivity
+/// that is about one native ratchet of an MX Master 4.
 fn action_threshold(action: &Action, sensitivity: ThumbwheelSensitivity) -> i32 {
     let threshold = sensitivity.action_threshold();
     if is_fine_step(action) {

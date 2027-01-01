@@ -265,12 +265,14 @@ Common device fields are:
   To undo an older GUI's Native selection that saved `None`, select Native again;
   existing `None` entries are not migrated because they may be intentional.
   Naming one control under both spellings in the same table is an error, not a merge
-- `app_controls_added`: `["photoshop"]` once the desktop app has given this mouse
-  its Photoshop controls. On Windows and macOS it does so once for every mouse
+- `app_controls_added`: holds `"photoshop"` once the desktop app has given this
+  mouse its Photoshop controls. On Windows and macOS it does so once for every mouse
   with a thumb wheel: in a Photoshop profile the wheel changes the brush size or
-  the selected value, Back undoes, Forward redoes, and the Actions Ring holds
+  the selected value, or scrolls sideways when there is neither, Back undoes, Forward redoes, and the Actions Ring holds
   eight common functions. A control the profile already sets is kept. Remove the
-  field to have the missing ones added again
+  field to have the missing ones added again. `"photoshop_wheel_scroll"` joins it
+  once a wheel that an earlier version had set to `IncreaseValue` and
+  `DecreaseValue` there has been switched to the scrolling pair
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -711,6 +713,13 @@ wheel, they repeat for as long as it turns. In Photoshop on Windows they follow
 the active tool: one without a brush size, such as Move or Hand, zooms with
 Ctrl+= and Ctrl+- instead, and while a text layer is being edited they move its
 cursor left and right.
+
+`IncreaseBrushOrScrollLeft` and `DecreaseBrushOrScrollRight` are like them, but
+where there is neither a focused value field nor, in Photoshop on Windows, an
+active tool with a brush size, they scroll sideways. They never zoom or move a
+text cursor. `IncreaseBrushOrScrollRight` and `DecreaseBrushOrScrollLeft` scroll
+the other way, for a Photoshop that reverses horizontal scrolling. macOS and
+Linux cannot tell the tool, so there they always press `]` and `[`.
 
 `TextCursorLeft` and `TextCursorRight` move the text cursor with the Left and
 Right keys while text is being edited, and scroll sideways the rest of the time.

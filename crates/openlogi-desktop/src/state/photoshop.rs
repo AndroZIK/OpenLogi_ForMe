@@ -1,8 +1,10 @@
 use openlogi_core::app::{AppAliases, AppProfileKey};
+use openlogi_core::binding::ButtonId;
 use openlogi_core::config::{AppControls, DeviceConfig};
 
 use super::{AppState, ConfigKey, DeviceRecord, StateEvent, StateEvents};
 use crate::features::action_ring::photoshop;
+use crate::features::mouse::thumbwheel::ThumbwheelPreset;
 
 /// Matches every installed version on Windows, whose paths differ. Photoshop
 /// does not run on Linux.
@@ -37,11 +39,9 @@ impl AppState {
             })
             .filter_map(DeviceRecord::sighting_key)
             .filter(|key| {
-                !self
-                    .config
-                    .device(key)
-                    .app_controls_added
-                    .contains(&AppControls::Photoshop)
+                let added = &self.config.device(key).app_controls_added;
+                !added.contains(&AppControls::Photoshop)
+                    || !added.contains(&AppControls::PhotoshopWheelScroll)
             })
             .cloned()
             .collect();
@@ -51,7 +51,17 @@ impl AppState {
         self.config.edit(|config| {
             let aliases = config.apps.clone();
             for key in &keys {
-                config.edit_device(key, |device| add_controls(device, profile, &aliases));
+                config.edit_device(key, |device| {
+                    if device.app_controls_added.insert(AppControls::Photoshop) {
+                        add_controls(device, profile, &aliases);
+                    }
+                    if device
+                        .app_controls_added
+                        .insert(AppControls::PhotoshopWheelScroll)
+                    {
+                        replace_zooming_wheel(device, &aliases);
+                    }
+                });
             }
         });
         if !self.persist_and_reload("Photoshop controls") {
@@ -67,7 +77,6 @@ impl AppState {
 /// A Photoshop profile the user already has is completed, never overwritten:
 /// its key would win over `profile`, and its choices are theirs.
 fn add_controls(device: &mut DeviceConfig, profile: &AppProfileKey, aliases: &AppAliases) {
-    device.app_controls_added.insert(AppControls::Photoshop);
     let ring = &mut device.action_ring.per_app;
     let has_ring = ring
         .keys()
@@ -91,6 +100,21 @@ fn add_controls(device: &mut DeviceConfig, profile: &AppProfileKey, aliases: &Ap
         let buttons = device.per_app_bindings.entry(profile).or_default();
         for (button, action) in photoshop::mouse_controls() {
             buttons.entry(button).or_insert(action);
+        }
+    }
+}
+
+/// Only a wheel that is still as an earlier version set it up is changed.
+fn replace_zooming_wheel(device: &mut DeviceConfig, aliases: &AppAliases) {
+    let zooming = ThumbwheelPreset::BrushSizeOrValue.pair();
+    let scrolling = ThumbwheelPreset::BrushSizeOrScroll.pair();
+    for (key, buttons) in &mut device.per_app_bindings {
+        if photoshop::is_photoshop_profile(key, aliases)
+            && buttons.get(&ButtonId::ThumbwheelScrollUp) == Some(&zooming.forward)
+            && buttons.get(&ButtonId::ThumbwheelScrollDown) == Some(&zooming.backward)
+        {
+            buttons.insert(ButtonId::ThumbwheelScrollUp, scrolling.forward.clone());
+            buttons.insert(ButtonId::ThumbwheelScrollDown, scrolling.backward.clone());
         }
     }
 }

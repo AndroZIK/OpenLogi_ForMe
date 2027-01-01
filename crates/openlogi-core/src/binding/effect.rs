@@ -41,6 +41,9 @@ pub enum Effect<'a> {
     Value(ValueStep),
     /// Move the text cursor, or scroll when no text is being edited.
     Caret(CaretStep),
+    /// Step the focused value field or the brush, or scroll when there is
+    /// neither.
+    ValueOrScroll(ValueStep, ScrollDirection),
     /// Fire a media/volume key.
     Media(MediaKey),
     /// A window-manager or power action with no shared cross-platform chord.
@@ -60,6 +63,18 @@ pub enum Effect<'a> {
     /// for the lifetime of the press (`openlogi_inject::press_hold_modifier`),
     /// so a one-shot dispatch has nothing to post.
     AgentSide,
+}
+
+impl Effect<'_> {
+    /// The scrolling that replaces the effect where it has nothing to step.
+    #[must_use]
+    pub const fn scroll_fallback(&self) -> Option<ScrollDirection> {
+        match self {
+            Self::Caret(step) => Some(step.scroll()),
+            Self::ValueOrScroll(_, scroll) => Some(*scroll),
+            _ => None,
+        }
+    }
 }
 
 /// One of the four axis-aligned scroll actions.
@@ -84,6 +99,17 @@ impl ScrollDirection {
             Self::Down => (0, -distance),
             Self::Left => (-distance, 0),
             Self::Right => (distance, 0),
+        }
+    }
+
+    /// The action that scrolls this way.
+    #[must_use]
+    pub const fn action(self) -> Action {
+        match self {
+            Self::Up => Action::ScrollUp,
+            Self::Down => Action::ScrollDown,
+            Self::Left => Action::HorizontalScrollLeft,
+            Self::Right => Action::HorizontalScrollRight,
         }
     }
 }
@@ -161,15 +187,6 @@ impl CaretStep {
         match self {
             Self::Left => ScrollDirection::Left,
             Self::Right => ScrollDirection::Right,
-        }
-    }
-
-    /// The action bound to [`Self::scroll`].
-    #[must_use]
-    pub const fn scroll_action(self) -> Action {
-        match self {
-            Self::Left => Action::HorizontalScrollLeft,
-            Self::Right => Action::HorizontalScrollRight,
         }
     }
 }
@@ -334,6 +351,18 @@ impl Action {
             Action::DecreaseValue => Effect::Value(ValueStep::Decrease),
             Action::TextCursorLeft => Effect::Caret(CaretStep::Left),
             Action::TextCursorRight => Effect::Caret(CaretStep::Right),
+            Action::IncreaseBrushOrScrollLeft => {
+                Effect::ValueOrScroll(ValueStep::Increase, ScrollDirection::Left)
+            }
+            Action::DecreaseBrushOrScrollRight => {
+                Effect::ValueOrScroll(ValueStep::Decrease, ScrollDirection::Right)
+            }
+            Action::IncreaseBrushOrScrollRight => {
+                Effect::ValueOrScroll(ValueStep::Increase, ScrollDirection::Right)
+            }
+            Action::DecreaseBrushOrScrollLeft => {
+                Effect::ValueOrScroll(ValueStep::Decrease, ScrollDirection::Left)
+            }
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 

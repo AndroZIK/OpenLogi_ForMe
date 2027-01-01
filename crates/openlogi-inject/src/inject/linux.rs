@@ -57,7 +57,7 @@ pub(super) fn execute(action: &Action) {
         Effect::Shortcut(shortcut) => press_combo(&combo(shortcut)),
         Effect::Key(combo) | Effect::HeldKey(combo) => press_combo(combo),
         Effect::Scroll(direction) => dispatch_scroll(direction),
-        Effect::Value(step) => press_combo(&step.brush_key()),
+        Effect::Value(step) | Effect::ValueOrScroll(step, _) => press_combo(&step.brush_key()),
         Effect::Caret(step) => dispatch_scroll(step.scroll()),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(action, native),

@@ -7,8 +7,8 @@
     reason = "COM automation and process queries are Win32 APIs"
 )]
 
-use std::sync::LazyLock;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use openlogi_core::binding::ValueStep;
@@ -28,8 +28,10 @@ use windows_sys::Win32::System::Threading::{
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_LBUTTON;
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
-use super::super::photoshop::{Steps, ToolAnswer, ToolReader};
+use super::super::StepTarget;
+use super::super::photoshop::{BrushWatch, Steps, ToolAnswer, ToolReader};
 use super::super::question::Question;
+use super::super::step_target::TargetReader;
 use super::{async_key_down, press_combo};
 
 /// A step that waited longer, behind a Photoshop that did not answer, would
@@ -56,28 +58,59 @@ pub(super) fn queue(step: ValueStep) -> bool {
         .is_some_and(|steps| steps.send((step, Instant::now())).is_ok())
 }
 
+static BRUSH: LazyLock<Option<Mutex<TargetReader>>> = LazyLock::new(|| {
+    Question::spawn("photoshop-brush", || {
+        let mut ask = tool_question();
+        let mut watch = BrushWatch::default();
+        move || watch.has_brush(&ask(), Instant::now())
+    })
+    .inspect_err(|error| tracing::warn!(%error, "could not start the Photoshop brush thread"))
+    .ok()
+    .map(|question| Mutex::new(TargetReader::new(question)))
+});
+
+/// Whether the active tool has a brush size. Does not block: the answer may
+/// still be on its way.
+pub(super) fn brush_target() -> StepTarget {
+    read_brush(TargetReader::read)
+}
+
+/// Waits a moment for the answer.
+pub(super) fn brush_target_now() -> StepTarget {
+    read_brush(TargetReader::read_now)
+}
+
+fn read_brush(read: impl FnOnce(&mut TargetReader) -> StepTarget) -> StepTarget {
+    BRUSH.as_ref().map_or(StepTarget::Absent, |reader| {
+        read(&mut reader.lock().unwrap_or_else(PoisonError::into_inner))
+    })
+}
+
+/// Call it on the thread that asks, whose COM apartment it enters.
+fn tool_question() -> impl FnMut() -> ToolAnswer {
+    // SAFETY: the thread belongs to the question and lives as long as the
+    // process, so its apartment is never left.
+    let apartment = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok();
+    if let Err(error) = &apartment {
+        tracing::warn!(%error, "no COM apartment to ask Photoshop from");
+    }
+    let mut last = None;
+    move || {
+        let tool = if apartment.is_ok() {
+            active_tool()
+        } else {
+            ToolAnswer::Unavailable
+        };
+        if last.as_ref() != Some(&tool) {
+            tracing::debug!(?tool, "Photoshop's active tool");
+            last = Some(tool.clone());
+        }
+        tool
+    }
+}
+
 fn start() -> std::io::Result<Sender<(ValueStep, Instant)>> {
-    let question = Question::spawn("photoshop-tool", || {
-        // SAFETY: the thread belongs to the question and lives as long as the
-        // process, so its apartment is never left.
-        let apartment = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok();
-        if let Err(error) = &apartment {
-            tracing::warn!(%error, "no COM apartment to ask Photoshop from");
-        }
-        let mut last = None;
-        move || {
-            let tool = if apartment.is_ok() {
-                active_tool()
-            } else {
-                ToolAnswer::Unavailable
-            };
-            if last.as_ref() != Some(&tool) {
-                tracing::debug!(?tool, "Photoshop's active tool");
-                last = Some(tool.clone());
-            }
-            tool
-        }
-    })?;
+    let question = Question::spawn("photoshop-tool", tool_question)?;
     let (sender, queued) = channel();
     std::thread::Builder::new()
         .name("photoshop-wheel".into())

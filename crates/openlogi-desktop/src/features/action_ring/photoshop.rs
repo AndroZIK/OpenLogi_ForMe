@@ -320,9 +320,10 @@ pub(crate) fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
 }
 
 /// What the thumb wheel and the side buttons do in Photoshop, as Logi Options+
-/// sets them: brush size, undo and redo.
+/// sets them: brush size, undo and redo. With a tool that has no brush size the
+/// wheel scrolls sideways, as it does outside Photoshop.
 pub(crate) fn mouse_controls() -> [(ButtonId, Action); 4] {
-    let wheel = ThumbwheelPreset::BrushSizeOrValue.pair();
+    let wheel = ThumbwheelPreset::BrushSizeOrScroll.pair();
     [
         (ButtonId::ThumbwheelScrollUp, wheel.forward),
         (ButtonId::ThumbwheelScrollDown, wheel.backward),

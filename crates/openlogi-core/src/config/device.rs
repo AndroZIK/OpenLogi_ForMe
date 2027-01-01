@@ -197,6 +197,9 @@ pub enum LinkSetting {
 pub enum AppControls {
     /// Adobe Photoshop.
     Photoshop,
+    /// The thumb wheel that scrolls with tools without a brush size, in place
+    /// of the one [`Self::Photoshop`] first stood for, which zooms.
+    PhotoshopWheelScroll,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

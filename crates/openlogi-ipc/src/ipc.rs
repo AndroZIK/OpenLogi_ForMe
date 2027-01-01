@@ -39,8 +39,9 @@ pub use succession::Identity;
 /// ones.
 ///
 /// v50: `ActionRingIcon` gained the image-editing glyphs, `Move` to `Ruler`,
-///      and `Action` gained `IncreaseValue`, `DecreaseValue`,
-///      `TextCursorLeft` and `TextCursorRight`.
+/// and `Action` gained `IncreaseValue`, `DecreaseValue`,
+/// `TextCursorLeft`, `TextCursorRight`, and `IncreaseBrushOrScrollLeft` to
+/// `DecreaseBrushOrScrollLeft`.
 ///      `KeyCombo` accepts the key usages of F21 to F24 (`0x70` to `0x73`).
 pub const PROTOCOL_VERSION: u32 = 50;
 

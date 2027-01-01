@@ -1526,6 +1526,15 @@ fn text_cursor_actions() {
     assert_wire(&Action::TextCursorRight, "49");
 }
 
+#[test]
+fn brush_or_scroll_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::IncreaseBrushOrScrollLeft, "4a");
+    assert_wire(&Action::DecreaseBrushOrScrollRight, "4b");
+    assert_wire(&Action::IncreaseBrushOrScrollRight, "4c");
+    assert_wire(&Action::DecreaseBrushOrScrollLeft, "4d");
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {

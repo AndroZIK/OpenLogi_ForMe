@@ -643,24 +643,36 @@ fn a_value_step_repeats_about_once_per_ratchet() {
 }
 
 #[test]
-fn a_text_cursor_step_moves_the_cursor_or_scrolls_by_the_focus() {
+fn a_step_without_a_target_scrolls() {
     let now = Instant::now();
     let rotation = WheelRotation::from_increments(4).expect("a rotation");
     let mut wheels = WheelAccumulators::default();
-    for (focus, action) in [
-        (TextFocus::Editing, Action::TextCursorLeft),
-        (TextFocus::Elsewhere, Action::HorizontalScrollLeft),
+    for (bound, scroll) in [
+        (Action::TextCursorLeft, Action::HorizontalScrollLeft),
+        (
+            Action::IncreaseBrushOrScrollLeft,
+            Action::HorizontalScrollLeft,
+        ),
+        (
+            Action::IncreaseBrushOrScrollRight,
+            Action::HorizontalScrollRight,
+        ),
     ] {
-        assert_eq!(
-            wheels.settle(rotation, &Action::TextCursorLeft, || focus, now),
-            Some((rotation, action))
-        );
+        for (target, action) in [
+            (StepTarget::Present, bound.clone()),
+            (StepTarget::Absent, scroll),
+        ] {
+            assert_eq!(
+                wheels.settle(rotation, &bound, |_| target, now),
+                Some((rotation, action))
+            );
+        }
     }
     assert_eq!(
         wheels.settle(
             rotation,
             &Action::VolumeUp,
-            || panic!("the focus does not matter to the volume"),
+            |_| panic!("the target does not matter to the volume"),
             now
         ),
         Some((rotation, Action::VolumeUp))
@@ -668,22 +680,22 @@ fn a_text_cursor_step_moves_the_cursor_or_scrolls_by_the_focus() {
 }
 
 #[test]
-fn rotation_before_the_focus_is_known_counts_once_it_is() {
+fn rotation_before_the_target_is_known_counts_once_it_is() {
     let start = Instant::now();
     let action = Action::TextCursorLeft;
     let turn = |increments| WheelRotation::from_increments(increments).expect("a rotation");
-    let pending = || TextFocus::Pending;
-    let editing = || TextFocus::Editing;
+    let pending = |_: &Action| StepTarget::Pending;
+    let present = |_: &Action| StepTarget::Present;
     let mut wheels = WheelAccumulators::default();
 
     assert_eq!(wheels.settle(turn(2), &action, pending, start), None);
     assert_eq!(wheels.settle(turn(3), &action, pending, start), None);
     assert_eq!(
-        wheels.settle(turn(1), &action, editing, start),
+        wheels.settle(turn(1), &action, present, start),
         Some((turn(6), action.clone()))
     );
     assert_eq!(
-        wheels.settle(turn(1), &action, editing, start),
+        wheels.settle(turn(1), &action, present, start),
         Some((turn(1), action.clone())),
         "rotation counts once"
     );
@@ -691,13 +703,13 @@ fn rotation_before_the_focus_is_known_counts_once_it_is() {
     // Neither the other direction nor a later roll gets it.
     assert_eq!(wheels.settle(turn(2), &action, pending, start), None);
     assert_eq!(
-        wheels.settle(turn(-1), &Action::TextCursorRight, editing, start),
+        wheels.settle(turn(-1), &Action::TextCursorRight, present, start),
         Some((turn(-1), Action::TextCursorRight))
     );
     assert_eq!(wheels.settle(turn(2), &action, pending, start), None);
     let later = start + ACTION_DECAY + Duration::from_millis(1);
     assert_eq!(
-        wheels.settle(turn(1), &action, editing, later),
+        wheels.settle(turn(1), &action, present, later),
         Some((turn(1), action.clone()))
     );
 }

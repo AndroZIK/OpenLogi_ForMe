@@ -12,16 +12,16 @@ use windows::Win32::UI::Accessibility::{
 };
 use windows::core::Interface as _;
 
-use super::super::TextFocus;
+use super::super::StepTarget;
 use super::super::question::Question;
-use super::super::text_focus::TextFocusReader;
+use super::super::step_target::TargetReader;
 use super::focused_field;
 
 /// The system's own limits are seconds long, and an answer is of no use after
 /// a fraction of one.
 const QUESTION_TIMEOUT_MS: u32 = 500;
 
-static READER: LazyLock<Option<Mutex<TextFocusReader>>> = LazyLock::new(|| {
+static READER: LazyLock<Option<Mutex<TargetReader>>> = LazyLock::new(|| {
     Question::spawn("text-focus", || {
         let automation = connect()
             .inspect_err(|error| tracing::warn!(%error, "no UI Automation to find text with"))
@@ -35,21 +35,21 @@ static READER: LazyLock<Option<Mutex<TextFocusReader>>> = LazyLock::new(|| {
     })
     .inspect_err(|error| tracing::warn!(%error, "could not start the text focus thread"))
     .ok()
-    .map(|question| Mutex::new(TextFocusReader::new(question)))
+    .map(|question| Mutex::new(TargetReader::new(question)))
 });
 
 /// Does not block: the answer may still be on its way.
-pub(in crate::inject) fn text_focus() -> TextFocus {
-    read(TextFocusReader::read)
+pub(in crate::inject) fn text_focus() -> StepTarget {
+    read(TargetReader::read)
 }
 
 /// Waits a moment for the answer.
-pub(super) fn text_focus_now() -> TextFocus {
-    read(TextFocusReader::read_now)
+pub(super) fn text_focus_now() -> StepTarget {
+    read(TargetReader::read_now)
 }
 
-fn read(read: impl FnOnce(&mut TextFocusReader) -> TextFocus) -> TextFocus {
-    READER.as_ref().map_or(TextFocus::Elsewhere, |reader| {
+fn read(read: impl FnOnce(&mut TargetReader) -> StepTarget) -> StepTarget {
+    READER.as_ref().map_or(StepTarget::Absent, |reader| {
         read(&mut reader.lock().unwrap_or_else(PoisonError::into_inner))
     })
 }

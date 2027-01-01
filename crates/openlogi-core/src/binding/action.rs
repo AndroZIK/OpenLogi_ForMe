@@ -261,6 +261,20 @@ pub enum Action {
     TextCursorLeft,
     /// The opposite of [`Action::TextCursorLeft`].
     TextCursorRight,
+    /// Make the brush larger in Photoshop while a tool with a brush size is
+    /// active, and scroll left otherwise.
+    ///
+    /// A value field that has the keyboard focus is stepped up, as by
+    /// [`Action::IncreaseValue`]. Only Windows can tell any of this; macOS and
+    /// Linux always change the brush size.
+    IncreaseBrushOrScrollLeft,
+    /// The opposite of [`Action::IncreaseBrushOrScrollLeft`].
+    DecreaseBrushOrScrollRight,
+    /// [`Action::IncreaseBrushOrScrollLeft`] with the scrolling reversed.
+    /// Photoshop itself scrolls sideways the wrong way on some systems.
+    IncreaseBrushOrScrollRight,
+    /// The opposite of [`Action::IncreaseBrushOrScrollRight`].
+    DecreaseBrushOrScrollLeft,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -323,6 +337,10 @@ macro_rules! for_each_unit_action {
             DecreaseValue "Decrease Brush Size or Value" "actions.decrease_value" Editing Minus,
             TextCursorLeft "Text Cursor or Scroll Left" "actions.text_cursor_left" Editing ScrollLeft,
             TextCursorRight "Text Cursor or Scroll Right" "actions.text_cursor_right" Editing ScrollRight,
+            IncreaseBrushOrScrollLeft "Increase Brush Size or Scroll Left" "actions.increase_brush_or_scroll_left" Editing Plus,
+            DecreaseBrushOrScrollRight "Decrease Brush Size or Scroll Right" "actions.decrease_brush_or_scroll_right" Editing Minus,
+            IncreaseBrushOrScrollRight "Increase Brush Size or Scroll Right" "actions.increase_brush_or_scroll_right" Editing Plus,
+            DecreaseBrushOrScrollLeft "Decrease Brush Size or Scroll Left" "actions.decrease_brush_or_scroll_left" Editing Minus,
             Find "Find" "actions.find" Editing Search,
             Save "Save" "common.save" Editing Save,
             BrowserBack "Browser Back" "actions.browser_back" Browser ArrowLeft,
