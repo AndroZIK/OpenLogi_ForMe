@@ -36,6 +36,8 @@ pub(crate) fn localized_action_label(action: &Action) -> SharedString {
             tr!("actions.open_named_target", name => target.display_name())
         }
         Action::RunIllustratorCommand(command) => tr!(command.translation_key()),
+        // The devices carry the names the system gives them.
+        Action::SwitchAudioOutput(outputs) => outputs.label().into(),
         _ => tr!(action
             .translation_key()
             .expect("every payload-free action has a translation key")),

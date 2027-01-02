@@ -196,6 +196,8 @@ pub enum ActionRingIcon {
     ZoomIn,
     /// Ruler glyph.
     Ruler,
+    /// Headphones glyph.
+    Headphones,
 }
 
 impl ActionRingIcon {
@@ -300,6 +302,7 @@ impl ActionRingIcon {
             Self::Waves => "action-icons/waves.svg",
             Self::ZoomIn => "action-icons/zoom-in.svg",
             Self::Ruler => "action-icons/ruler.svg",
+            Self::Headphones => "action-icons/headphones.svg",
         }
     }
 
@@ -403,6 +406,7 @@ impl ActionRingIcon {
             Self::Waves => "photoshop.liquify",
             Self::ZoomIn => "photoshop.actual_size",
             Self::Ruler => "photoshop.rulers",
+            Self::Headphones => "action_ring.headphones",
         }
     }
 }
@@ -427,6 +431,7 @@ macro_rules! derive_action_icon {
                     Action::RunAppleScript(_) | Action::RunShellCommand(_) => Self::Terminal,
                     Action::OpenApplication(_) => Self::Applications,
                     Action::RunIllustratorCommand(_) => Self::Pen,
+                    Action::SwitchAudioOutput(_) => Self::Headphones,
                 }
             }
         }

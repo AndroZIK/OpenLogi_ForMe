@@ -17,7 +17,9 @@ use openlogi_core::app::ProcessId;
 use openlogi_core::binding::KeyboardUsage;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use openlogi_core::binding::Modifiers;
-use openlogi_core::binding::{Action, BareModifiers, Effect, HeldKeys, KeyCombo, MouseButton};
+use openlogi_core::binding::{
+    Action, AudioOutput, BareModifiers, Effect, HeldKeys, KeyCombo, MouseButton,
+};
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use openlogi_core::binding::{Script, WorkflowStep};
 use openlogi_core::scroll::ScrollDelta;
@@ -564,6 +566,14 @@ pub fn execute(action: &Action) {
                 "execute unsupported on this platform"
             );
         }
+    }
+}
+
+/// An empty list goes through every connected device.
+fn switch_audio_output(outputs: &[AudioOutput]) {
+    match openlogi_audio::switch_output(outputs) {
+        Ok(output) => tracing::info!(name = output.name, "sound output switched"),
+        Err(error) => tracing::warn!(%error, "could not switch the sound output"),
     }
 }
 

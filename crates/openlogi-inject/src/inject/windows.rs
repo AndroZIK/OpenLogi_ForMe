@@ -181,6 +181,7 @@ pub(super) fn execute(action: &Action) {
         Effect::Playhead(step) => press_combo(&step.frame_key()),
         Effect::Slider(step) => press_combo(&step.field_key()),
         Effect::Zoom(step) => zoom(step),
+        Effect::AudioOutput(outputs) => super::switch_audio_output(outputs),
         Effect::Node(effect) => node_effect::apply(effect),
         Effect::Illustrator(command) => illustrator::run(command),
         Effect::Media(key) => dispatch_media(key),

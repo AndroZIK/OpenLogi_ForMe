@@ -27,7 +27,7 @@ use crate::ui::theme::{self, Typography as _};
 
 type CancelFn = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// The setting scope that a modal workflow draft must not outlive.
+/// The setting scope that a modal draft must not outlive.
 #[derive(Clone, Copy)]
 pub(crate) enum WorkflowScope {
     Bindings,
@@ -35,14 +35,14 @@ pub(crate) enum WorkflowScope {
 }
 
 #[derive(PartialEq, Eq)]
-struct WorkflowTarget {
+pub(super) struct WorkflowTarget {
     device: Option<ConfigKey>,
     profile: Option<AppProfileKey>,
     layer: Option<BindingLayer>,
 }
 
 impl WorkflowScope {
-    fn target(self, cx: &App) -> WorkflowTarget {
+    pub(super) fn target(self, cx: &App) -> WorkflowTarget {
         let state = AppState::try_read(cx);
         WorkflowTarget {
             device: state

@@ -409,12 +409,19 @@ fn persisted_action_variant_names_are_stable() {
         ),
         Action::HoldModifier("Ctrl".parse().expect("valid modifier")),
         Action::RunIllustratorCommand(IllustratorCommand::Unite),
+        Action::SwitchAudioOutput(
+            AudioOutputs::new(vec![AudioOutput {
+                id: "id".into(),
+                name: "Headphones".into(),
+            }])
+            .expect("one device is enough"),
+        ),
     ]);
     let mut actual: Vec<String> = actions.into_iter().map(persisted_name).collect();
     // Absent from the Windows catalog; pinned in their own test instead.
     actual.retain(|name| !name.starts_with("MouseButton"));
-    // In the Windows catalog alone; pinned in its own test too.
-    actual.retain(|name| name != "ApplyColorSpaceTransform");
+    // In the Windows catalog alone; pinned in their own tests too.
+    actual.retain(|name| name != "ApplyColorSpaceTransform" && name != "NextAudioOutput");
     actual.sort();
     let mut expected = [
         "AppExpose",
@@ -482,6 +489,7 @@ fn persisted_action_variant_names_are_stable() {
         "ScrollUp",
         "SelectAll",
         "SetDpiPreset",
+        "SwitchAudioOutput",
         "ShowActionsRing",
         "ShowDesktop",
         "Sleep",
@@ -1188,6 +1196,17 @@ fn a_playhead_step_has_a_frame_key_and_a_longer_one() {
         assert_eq!(step.long_key(), long.parse().expect("a chord"));
         assert_eq!(action.effect().scroll_fallback(), None);
     }
+}
+
+#[test]
+fn next_audio_output_is_offered_where_it_works() {
+    let action = Action::NextAudioOutput;
+    assert_eq!(persisted_name(action.clone()), "NextAudioOutput");
+    assert_eq!(
+        Action::catalog().contains(&action),
+        cfg!(target_os = "windows")
+    );
+    assert_eq!(action.effect(), Effect::AudioOutput(&[]));
 }
 
 #[test]

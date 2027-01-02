@@ -39,12 +39,14 @@ pub use succession::Identity;
 /// ones.
 ///
 /// v50: `ActionRingIcon` gained the image-editing glyphs, `Move` to `Ruler`,
+/// then `Headphones`,
 /// and `Action` gained `IncreaseValue`, `DecreaseValue`,
 /// `TextCursorLeft`, `TextCursorRight`, `IncreaseBrushOrScrollLeft` to
 /// `DecreaseBrushOrScrollLeft`, `PlayheadBack`,
 /// `PlayheadForward`, `ApplyColorSpaceTransform`,
 /// `IncreaseSlider`, `DecreaseSlider`, `TabLeft`, `TabRight`,
-/// `RunIllustratorCommand`, `ZoomIn`, and `ZoomOut`.
+/// `RunIllustratorCommand`, `ZoomIn`, `ZoomOut`, `NextAudioOutput`, and
+/// `SwitchAudioOutput`.
 ///      `ActionRingPresentation` gained `folder`, and `action_ring_hover` and
 ///      `action_ring_activate` take an `ActionRingPosition`.
 ///      `KeyCombo` accepts the key usages of F21 to F24 (`0x70` to `0x73`).

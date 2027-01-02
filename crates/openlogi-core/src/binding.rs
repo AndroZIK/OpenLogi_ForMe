@@ -12,6 +12,7 @@
 mod action;
 mod action_ring;
 mod application_target;
+mod audio_output;
 mod button;
 mod category;
 mod control;
@@ -36,6 +37,7 @@ pub use action_ring::{
     RingActionError,
 };
 pub use application_target::{ApplicationTarget, ApplicationTargetError};
+pub use audio_output::{AudioOutput, AudioOutputs, AudioOutputsError};
 pub use button::{ButtonId, GridKey, GridSlot, KeypadPage, ParseButtonIdError};
 pub use category::Category;
 pub use control::{Cid, KNOWN_CONTROLS, KnownControl, UNKNOWN_CONTROL_TRANSLATION_KEY};

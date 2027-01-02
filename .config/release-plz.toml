@@ -78,6 +78,10 @@ name = "openlogi-ipc"
 version_group = "openlogi"
 
 [[package]]
+name = "openlogi-audio"
+version_group = "openlogi"
+
+[[package]]
 name = "openlogi-inject"
 version_group = "openlogi"
 

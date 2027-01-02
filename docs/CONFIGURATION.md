@@ -814,6 +814,23 @@ filled in afterwards. It works on Windows, on the Color page, with Resolve's
 interface in English. Anywhere else it does nothing and leaves a warning in the
 log.
 
+`NextAudioOutput` plays sound through the next connected output device.
+`SwitchAudioOutput` names the devices: one to switch to, or several to take turns,
+as from headphones to the monitor and back. The desktop app lists the devices under
+**Sound Output…** and writes them like this:
+
+```toml
+SwitchAudioOutput = [
+  { id = "{0.0.0.00000000}.{6f1c…}", name = "Headphones (USB Audio)" },
+  { id = "{0.0.0.00000000}.{a07b…}", name = "DELL U2720Q (NVIDIA High Definition Audio)" },
+]
+```
+
+A device that is not connected is skipped, and one whose `id` changed, as after a
+driver update, is found by its `name`. The switch is the one in Windows' own sound
+settings, for calls too, so an app with a device of its own choice stays on it. Both
+work on Windows only.
+
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the
 only player on the bus. When several players are paused or stopped, the bus

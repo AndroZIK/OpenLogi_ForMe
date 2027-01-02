@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::hid::HostSlot;
 
 use super::application_target::ApplicationTarget;
+use super::audio_output::AudioOutputs;
 use super::category::Category;
 use super::illustrator::IllustratorCommand;
 use super::key_combo::KeyCombo;
@@ -317,6 +318,11 @@ pub enum Action {
     ZoomIn,
     /// The opposite of [`Action::ZoomIn`].
     ZoomOut,
+    /// Play sound through the next connected output device. Windows only.
+    NextAudioOutput,
+    /// Play sound through the chosen output device or, when several are chosen,
+    /// through the next of them that is connected. Windows only.
+    SwitchAudioOutput(AudioOutputs),
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -426,6 +432,7 @@ macro_rules! for_each_unit_action {
             VolumeUp "Volume Up" "actions.volume_up" Media Volume,
             VolumeDown "Volume Down" "actions.volume_down" Media VolumeDown,
             MuteVolume "Mute" "actions.mute" Media Mute,
+            NextAudioOutput "Next Sound Output" "actions.next_audio_output" Media Headphones only_on_windows,
             MuteMicrophone "Microphone Mute" "actions.mute_microphone" Media Mute,
             CycleDpiPresets "Cycle DPI Presets" "pointer.cycle_dpi_presets" Dpi Gauge,
             NextDpiPreset "Next DPI Preset" "pointer.next_dpi_preset" Dpi ArrowUp,
@@ -469,6 +476,7 @@ macro_rules! derive_action_core {
                     },
                     Action::HoldModifier(mods) => format!("Hold {}", mods.rendered_label()),
                     Action::RunIllustratorCommand(command) => command.label().into(),
+                    Action::SwitchAudioOutput(outputs) => outputs.label(),
                 }
             }
 
@@ -489,7 +497,8 @@ macro_rules! derive_action_core {
                     | Action::HoldShortcut(_)
                     | Action::TapKeyHoldingModifiers(_)
                     | Action::HoldModifier(_)
-                    | Action::RunIllustratorCommand(_) => None,
+                    | Action::RunIllustratorCommand(_)
+                    | Action::SwitchAudioOutput(_) => None,
                 }
             }
 
@@ -522,6 +531,7 @@ macro_rules! derive_action_core {
                     | Action::RunIllustratorCommand(_) => Category::Editing,
                     Action::SetDpiPreset(_) => Category::Dpi,
                     Action::OpenApplication(_) => Category::System,
+                    Action::SwitchAudioOutput(_) => Category::Media,
                 }
             }
 
