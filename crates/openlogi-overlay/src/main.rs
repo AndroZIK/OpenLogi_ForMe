@@ -36,6 +36,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use gpui::Task;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tracing::{debug, warn};
 
 use openlogi_core::action_ring::DISPLAY_LIFETIME;
@@ -57,7 +58,7 @@ fn main() -> Result<()> {
     // Held for the whole run: dropping it hands the role to the replacement.
     let _tenancy = claim_the_role()?;
     let ipc::Handle {
-        mut invocations,
+        invocations,
         mut backlights,
         mut notices,
         mut lock_keys,
@@ -128,36 +129,7 @@ fn main() -> Result<()> {
         cx.spawn(async move |cx| {
             #[cfg(target_os = "macos")]
             warm_up::warm_up(cx).await;
-            let mut shown: Option<ShownRing> = None;
-            while let Some(observed) = invocations.recv().await {
-                // No ring is what a dismissal looks like. The agent has already forgotten the
-                // session, so there is nothing to acknowledge either.
-                let Some(invocation) = observed else {
-                    cx.update(fade_all_ring_windows);
-                    continue;
-                };
-                openlogi_core::locale::activate(invocation.language.as_deref());
-                let refreshed = cx.update(|cx| ring::refresh(cx, &invocation));
-                let known = shown
-                    .as_mut()
-                    .filter(|shown| shown.session_id == invocation.session_id);
-                if let Some(shown) = known {
-                    // Turning a slider starts the time over, as it does in the
-                    // agent, but leaving one does not.
-                    if refreshed && invocation.value.is_some() {
-                        shown.timeout =
-                            Some(spawn_display_timeout(cx, invocation.session_id, &commands));
-                    }
-                    // A newer state of a ring that was closed here in the meantime
-                    // must not open it again.
-                    continue;
-                }
-                let timeout = show_ring(cx, &invocation, &commands, &live_session).await;
-                shown = Some(ShownRing {
-                    session_id: invocation.session_id,
-                    timeout,
-                });
-            }
+            show_rings(cx, invocations, commands, live_session).await;
         })
         .detach();
         cx.spawn(async move |cx| {
@@ -181,6 +153,44 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+/// Draws each ring the agent reports, and its changes, until the agent is gone.
+async fn show_rings(
+    cx: &mut gpui::AsyncApp,
+    mut invocations: UnboundedReceiver<Option<openlogi_ipc::ActionRingInvocation>>,
+    commands: UnboundedSender<OverlayCommand>,
+    live_session: Arc<ClickAwaySession>,
+) {
+    let mut shown: Option<ShownRing> = None;
+    while let Some(observed) = invocations.recv().await {
+        // No ring is what a dismissal looks like. The agent has already forgotten the
+        // session, so there is nothing to acknowledge either.
+        let Some(invocation) = observed else {
+            cx.update(fade_all_ring_windows);
+            continue;
+        };
+        openlogi_core::locale::activate(invocation.language.as_deref());
+        let refreshed = cx.update(|cx| ring::refresh(cx, &invocation));
+        let known = shown
+            .as_mut()
+            .filter(|shown| shown.session_id == invocation.session_id);
+        if let Some(shown) = known {
+            // Turning a slider starts the time over, as it does in the
+            // agent, but leaving one does not.
+            if refreshed && invocation.value.is_some() {
+                shown.timeout = Some(spawn_display_timeout(cx, invocation.session_id, &commands));
+            }
+            // A newer state of a ring that was closed here in the meantime
+            // must not open it again.
+            continue;
+        }
+        let timeout = show_ring(cx, &invocation, &commands, &live_session).await;
+        shown = Some(ShownRing {
+            session_id: invocation.session_id,
+            timeout,
+        });
+    }
+}
+
 /// The ring opened last, which the user may have closed since.
 struct ShownRing {
     session_id: ActionRingSessionId,
@@ -192,7 +202,7 @@ struct ShownRing {
 async fn show_ring(
     cx: &mut gpui::AsyncApp,
     invocation: &openlogi_ipc::ActionRingInvocation,
-    commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
+    commands: &UnboundedSender<OverlayCommand>,
     live_session: &Arc<ClickAwaySession>,
 ) -> Option<Task<()>> {
     if let Err(error) = cx.update(windowing::connect).await {
@@ -210,7 +220,7 @@ async fn show_ring(
 fn spawn_display_timeout(
     cx: &gpui::AsyncApp,
     session_id: ActionRingSessionId,
-    commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
+    commands: &UnboundedSender<OverlayCommand>,
 ) -> Task<()> {
     let commands = commands.clone();
     cx.spawn(async move |cx| {
@@ -227,7 +237,7 @@ fn spawn_display_timeout(
 async fn present_ring_invocation(
     cx: &mut gpui::AsyncApp,
     invocation: &openlogi_ipc::ActionRingInvocation,
-    commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
+    commands: &UnboundedSender<OverlayCommand>,
     live_session: &Arc<ClickAwaySession>,
 ) -> Option<Task<()>> {
     let session_id = invocation.session_id;
@@ -273,7 +283,7 @@ async fn present_ring_invocation(
 async fn present_ring_invocation(
     cx: &mut gpui::AsyncApp,
     invocation: &openlogi_ipc::ActionRingInvocation,
-    commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
+    commands: &UnboundedSender<OverlayCommand>,
     live_session: &Arc<ClickAwaySession>,
 ) -> Option<Task<()>> {
     let session_id = invocation.session_id;
