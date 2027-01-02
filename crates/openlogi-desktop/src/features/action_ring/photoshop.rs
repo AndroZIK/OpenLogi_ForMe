@@ -87,6 +87,13 @@ const ADJUSTMENTS: Group = Group {
             slider(PhotoshopAdjustment::YellowBlue),
             LAYER_OPACITY,
             slider(PhotoshopAdjustment::LayerFill),
+            slider(PhotoshopAdjustment::Clarity),
+            slider(PhotoshopAdjustment::Dehaze),
+            slider(PhotoshopAdjustment::Grain),
+            slider(PhotoshopAdjustment::Highlights),
+            slider(PhotoshopAdjustment::Shadows),
+            slider(PhotoshopAdjustment::Whites),
+            slider(PhotoshopAdjustment::Blacks),
         ]
     } else {
         &[]

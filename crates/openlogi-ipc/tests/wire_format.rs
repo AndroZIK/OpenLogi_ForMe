@@ -1622,6 +1622,7 @@ fn audio_output_actions() {
     assert_wire(&Action::SwitchAudioOutput(outputs), "590101610162");
 }
 
+#[test]
 fn ring_sliders() {
     use openlogi_core::binding::PhotoshopAdjustment;
     assert_wire(&ActionRingIcon::Thermometer, "61");
@@ -1630,8 +1631,8 @@ fn ring_sliders() {
         "5a00",
     );
     assert_wire(
-        &Action::AdjustPhotoshop(PhotoshopAdjustment::LayerFill),
-        "5a0f",
+        &Action::AdjustPhotoshop(PhotoshopAdjustment::Blacks),
+        "5a16",
     );
 }
 

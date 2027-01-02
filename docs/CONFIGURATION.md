@@ -272,7 +272,9 @@ Common device fields are:
   eight common functions. A control the profile already sets is kept. Remove the
   field to have the missing ones added again. `"photoshop_wheel_scroll"` joins it
   once a wheel that an earlier version had set to `IncreaseValue` and
-  `DecreaseValue` there has been switched to the scrolling pair. `"resolve"`
+  `DecreaseValue` there has been switched to the scrolling pair, and
+  `"photoshop_adjustments"` once Curves that an earlier version had put on the ring
+  have made room for a folder of sliders. `"resolve"`
   stands for the DaVinci Resolve controls, added the same way: the wheel moves the
   playhead, Back splits the clip, Forward deletes the selected clip and leaves the
   gap, and the ring adds and toggles color nodes and puts Color Space Transform on
@@ -830,6 +832,23 @@ A device that is not connected is skipped, and one whose `id` changed, as after 
 driver update, is found by its `name`. The switch is the one in Windows' own sound
 settings, for calls too, so an app with a device of its own choice stays on it. Both
 work on Windows only.
+
+`AdjustPhotoshop` is a slider for the Actions Ring, such as
+`{ AdjustPhotoshop = "Exposure" }`. While the pointer rests on it in the open ring,
+the thumb wheel and the main wheel change the value, and its slot shows it; turned
+fast, each step counts four times. Choosing the slot only closes the ring. The
+names are `Exposure`, `Offset`, `Gamma`, `Brightness`, `Contrast`, `Vibrance`,
+`Temperature`, `Tint`, `Hue`, `Saturation`, `Lightness`, `CyanRed`, `MagentaGreen`,
+`YellowBlue`, `Clarity`, `Dehaze`, `Grain`, `Highlights`, `Shadows`, `Whites`, and
+`Blacks`, which go into an adjustment layer above the selected layer, and
+`LayerOpacity` and `LayerFill`, which change the selected layer. An adjustment layer
+of that kind already there is used, and one stay on a slider is one or two steps in
+Photoshop's history. `Temperature` and `Tint` need Photoshop 2026, as do
+`Clarity`, `Dehaze`, and `Grain`; `Highlights`, `Shadows`, `Whites`, and `Blacks`
+need its version 27.10. It works on Windows through Photoshop's scripting
+interface, without a plug-in. A dash in the slot means that Photoshop changed
+nothing: none is running, no document is open, it is busy with a dialog, or it
+does not know the adjustment; the agent's log has the reason.
 
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the

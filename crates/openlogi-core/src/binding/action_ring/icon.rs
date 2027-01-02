@@ -427,8 +427,12 @@ impl ActionRingIcon {
             PhotoshopAdjustment::Exposure => Self::Aperture,
             PhotoshopAdjustment::Offset | PhotoshopAdjustment::Lightness => Self::Levels,
             PhotoshopAdjustment::Gamma => Self::Curves,
-            PhotoshopAdjustment::Brightness => Self::Sun,
-            PhotoshopAdjustment::Contrast => Self::Contrast,
+            PhotoshopAdjustment::Brightness
+            | PhotoshopAdjustment::Highlights
+            | PhotoshopAdjustment::Whites => Self::Sun,
+            PhotoshopAdjustment::Contrast
+            | PhotoshopAdjustment::Shadows
+            | PhotoshopAdjustment::Blacks => Self::Contrast,
             PhotoshopAdjustment::Vibrance | PhotoshopAdjustment::Saturation => Self::Droplet,
             PhotoshopAdjustment::Temperature => Self::Thermometer,
             PhotoshopAdjustment::Tint
@@ -437,6 +441,9 @@ impl ActionRingIcon {
             | PhotoshopAdjustment::YellowBlue => Self::Sliders,
             PhotoshopAdjustment::Hue => Self::Palette,
             PhotoshopAdjustment::LayerOpacity | PhotoshopAdjustment::LayerFill => Self::Layers,
+            PhotoshopAdjustment::Clarity => Self::Feather,
+            PhotoshopAdjustment::Dehaze => Self::Waves,
+            PhotoshopAdjustment::Grain => Self::Scan,
         }
     }
 }

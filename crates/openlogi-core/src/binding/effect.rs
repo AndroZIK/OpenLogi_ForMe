@@ -397,6 +397,7 @@ pub enum Script<'a> {
 impl Action {
     /// Classify this action into the platform-neutral [`Effect`] IR.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one arm for every action")]
     pub fn effect(&self) -> Effect<'_> {
         match self {
             Action::None => Effect::None,
