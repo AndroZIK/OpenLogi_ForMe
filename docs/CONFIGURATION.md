@@ -288,7 +288,11 @@ Common device fields are:
   window, goes back and forward, bookmarks all tabs in a new folder, and holds
   bookmarking, history, downloads, and the address bar in a folder. Each is one profile for several browsers, keyed `app:browser` (Chrome,
   Edge, Opera, Brave, Vivaldi, Yandex Browser, and others built on Chromium) and
-  `app:firefox`, whose alias is added to `[apps]` with it
+  `app:firefox`, whose alias is added to `[apps]` with it;
+  `"illustrator"` stands for the Illustrator controls: the wheel and the side
+  buttons do what they do in Photoshop, except that on macOS the wheel only
+  scrolls, and the ring holds common functions and folders of tools, Pathfinder,
+  arrange and align commands, or on macOS of tools and panels
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -732,8 +736,8 @@ Ctrl+= and Ctrl+- instead, and while a text layer is being edited they move its
 cursor left and right.
 
 `IncreaseBrushOrScrollLeft` and `DecreaseBrushOrScrollRight` are like them, but
-where there is neither a focused value field nor, in Photoshop on Windows, an
-active tool with a brush size, they scroll sideways. They never zoom or move a
+where there is neither a focused value field nor, in Photoshop or Illustrator on
+Windows, an active tool with a brush size, they scroll sideways. They never zoom or move a
 text cursor. `IncreaseBrushOrScrollRight` and `DecreaseBrushOrScrollLeft` scroll
 the other way, for a Photoshop that reverses horizontal scrolling. macOS and
 Linux cannot tell the tool, so there they always press `]` and `[`.
@@ -1130,6 +1134,19 @@ A browser profile lists functions in the same way: a private window, bookmarks,
 history, downloads, and the address bar. They are the shortcuts Chrome, Edge, and
 Firefox document; another browser can lack one, as Opera does for bookmarking all
 tabs.
+
+An Illustrator profile, keyed by any path to `Illustrator.exe` or by
+`exe:illustrator.exe`, lists tools, object and path commands, panels, and view
+functions. Illustrator shortcuts that some keyboard layouts cannot type, such as
+`Ctrl+]` to bring an object forward, are not listed as shortcuts.
+
+On Windows the list also has commands that `RunIllustratorCommand` runs by their
+name instead of by a shortcut, such as `{ RunIllustratorCommand = "Unite" }`. They
+work whatever the keyboard layout and the shortcuts set in Illustrator. OpenLogi
+has the Illustrator that is in front run a short script through its automation
+interface; with nothing suitable selected the script does nothing and leaves a
+warning in the log. A similar script names the active tool while the wheel turns.
+If Illustrator cannot be asked, the wheel scrolls.
 
 The ring chooses a slot by direction. A slot lights up as soon as the pointer
 leaves the centre circle. Inside the circle nothing is chosen: a click there,

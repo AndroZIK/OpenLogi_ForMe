@@ -12,6 +12,7 @@
 //! compile rather than silently no-op-ing.
 
 use super::action::{Action, WorkflowStep};
+use super::illustrator::IllustratorCommand;
 use super::key_combo::KeyCombo;
 
 /// What firing an [`Action`] should do, independent of platform.
@@ -50,6 +51,8 @@ pub enum Effect<'a> {
     Slider(ValueStep),
     /// Put an effect on the color node under the pointer.
     Node(NodeEffect),
+    /// Have Adobe Illustrator run a menu command.
+    Illustrator(IllustratorCommand),
     /// Fire a media/volume key.
     Media(MediaKey),
     /// A window-manager or power action with no shared cross-platform chord.
@@ -426,6 +429,7 @@ impl Action {
             Action::IncreaseSlider => Effect::Slider(ValueStep::Increase),
             Action::DecreaseSlider => Effect::Slider(ValueStep::Decrease),
             Action::ApplyColorSpaceTransform => Effect::Node(NodeEffect::ColorSpaceTransform),
+            Action::RunIllustratorCommand(command) => Effect::Illustrator(*command),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 

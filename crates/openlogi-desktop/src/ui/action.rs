@@ -35,6 +35,7 @@ pub(crate) fn localized_action_label(action: &Action) -> SharedString {
         Action::OpenApplication(target) => {
             tr!("actions.open_named_target", name => target.display_name())
         }
+        Action::RunIllustratorCommand(command) => tr!(command.translation_key()),
         _ => tr!(action
             .translation_key()
             .expect("every payload-free action has a translation key")),

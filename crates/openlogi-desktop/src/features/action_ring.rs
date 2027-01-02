@@ -5,6 +5,7 @@ pub(crate) mod app_functions;
 pub(crate) mod browser;
 mod editor;
 pub(crate) mod lightroom;
+pub(crate) mod illustrator;
 pub(crate) mod photoshop;
 pub(crate) mod resolve;
 

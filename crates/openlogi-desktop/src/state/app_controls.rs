@@ -88,7 +88,8 @@ fn later_change(app: &AppFunctions) -> Option<LaterChange> {
         AppControls::LightroomClassic
         | AppControls::Lightroom
         | AppControls::Browser
-        | AppControls::Firefox => None,
+        | AppControls::Firefox
+        | AppControls::Illustrator => None,
     }
 }
 

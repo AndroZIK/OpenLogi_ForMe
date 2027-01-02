@@ -179,6 +179,7 @@ fn needs_focus(action: &Action) -> bool {
         | Effect::Playhead(_)
         | Effect::Slider(_)
         | Effect::Node(_)
+        | Effect::Illustrator(_)
         | Effect::Script(_)
         | Effect::Native(NativeAction::AppExpose) => true,
         Effect::AgentSide => action.held_modifier().is_some(),

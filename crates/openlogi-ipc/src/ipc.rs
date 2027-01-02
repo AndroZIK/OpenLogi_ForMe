@@ -43,7 +43,8 @@ pub use succession::Identity;
 /// `TextCursorLeft`, `TextCursorRight`, `IncreaseBrushOrScrollLeft` to
 /// `DecreaseBrushOrScrollLeft`, `PlayheadBack`,
 /// `PlayheadForward`, `ApplyColorSpaceTransform`,
-/// `IncreaseSlider`, `DecreaseSlider`, `TabLeft`, and `TabRight`.
+/// `IncreaseSlider`, `DecreaseSlider`, `TabLeft`, `TabRight`, and
+/// `RunIllustratorCommand`.
 ///      `ActionRingPresentation` gained `folder`, and `action_ring_hover` and
 ///      `action_ring_activate` take an `ActionRingPosition`.
 ///      `KeyCombo` accepts the key usages of F21 to F24 (`0x70` to `0x73`).

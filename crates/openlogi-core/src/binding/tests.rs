@@ -408,6 +408,7 @@ fn persisted_action_variant_names_are_stable() {
                 .unwrap_or_else(|error| panic!("valid shortcut failed: {error}")),
         ),
         Action::HoldModifier("Ctrl".parse().expect("valid modifier")),
+        Action::RunIllustratorCommand(IllustratorCommand::Unite),
     ]);
     let mut actual: Vec<String> = actions.into_iter().map(persisted_name).collect();
     // Absent from the Windows catalog; pinned in their own test instead.
@@ -472,6 +473,7 @@ fn persisted_action_variant_names_are_stable() {
         "ReloadPage",
         "ReopenTab",
         "RightClick",
+        "RunIllustratorCommand",
         "RunAppleScript",
         "RunShellCommand",
         "Save",
@@ -1198,4 +1200,17 @@ fn color_space_transform_is_offered_where_it_works() {
         panic!("{action:?} acts on a node");
     };
     assert_eq!(effect.library_name(), "Color Space Transform");
+}
+
+#[test]
+fn illustrator_commands_are_persisted_by_name() {
+    let mut names = std::collections::HashSet::new();
+    for &command in IllustratorCommand::ALL {
+        let action = Action::RunIllustratorCommand(command);
+        let text = toml::to_string(&action).expect("serializes");
+        assert_eq!(text, format!("RunIllustratorCommand = \"{command:?}\"\n"));
+        assert_eq!(toml::from_str::<Action>(&text).expect("reads"), action);
+        assert!(names.insert(command.translation_key()), "{command:?}");
+        assert!(names.insert(command.label()), "{command:?}");
+    }
 }

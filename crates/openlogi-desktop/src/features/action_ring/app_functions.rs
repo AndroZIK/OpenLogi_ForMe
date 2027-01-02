@@ -14,24 +14,25 @@ use gpui_kit::component::{Icon, Selectable as _, button::Button, v_flex};
 use openlogi_core::app::{AppAliases, AppProfileKey};
 use openlogi_core::binding::{
     Action, ActionRingEntry, ActionRingFolder, ActionRingIcon, ActionRingItem, ActionRingPosition,
-    ActionRingSlot, ButtonId, KeyCombo, RingAction,
+    ActionRingSlot, ButtonId, IllustratorCommand, KeyCombo, RingAction,
 };
 use openlogi_core::config::AppControls;
 
-use super::{browser, lightroom, photoshop, resolve};
+use super::{browser, illustrator, lightroom, photoshop, resolve};
 use crate::features::binding_editor::editor_section;
 use crate::state::AppState;
 use crate::ui::components::MenuRow;
 use crate::ui::theme::{Palette, Typography as _};
 
 /// Every application with functions of its own.
-pub(crate) const APPS: [&AppFunctions; 6] = [
+pub(crate) const APPS: [&AppFunctions; 7] = [
     &photoshop::APP,
     &resolve::APP,
     &lightroom::CLASSIC,
     &lightroom::CLOUD,
     &browser::CHROMIUM,
     &browser::FIREFOX,
+    &illustrator::APP,
 ];
 
 /// What OpenLogi knows about one application.
@@ -72,6 +73,8 @@ pub(super) enum Command {
     Chord(&'static str),
     /// [`Action::ApplyColorSpaceTransform`].
     ColorSpaceTransform,
+    /// [`Action::RunIllustratorCommand`].
+    Illustrator(IllustratorCommand),
 }
 
 pub(super) struct Group {
@@ -247,6 +250,7 @@ impl Function {
                 Action::CustomShortcut(chord.parse::<KeyCombo>().expect("a valid chord"))
             }
             Command::ColorSpaceTransform => Action::ApplyColorSpaceTransform,
+            Command::Illustrator(command) => Action::RunIllustratorCommand(command),
         }
     }
 

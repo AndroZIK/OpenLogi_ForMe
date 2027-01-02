@@ -214,6 +214,8 @@ pub enum AppControls {
     Browser,
     /// Firefox and the browsers built on it.
     Firefox,
+    /// Adobe Illustrator.
+    Illustrator,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

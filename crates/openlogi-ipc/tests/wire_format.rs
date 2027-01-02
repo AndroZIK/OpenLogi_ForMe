@@ -1576,6 +1576,19 @@ fn tab_strip_actions() {
     assert_wire(&Action::TabRight, "54");
 }
 
+#[test]
+fn illustrator_commands() {
+    use openlogi_core::binding::{Action, IllustratorCommand};
+    assert_wire(
+        &Action::RunIllustratorCommand(IllustratorCommand::Unite),
+        "5500",
+    );
+    assert_wire(
+        &Action::RunIllustratorCommand(IllustratorCommand::ShowAll),
+        "5515",
+    );
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {

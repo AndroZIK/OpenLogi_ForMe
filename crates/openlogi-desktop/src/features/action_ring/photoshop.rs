@@ -44,22 +44,43 @@ const FREE_TRANSFORM: Function = function(
 );
 const CURVES: Function = function("photoshop.curves", "Cmd+M", ActionRingIcon::Curves);
 
+// Illustrator has these under the same names and shortcuts. One function for both
+// keeps a stored one recognizable, whichever application it was picked for.
+pub(super) const BRUSH_TOOL: Function =
+    function("photoshop.brush_tool", "B", ActionRingIcon::Brush);
+pub(super) const EYEDROPPER_TOOL: Function =
+    function("photoshop.eyedropper_tool", "I", ActionRingIcon::Pipette);
+pub(super) const TYPE_TOOL: Function = function("photoshop.type_tool", "T", ActionRingIcon::Text);
+pub(super) const PEN_TOOL: Function = function("photoshop.pen_tool", "P", ActionRingIcon::Pen);
+pub(super) const GRADIENT_TOOL: Function =
+    function("photoshop.gradient_tool", "G", ActionRingIcon::Gradient);
+pub(super) const ACTUAL_SIZE: Function =
+    function("photoshop.actual_size", "Cmd+1", ActionRingIcon::ZoomIn);
+pub(super) const RULERS: Function = function("photoshop.rulers", "Cmd+R", ActionRingIcon::Ruler);
+pub(super) const TOGGLE_PANELS: Function = function(
+    "photoshop.toggle_panels",
+    "Tab",
+    ActionRingIcon::Applications,
+);
+pub(super) const SCREEN_MODE: Function =
+    function("photoshop.screen_mode", "F", ActionRingIcon::Expand);
+
 const GROUPS: &[Group] = &[
     Group {
         title_key: "photoshop.tools",
         functions: &[
             function("photoshop.move_tool", "V", ActionRingIcon::Move),
-            function("photoshop.brush_tool", "B", ActionRingIcon::Brush),
+            BRUSH_TOOL,
             function("photoshop.eraser_tool", "E", ActionRingIcon::Eraser),
             function("photoshop.clone_stamp_tool", "S", ActionRingIcon::Stamp),
             function("photoshop.healing_tool", "J", ActionRingIcon::Bandage),
             function("photoshop.lasso_tool", "L", ActionRingIcon::Lasso),
             function("photoshop.quick_selection_tool", "W", ActionRingIcon::Wand),
             function("photoshop.crop_tool", "C", ActionRingIcon::Crop),
-            function("photoshop.eyedropper_tool", "I", ActionRingIcon::Pipette),
-            function("photoshop.type_tool", "T", ActionRingIcon::Text),
-            function("photoshop.pen_tool", "P", ActionRingIcon::Pen),
-            function("photoshop.gradient_tool", "G", ActionRingIcon::Gradient),
+            EYEDROPPER_TOOL,
+            TYPE_TOOL,
+            PEN_TOOL,
+            GRADIENT_TOOL,
         ],
     },
     Group {
@@ -184,14 +205,10 @@ const GROUPS: &[Group] = &[
         title_key: "photoshop.view",
         functions: &[
             function("photoshop.fit_on_screen", "Cmd+0", ActionRingIcon::Monitor),
-            function("photoshop.actual_size", "Cmd+1", ActionRingIcon::ZoomIn),
-            function("photoshop.rulers", "Cmd+R", ActionRingIcon::Ruler),
-            function(
-                "photoshop.toggle_panels",
-                "Tab",
-                ActionRingIcon::Applications,
-            ),
-            function("photoshop.screen_mode", "F", ActionRingIcon::Expand),
+            ACTUAL_SIZE,
+            RULERS,
+            TOGGLE_PANELS,
+            SCREEN_MODE,
         ],
     },
 ];
