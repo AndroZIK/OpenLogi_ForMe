@@ -206,6 +206,8 @@ pub enum AppControls {
     /// every keyboard layout can type, in place of what [`Self::Resolve`] first
     /// stood for.
     ResolveColorSpace,
+    /// Adobe Illustrator.
+    Illustrator,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

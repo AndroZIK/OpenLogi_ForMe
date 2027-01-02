@@ -35,6 +35,8 @@ mod flick;
 mod space_switch;
 
 #[cfg(any(target_os = "windows", test))]
+mod illustrator;
+#[cfg(any(target_os = "windows", test))]
 mod node_effect;
 #[cfg(any(target_os = "windows", test))]
 mod photoshop;

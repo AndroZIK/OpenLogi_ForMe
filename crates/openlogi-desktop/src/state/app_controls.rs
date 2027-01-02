@@ -84,6 +84,7 @@ fn later_change(app: &AppFunctions) -> Option<LaterChange> {
             AppControls::ResolveColorSpace,
             resolve::update_first_controls,
         )),
+        AppControls::Illustrator => None,
     }
 }
 
