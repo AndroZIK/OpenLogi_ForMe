@@ -25,7 +25,7 @@ impl AppState {
         app: &AppFunctions,
         profile: &AppProfileKey,
     ) -> StateEvents {
-        let (later, update) = later_change(app);
+        let later = later_changes(app);
         let keys: Vec<ConfigKey> = self
             .devices
             .records
@@ -38,7 +38,8 @@ impl AppState {
             .filter_map(DeviceRecord::sighting_key)
             .filter(|key| {
                 let added = &self.config.device(key).app_controls_added;
-                !added.contains(&app.marker) || !added.contains(&later)
+                !added.contains(&app.marker)
+                    || later.iter().any(|(marker, _)| !added.contains(marker))
             })
             .cloned()
             .collect();
@@ -52,8 +53,10 @@ impl AppState {
                     if device.app_controls_added.insert(app.marker) {
                         add_controls(device, app, profile, &aliases);
                     }
-                    if device.app_controls_added.insert(later) {
-                        update(device, &aliases);
+                    for (marker, update) in later {
+                        if device.app_controls_added.insert(*marker) {
+                            update(device, &aliases);
+                        }
                     }
                 });
             }
@@ -68,17 +71,25 @@ impl AppState {
     }
 }
 
-/// What was changed about the controls after the first mice had been set up, and
-/// the marker of a mouse that has the change.
-fn later_change(app: &AppFunctions) -> (AppControls, fn(&mut DeviceConfig, &AppAliases)) {
+type Update = fn(&mut DeviceConfig, &AppAliases);
+
+/// What was changed about the controls after the first mice had been set up, in
+/// order, each with the marker of a mouse that has the change.
+const fn later_changes(app: &AppFunctions) -> &'static [(AppControls, Update)] {
     match app.marker {
-        AppControls::Photoshop | AppControls::PhotoshopWheelScroll => {
-            (AppControls::PhotoshopWheelScroll, replace_zooming_wheel)
-        }
-        AppControls::Resolve | AppControls::ResolveColorSpace => (
+        AppControls::Photoshop
+        | AppControls::PhotoshopWheelScroll
+        | AppControls::PhotoshopAdjustments => &[
+            (AppControls::PhotoshopWheelScroll, replace_zooming_wheel),
+            (
+                AppControls::PhotoshopAdjustments,
+                photoshop::add_adjustments,
+            ),
+        ],
+        AppControls::Resolve | AppControls::ResolveColorSpace => &[(
             AppControls::ResolveColorSpace,
             resolve::update_first_controls,
-        ),
+        )],
     }
 }
 
@@ -105,8 +116,8 @@ fn add_controls(
     for profile in profiles {
         if !has_ring {
             let mut layout = device.action_ring.default.clone();
-            for (slot, entry) in (app.starter_set)() {
-                layout.place(slot, entry);
+            for (slot, item) in (app.starter_set)() {
+                layout.slots.insert(slot, item);
             }
             device.action_ring.per_app.insert(profile.clone(), layout);
         }

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::hid::HostSlot;
 
+use super::adjustment::{PhotoshopAdjustment, RingSlider};
 use super::application_target::ApplicationTarget;
 use super::category::Category;
 use super::key_combo::KeyCombo;
@@ -288,6 +289,12 @@ pub enum Action {
     /// Windows only. Resolve has no command for it, so the effect is dragged
     /// from Resolve's effects panel, which is opened first if need be.
     ApplyColorSpaceTransform,
+    /// A slider for one of Photoshop's values. On the Actions Ring, the wheel
+    /// turns it while the pointer is on its slot and the ring stays open.
+    ///
+    /// Windows only. Choosing the slot only closes the ring, and as the binding
+    /// of a button the action does nothing.
+    AdjustPhotoshop(PhotoshopAdjustment),
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -405,6 +412,18 @@ macro_rules! for_each_unit_action {
         }
     };
 }
+
+impl Action {
+    /// The value the wheel turns on the Actions Ring while the pointer rests on
+    /// this action. Choosing the action still runs it.
+    #[must_use]
+    pub const fn slider(&self) -> Option<RingSlider> {
+        match self {
+            Self::AdjustPhotoshop(adjustment) => Some(RingSlider::Photoshop(*adjustment)),
+            _ => None,
+        }
+    }
+}
 pub(super) use for_each_unit_action;
 
 /// The arms for payload-carrying variants are hand-written so each generated
@@ -433,16 +452,18 @@ macro_rules! derive_action_core {
                         None => format!("Tap {}", combo.rendered_key()),
                     },
                     Action::HoldModifier(mods) => format!("Hold {}", mods.rendered_label()),
+                    Action::AdjustPhotoshop(adjustment) => adjustment.label().into(),
                 }
             }
 
-            /// `None` for payload-carrying actions: their display text needs
-            /// interpolation or contains user data and cannot be represented by a key
-            /// alone.
+            /// `None` for actions whose payload is part of their display text: it
+            /// needs interpolation or contains user data and cannot be represented by
+            /// a key alone.
             #[must_use]
             pub fn translation_key(&self) -> Option<&'static str> {
                 match self {
                     $( Action::$variant => Some($translation_key), )*
+                    Action::AdjustPhotoshop(adjustment) => Some(adjustment.translation_key()),
                     Action::SetDpiPreset(_)
                     | Action::CustomShortcut(_)
                     | Action::TypeText(_)
@@ -463,7 +484,10 @@ macro_rules! derive_action_core {
             pub fn translation_key_for_label(label: &str) -> Option<&'static str> {
                 match label {
                     $( $label => Some($translation_key), )*
-                    _ => None,
+                    _ => PhotoshopAdjustment::ALL
+                        .iter()
+                        .find(|adjustment| adjustment.label() == label)
+                        .map(|adjustment| adjustment.translation_key()),
                 }
             }
 
@@ -481,7 +505,8 @@ macro_rules! derive_action_core {
                     | Action::Workflow(_)
                     | Action::HoldShortcut(_)
                     | Action::TapKeyHoldingModifiers(_)
-                    | Action::HoldModifier(_) => Category::Editing,
+                    | Action::HoldModifier(_)
+                    | Action::AdjustPhotoshop(_) => Category::Editing,
                     Action::SetDpiPreset(_) => Category::Dpi,
                     Action::OpenApplication(_) => Category::System,
                 }

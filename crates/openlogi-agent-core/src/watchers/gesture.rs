@@ -44,6 +44,7 @@ use super::capture_session::{
 };
 use super::retry::{RETRY_DELAY, wait_for_deadline};
 use super::shutdown::{ManagerCompletion, WatcherHandle};
+use crate::action_ring::ActionRingManager;
 use crate::capture_plan::{
     CapturePublication, CaptureTarget, DeviceCapturePlan, DispatchPlan, SharedCapturePlans,
 };
@@ -59,6 +60,8 @@ pub struct GestureOutputs {
     actions: ActionDispatcher,
     scroll: ScrollInputHandle,
     hook_maps: SharedHookMaps,
+    /// Takes the wheels while a slider of it is hovered.
+    ring: Arc<ActionRingManager>,
     /// Where drag holds play their trackpad gestures.
     drags: SharedDragOutput,
 }
@@ -70,11 +73,13 @@ impl GestureOutputs {
         actions: ActionDispatcher,
         scroll: ScrollInputHandle,
         hook_maps: SharedHookMaps,
+        ring: Arc<ActionRingManager>,
     ) -> Self {
         Self {
             actions,
             scroll,
             hook_maps,
+            ring,
             drags: Arc::new(LiveDrags),
         }
     }

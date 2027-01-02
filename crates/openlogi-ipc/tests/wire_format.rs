@@ -35,8 +35,8 @@ use std::fmt::Write;
 use bincode::Options;
 use openlogi_core::app::ForegroundApp;
 use openlogi_core::binding::{
-    Action, ActionRingIcon, ActionRingSize, ActionRingSlot, ButtonId, GKey, GKeyProfile, GKeySlot,
-    GridKey, GridSlot, KeyCombo, KeypadPage, ModeKey,
+    Action, ActionRingIcon, ActionRingPosition, ActionRingSize, ActionRingSlot, ButtonId, GKey,
+    GKeyProfile, GKeySlot, GridKey, GridSlot, KeyCombo, KeypadPage, ModeKey,
 };
 use openlogi_core::config::{
     ConfigKey, ConfigRevision, FlowPeerName, FlowPublicKey, Lighting, ScrollResolution,
@@ -58,14 +58,14 @@ use openlogi_core::hid::{
 };
 use openlogi_ipc::{
     ActionRingCommandError, ActionRingInvocation, ActionRingPresentation, ActionRingSessionId,
-    AgentRequest, AgentResponse, AgentSnapshot, AgentStatus, BacklightObservation, ChosenLight,
-    ClientKind, ConfigReloadError, FlowEdgeOff, FlowIdentity, FlowLinkState, FlowPairTarget,
-    FlowPairingCommandError, FlowPairingFailure, FlowPairingPeer, FlowPairingPhase, FlowPeerStatus,
-    FlowPlatform, FlowStatus, ForegroundApps, FoundDevice, Identity, InventoryHealth,
-    LockKeyChange, LockKeyObservation, MonitorEvent, Notice, NoticeKind, NoticeObservation,
-    Observation, ObservedLight, PROTOCOL_VERSION, PairingCommandError, PairingFailure,
-    PairingPhase, PairingUpdate, RingObservation, SavedConfig, SavedConfigVerdict, SecureInput,
-    VirtualKeyboardStatus,
+    ActionRingValue, AgentRequest, AgentResponse, AgentSnapshot, AgentStatus, BacklightObservation,
+    ChosenLight, ClientKind, ConfigReloadError, FlowEdgeOff, FlowIdentity, FlowLinkState,
+    FlowPairTarget, FlowPairingCommandError, FlowPairingFailure, FlowPairingPeer, FlowPairingPhase,
+    FlowPeerStatus, FlowPlatform, FlowStatus, ForegroundApps, FoundDevice, Identity,
+    InventoryHealth, LockKeyChange, LockKeyObservation, MonitorEvent, Notice, NoticeKind,
+    NoticeObservation, Observation, ObservedLight, PROTOCOL_VERSION, PairingCommandError,
+    PairingFailure, PairingPhase, PairingUpdate, RingObservation, SavedConfig, SavedConfigVerdict,
+    SecureInput, VirtualKeyboardStatus,
 };
 use succession::{Compat, Run};
 
@@ -193,16 +193,19 @@ fn request_variant_order() {
     assert_wire(
         &AgentRequest::ActionRingHover {
             session_id: ActionRingSessionId::new(42),
-            slot: ActionRingSlot::TopRight,
+            position: ActionRingSlot::TopRight.into(),
         },
-        "132a01",
+        "132a0001",
     );
     assert_wire(
         &AgentRequest::ActionRingActivate {
             session_id: ActionRingSessionId::new(42),
-            slot: ActionRingSlot::TopRight,
+            position: ActionRingPosition {
+                folder: Some(ActionRingSlot::Top),
+                slot: ActionRingSlot::TopRight,
+            },
         },
-        "142a01",
+        "142a010001",
     );
     assert_wire(
         &AgentRequest::ActionRingCancel {
@@ -580,26 +583,44 @@ fn action_ring_types() {
                     label: "Cut".to_string(),
                     literal: false,
                     icon: ActionRingIcon::Keyboard,
-                    folder: true,
+                    folder: Some(BTreeMap::from([(
+                        ActionRingSlot::Right,
+                        ActionRingPresentation {
+                            label: "Up".to_string(),
+                            literal: false,
+                            icon: ActionRingIcon::Keyboard,
+                            folder: None,
+                        },
+                    )])),
                 },
             )]),
             language: Some("fr".to_string()),
             size: ActionRingSize::Large,
-            opening: ActionRingSessionId::new(41),
-            in_folder: true,
+            value: None,
         },
-        // After the locale come the size, the opening session, and the folder
-        // flag, one byte each here.
-        "2a01000343757400070101026672022901",
+        // The folder's contents follow its icon; after the locale come the size
+        // and no slider value.
+        "2a0100034375740007010102025570000700010266720200",
     );
-    // The literal flag is one byte between label and icon, and the folder flag
-    // follows the icon.
+    assert_wire(
+        &ActionRingValue {
+            position: ActionRingPosition {
+                folder: Some(ActionRingSlot::Right),
+                slot: ActionRingSlot::Left,
+            },
+            text: "+7".to_string(),
+            level: 53,
+        },
+        "010206022b3735",
+    );
+    // The literal flag is one byte between label and icon, and a folder's
+    // contents follow the icon.
     assert_wire(
         &ActionRingPresentation {
             label: "Cut".to_string(),
             literal: true,
             icon: ActionRingIcon::Keyboard,
-            folder: false,
+            folder: None,
         },
         "03437574010700",
     );
@@ -1554,6 +1575,20 @@ fn node_effect_actions() {
     assert_wire(&Action::ApplyColorSpaceTransform, "50");
 }
 
+#[test]
+fn ring_sliders() {
+    use openlogi_core::binding::PhotoshopAdjustment;
+    assert_wire(&ActionRingIcon::Thermometer, "60");
+    assert_wire(
+        &Action::AdjustPhotoshop(PhotoshopAdjustment::Exposure),
+        "5100",
+    );
+    assert_wire(
+        &Action::AdjustPhotoshop(PhotoshopAdjustment::Blacks),
+        "5116",
+    );
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {
@@ -1613,17 +1648,6 @@ fn disable_keys_requests_are_appended() {
             desired: DisableKeysMask::CAPS_LOCK,
         },
         "2d000846303044434146450101",
-    );
-}
-
-/// Leaving a folder follows the indicator query in the service.
-#[test]
-fn action_ring_back_request() {
-    assert_wire(
-        &AgentRequest::ActionRingBack {
-            session_id: ActionRingSessionId::new(42),
-        },
-        "3b2a",
     );
 }
 

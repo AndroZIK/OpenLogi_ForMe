@@ -272,7 +272,9 @@ Common device fields are:
   eight common functions. A control the profile already sets is kept. Remove the
   field to have the missing ones added again. `"photoshop_wheel_scroll"` joins it
   once a wheel that an earlier version had set to `IncreaseValue` and
-  `DecreaseValue` there has been switched to the scrolling pair. `"resolve"`
+  `DecreaseValue` there has been switched to the scrolling pair, and
+  `"photoshop_adjustments"` once Curves that an earlier version had put on the ring
+  have made room for a folder of sliders. `"resolve"`
   stands for the DaVinci Resolve controls, added the same way: the wheel moves the
   playhead, Back splits the clip, Forward deletes the selected clip and leaves the
   gap, and the ring adds and toggles color nodes and puts Color Space Transform on
@@ -749,6 +751,23 @@ filled in afterwards. It works on Windows, on the Color page, with Resolve's
 interface in English. Anywhere else it does nothing and leaves a warning in the
 log.
 
+`AdjustPhotoshop` is a slider for the Actions Ring, such as
+`{ AdjustPhotoshop = "Exposure" }`. While the pointer rests on it in the open ring,
+the thumb wheel and the main wheel change the value, and its slot shows it; turned
+fast, each step counts four times. Choosing the slot only closes the ring. The
+names are `Exposure`, `Offset`, `Gamma`, `Brightness`, `Contrast`, `Vibrance`,
+`Temperature`, `Tint`, `Hue`, `Saturation`, `Lightness`, `CyanRed`, `MagentaGreen`,
+`YellowBlue`, `Clarity`, `Dehaze`, `Grain`, `Highlights`, `Shadows`, `Whites`, and
+`Blacks`, which go into an adjustment layer above the selected layer, and
+`LayerOpacity` and `LayerFill`, which change the selected layer. An adjustment layer
+of that kind already there is used, and one stay on a slider is one or two steps in
+Photoshop's history. `Temperature` and `Tint` need Photoshop 2026, as do
+`Clarity`, `Dehaze`, and `Grain`; `Highlights`, `Shadows`, `Whites`, and `Blacks`
+need its version 27.10. It works on Windows through Photoshop's scripting
+interface, without a plug-in. A dash in the slot means that Photoshop changed
+nothing: none is running, no document is open, it is busy with a dialog, or it
+does not know the adjustment; the agent's log has the reason.
+
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the
 only player on the bus. When several players are paused or stopped, the bus
@@ -1103,11 +1122,11 @@ at a slot and click the primary button to run that action, or click the centre
 cancel mark to close it without an action. A right click anywhere on the ring
 also closes it without running the slot it is aimed at.
 
-Choosing a folder shows its actions in place of the ring, around the same point.
-There the centre shows a back arrow: a click on it, a click towards an empty
-direction, or a right click anywhere returns to the ring. A trigger held and
-released over a folder opens the folder and leaves it open for a click. Pressing
-the trigger again closes everything.
+Pointing at a folder fans its actions out beside it, outside the ring. Move the
+pointer past the ring to the one you want and click; pointing back at another
+slot folds the folder up. A click on the folder itself runs nothing. A trigger
+held and released over a folder leaves the ring open for a click; released over
+one of its actions, it runs that action.
 
 On Linux Wayland sessions, the agent starts the Actions Ring overlay helper
 natively by default. Setting `OPENLOGI_OVERLAY_X11=1` in the agent's

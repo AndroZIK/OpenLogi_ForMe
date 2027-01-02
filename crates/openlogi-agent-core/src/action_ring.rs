@@ -2,26 +2,31 @@
 //!
 //! The overlay receives an opaque session and a read-only presentation
 //! snapshot. Executable actions remain in the agent, and IPC commands can
-//! select only a slot from that authoritative snapshot.
+//! select only a position in that authoritative snapshot.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use openlogi_core::action_ring::DISPLAY_LIFETIME;
 use openlogi_core::binding::{
     Action, ActionRingEntry, ActionRingIcon, ActionRingItem, ActionRingLayout, ActionRingPosition,
-    ActionRingSize, ActionRingSlot,
+    ActionRingSize, ActionRingSlot, RingSlider,
 };
 use openlogi_core::config::ConfigKey;
 use openlogi_hid::DeviceRoute;
 use openlogi_ipc::{
     ActionRingCommandError, ActionRingInvocation, ActionRingPresentation, ActionRingSessionId,
-    Generation, RingObservation,
+    ActionRingValue, Generation, RingObservation,
 };
 use tokio::sync::watch;
 use tokio::time::Instant;
+
+mod slider;
+
+use slider::{SliderInput, SliderReading, SliderTicket};
 
 /// The two clocks do not start together: a session is stamped in `begin`,
 /// while the overlay's timer starts only once the long poll has delivered the
@@ -32,10 +37,10 @@ use tokio::time::Instant;
 /// round-trip back.
 const SESSION_GRACE: Duration = Duration::from_secs(3);
 
-/// No session outlives this: hover, activation, and cancel all find an older
-/// one expired. Work that must not outlast a session, but may never hear it
-/// close (the overlay can exit without cancelling), ends this long after the
-/// session opened.
+/// No session outlives this, counted from when it opened or its slider was last
+/// turned: hover, activation, and cancel all find an older one expired. Work that
+/// must not outlast a session, but may never hear it close (the overlay can exit
+/// without cancelling), ends this long after the session opened.
 pub const SESSION_LIFETIME: Duration = DISPLAY_LIFETIME.saturating_add(SESSION_GRACE);
 
 /// A shorter press is a click: the ring stays open for the pointer to pick a
@@ -67,25 +72,6 @@ pub struct ActionRingActivation {
     pub haptic_route: Option<DeviceRoute>,
 }
 
-/// What choosing a slot did.
-pub enum ActionRingChoice {
-    /// The ring closed, and the slot's action runs.
-    Run(ActionRingActivation),
-    /// The slot holds a folder, whose own ring is showing now.
-    Moved(ActionRingMove),
-}
-
-/// The ring moved into a folder or back out of one. Each level is a session of
-/// its own, so a click or hover aimed at the level before cannot reach a slot of
-/// this one.
-#[derive(Debug, PartialEq, Eq)]
-pub struct ActionRingMove {
-    /// The session of the level showing now.
-    pub session_id: ActionRingSessionId,
-    /// Route of the triggering device when feedback is available.
-    pub haptic_route: Option<DeviceRoute>,
-}
-
 /// A validated hover transition that may play feedback.
 #[derive(Debug, PartialEq, Eq)]
 pub struct ActionRingHover {
@@ -95,8 +81,8 @@ pub struct ActionRingHover {
 
 /// What releasing the trigger that opened the ring did to it.
 pub enum ActionRingRelease {
-    /// The press was a click, which leaves the ring open for the pointer, or no
-    /// ring was waiting on a held trigger.
+    /// The press was a click or ended over a folder, which leaves the ring open for
+    /// the pointer, or no ring was waiting on a held trigger.
     Kept,
     /// Held with no slot highlighted, so the ring closed without an action.
     Cancelled {
@@ -110,88 +96,76 @@ pub enum ActionRingRelease {
         /// The action to run.
         activation: ActionRingActivation,
     },
-    /// Held over a folder, which opened and waits for the pointer.
-    Moved(ActionRingMove),
 }
 
 struct Session {
     invocation: ActionRingInvocation,
     device_key: ConfigKey,
     haptic_route: Option<DeviceRoute>,
-    /// The whole ring, whichever level is showing.
     layout: ActionRingLayout,
-    /// The open folder, or `None` at the ring itself.
-    folder: Option<ActionRingSlot>,
-    hovered: Option<ActionRingSlot>,
+    hovered: Option<ActionRingPosition>,
+    /// The slider under the pointer.
+    slider: Option<HoveredSlider>,
     trigger_held: bool,
     /// When the trigger that opened the ring went down.
     pressed_at: Instant,
-    /// When this level opened.
+    /// When the ring opened, or its slider was last turned.
     opened_at: Instant,
 }
 
+/// One stay of the pointer on a slider. A later stay, also on the same slot, has
+/// a ticket of its own, so a late answer about this one is told from it.
+#[derive(Clone, Copy)]
+struct HoveredSlider {
+    ticket: SliderTicket,
+    position: ActionRingPosition,
+}
+
 impl Session {
-    fn is_folder(&self, slot: ActionRingSlot) -> bool {
-        self.folder.is_none() && self.layout.folder(slot).is_some()
+    fn slider_at(&self, position: ActionRingPosition) -> Option<RingSlider> {
+        self.layout.entry(position)?.action().slider()
     }
 
-    fn activate(self, slot: ActionRingSlot) -> Option<ActionRingActivation> {
-        let entry = self.layout.entry(ActionRingPosition {
-            folder: self.folder,
-            slot,
-        })?;
+    fn holds_folder(&self, position: ActionRingPosition) -> bool {
+        position.folder.is_none() && self.layout.folder(position.slot).is_some()
+    }
+
+    fn holds_anything(&self, position: ActionRingPosition) -> bool {
+        self.holds_folder(position) || self.layout.entry(position).is_some()
+    }
+
+    fn activate(self, position: ActionRingPosition) -> Option<ActionRingActivation> {
         Some(ActionRingActivation {
-            action: entry.action().clone(),
+            action: self.layout.entry(position)?.action().clone(),
             device_key: self.device_key,
             haptic_route: self.haptic_route,
         })
     }
-
-    /// The same ring at another level, as a session of its own.
-    fn moved(self, session_id: ActionRingSessionId, folder: Option<ActionRingSlot>) -> Self {
-        Self {
-            invocation: ActionRingInvocation {
-                session_id,
-                slots: presentations(&self.layout, folder),
-                in_folder: folder.is_some(),
-                ..self.invocation
-            },
-            folder,
-            hovered: None,
-            opened_at: Instant::now(),
-            ..self
-        }
-    }
 }
 
-fn presentations(
-    layout: &ActionRingLayout,
-    folder: Option<ActionRingSlot>,
-) -> BTreeMap<ActionRingSlot, ActionRingPresentation> {
-    match folder {
-        Some(folder) => layout
-            .folder(folder)
-            .into_iter()
-            .flat_map(|folder| &folder.slots)
-            .map(|(slot, entry)| (*slot, present_action(entry)))
-            .collect(),
-        None => layout
-            .slots
-            .iter()
-            .map(|(slot, item)| {
-                let presentation = match item {
-                    ActionRingItem::Action(entry) => present_action(entry),
-                    ActionRingItem::Folder(folder) => ActionRingPresentation {
-                        label: folder.custom_label().unwrap_or_default().to_owned(),
-                        literal: folder.custom_label().is_some(),
-                        icon: folder.icon(),
-                        folder: true,
-                    },
-                };
-                (*slot, presentation)
-            })
-            .collect(),
-    }
+fn present(layout: &ActionRingLayout) -> BTreeMap<ActionRingSlot, ActionRingPresentation> {
+    layout
+        .slots
+        .iter()
+        .map(|(slot, item)| {
+            let presentation = match item {
+                ActionRingItem::Action(entry) => present_action(entry),
+                ActionRingItem::Folder(folder) => ActionRingPresentation {
+                    label: folder.custom_label().unwrap_or_default().to_owned(),
+                    literal: folder.custom_label().is_some(),
+                    icon: folder.icon(),
+                    folder: Some(
+                        folder
+                            .slots
+                            .iter()
+                            .map(|(slot, entry)| (*slot, present_action(entry)))
+                            .collect(),
+                    ),
+                },
+            };
+            (*slot, presentation)
+        })
+        .collect()
 }
 
 fn present_action(entry: &ActionRingEntry) -> ActionRingPresentation {
@@ -204,7 +178,7 @@ fn present_action(entry: &ActionRingEntry) -> ActionRingPresentation {
         icon: entry
             .custom_icon()
             .unwrap_or_else(|| ActionRingIcon::for_action(action)),
-        folder: false,
+        folder: None,
     }
 }
 
@@ -228,6 +202,12 @@ impl State {
         matches!(&self.active, Some(session) if !session.layout.slots.is_empty())
     }
 
+    fn session_of_slider(&mut self, ticket: SliderTicket) -> Option<&mut Session> {
+        self.active
+            .as_mut()
+            .filter(|session| session.slider.is_some_and(|slider| slider.ticket == ticket))
+    }
+
     fn active_session(
         &mut self,
         session_id: ActionRingSessionId,
@@ -248,6 +228,18 @@ pub struct ActionRingManager {
     /// restarts mid-ring reads the live one instead of having missed its
     /// invocation.
     published: watch::Sender<RingObservation>,
+    /// The ticket of the hovered slider, or 0. Derived from [`Self::state`] like
+    /// [`Self::published`], for the input hook, which may not wait for a lock.
+    hovered_slider: AtomicU64,
+    next_slider: AtomicU64,
+    /// Turns the sliders. `None` leaves the wheel its own meaning.
+    sliders: Option<Sliders>,
+}
+
+struct Sliders {
+    inputs: Sender<SliderInput>,
+    /// Whether this system lets that value be turned.
+    available: fn(RingSlider) -> bool,
 }
 
 impl Default for ActionRingManager {
@@ -261,21 +253,37 @@ impl Default for ActionRingManager {
             next_session: AtomicU64::new(1),
             state: Mutex::new(State::default()),
             published,
+            hovered_slider: AtomicU64::new(0),
+            next_slider: AtomicU64::new(1),
+            sliders: None,
         }
     }
 }
 
 impl ActionRingManager {
+    /// A manager whose sliders can be turned.
+    pub fn with_sliders() -> std::io::Result<Arc<Self>> {
+        let (sender, inputs) = std::sync::mpsc::channel();
+        let manager = Arc::new(Self {
+            sliders: Some(Sliders {
+                inputs: sender,
+                available: slider::available,
+            }),
+            ..Self::default()
+        });
+        slider::spawn(Arc::downgrade(&manager), inputs)?;
+        Ok(manager)
+    }
+
     /// Open or replace the current session and wake the overlay long-poll.
     pub fn begin(&self, spec: ActionRingSessionSpec) -> ActionRingInvocation {
         let session_id = self.next_session_id();
         let invocation = ActionRingInvocation {
             session_id,
-            slots: presentations(&spec.layout, None),
+            slots: present(&spec.layout),
             language: spec.language,
             size: spec.size,
-            opening: session_id,
-            in_folder: false,
+            value: None,
         };
         let now = Instant::now();
         let mut state = self.state();
@@ -284,8 +292,8 @@ impl ActionRingManager {
             device_key: spec.device_key,
             haptic_route: spec.haptic_route,
             layout: spec.layout,
-            folder: None,
             hovered: None,
+            slider: None,
             trigger_held: true,
             pressed_at: now,
             opened_at: now,
@@ -296,23 +304,6 @@ impl ActionRingManager {
 
     fn next_session_id(&self) -> ActionRingSessionId {
         ActionRingSessionId::new(self.next_session.fetch_add(1, Ordering::Relaxed))
-    }
-
-    /// Show another level of `session`'s ring in its place.
-    fn show_level(
-        &self,
-        state: &mut State,
-        session: Session,
-        folder: Option<ActionRingSlot>,
-    ) -> ActionRingMove {
-        let session = session.moved(self.next_session_id(), folder);
-        let moved = ActionRingMove {
-            session_id: session.invocation.session_id,
-            haptic_route: session.haptic_route.clone(),
-        };
-        state.active = Some(session);
-        self.publish(state);
-        moved
     }
 
     /// The returned session id tells the caller which session a second press of the
@@ -354,7 +345,90 @@ impl ActionRingManager {
         crate::observable::observe_change(&self.published, since).await
     }
 
+    /// Give the wheel to the hovered slider: `steps` of it, positive for more.
+    /// `false` when no slider is hovered and the wheel keeps its own meaning.
+    ///
+    /// Never blocks, so the input hook may call it.
+    pub fn turn_slider(&self, steps: f64) -> bool {
+        let Some(sliders) = &self.sliders else {
+            return false;
+        };
+        let Some(ticket) = SliderTicket::new(self.hovered_slider.load(Ordering::Acquire)) else {
+            return false;
+        };
+        sliders
+            .inputs
+            .send(SliderInput::Turned {
+                ticket,
+                steps,
+                at: std::time::Instant::now(),
+            })
+            .is_ok()
+    }
+
+    /// Whether the pointer is still on that slider. Turning it keeps the ring
+    /// open, as it does in the overlay.
+    fn keep_slider_open(&self, ticket: SliderTicket) -> bool {
+        let mut state = self.state();
+        self.expire_and_publish(&mut state);
+        let Some(session) = state.session_of_slider(ticket) else {
+            return false;
+        };
+        session.opened_at = Instant::now();
+        true
+    }
+
+    /// Show what a slider stands at, unless the pointer has left it. `None`
+    /// means that there is nothing it could change.
+    fn show_slider_value(&self, ticket: SliderTicket, reading: Option<SliderReading>) {
+        let mut state = self.state();
+        if let Some(session) = state.session_of_slider(ticket)
+            && let Some(slider) = session.slider
+        {
+            let reading = reading.unwrap_or_else(|| SliderReading {
+                text: "–".to_owned(),
+                level: 0,
+            });
+            session.invocation.value = Some(ActionRingValue {
+                position: slider.position,
+                text: reading.text,
+                level: reading.level,
+            });
+            // The overlay starts the ring's time over when it shows a value.
+            session.opened_at = Instant::now();
+            self.publish(&state);
+        }
+    }
+
+    /// The slider now under the pointer, or none.
+    fn hover_slider(&self, session: &mut Session) {
+        let slider = self
+            .sliders
+            .as_ref()
+            .zip(session.hovered)
+            .and_then(|(sliders, position)| {
+                let slider = session
+                    .slider_at(position)
+                    .filter(|slider| (sliders.available)(*slider))?;
+                let ticket = SliderTicket::new(self.next_slider.fetch_add(1, Ordering::Relaxed))?;
+                // Before the ticket is published, so the worker knows the slider when
+                // its first rotation arrives.
+                sliders
+                    .inputs
+                    .send(SliderInput::Hovered { ticket, slider })
+                    .ok()?;
+                Some(HoveredSlider { ticket, position })
+            });
+        session.slider = slider;
+        session.invocation.value = None;
+    }
+
     fn publish(&self, state: &State) {
+        let slider = state.active.as_ref().and_then(|session| session.slider);
+        self.hovered_slider.store(
+            slider.map_or(0, |slider| slider.ticket.get()),
+            Ordering::Release,
+        );
         let invocation = state
             .active
             .as_ref()
@@ -376,21 +450,23 @@ impl ActionRingManager {
     pub fn hover(
         &self,
         session_id: ActionRingSessionId,
-        slot: ActionRingSlot,
+        position: impl Into<ActionRingPosition>,
     ) -> Result<Option<ActionRingHover>, ActionRingCommandError> {
+        let position = position.into();
         let mut state = self.state();
         self.expire_and_publish(&mut state);
         let session = state.active_session(session_id)?;
-        if !session.invocation.slots.contains_key(&slot) {
+        if !session.holds_anything(position) {
             return Err(ActionRingCommandError::SlotEmpty);
         }
-        if session.hovered == Some(slot) {
+        if session.hovered == Some(position) {
             return Ok(None);
         }
-        session.hovered = Some(slot);
-        Ok(Some(ActionRingHover {
-            haptic_route: session.haptic_route.clone(),
-        }))
+        session.hovered = Some(position);
+        let haptic_route = session.haptic_route.clone();
+        self.hover_slider(session);
+        self.publish(&state);
+        Ok(Some(ActionRingHover { haptic_route }))
     }
 
     /// Releasing the held trigger now cancels rather than choosing the slot the
@@ -398,59 +474,36 @@ impl ActionRingManager {
     pub fn unhover(&self, session_id: ActionRingSessionId) -> Result<(), ActionRingCommandError> {
         let mut state = self.state();
         self.expire_and_publish(&mut state);
-        state.active_session(session_id)?.hovered = None;
+        let session = state.active_session(session_id)?;
+        session.hovered = None;
+        self.hover_slider(session);
+        self.publish(&state);
         Ok(())
     }
 
-    /// Consume a session, and either return the snapshotted action for `slot` or
-    /// open the folder there.
+    /// Consume a session and return the snapshotted action at `position`, or `None`
+    /// for a folder, which leaves the ring open to choose from it.
     pub fn activate(
         &self,
         session_id: ActionRingSessionId,
-        slot: ActionRingSlot,
-    ) -> Result<ActionRingChoice, ActionRingCommandError> {
+        position: impl Into<ActionRingPosition>,
+    ) -> Result<Option<ActionRingActivation>, ActionRingCommandError> {
+        let position = position.into();
         let mut state = self.state();
         self.expire_and_publish(&mut state);
-        if !state
-            .active_session(session_id)?
-            .invocation
-            .slots
-            .contains_key(&slot)
-        {
+        let session = state.active_session(session_id)?;
+        if session.holds_folder(position) {
+            return Ok(None);
+        }
+        if !session.holds_anything(position) {
             return Err(ActionRingCommandError::SlotEmpty);
         }
-        let Some(session) = state.active.take() else {
-            return Err(ActionRingCommandError::SessionNotFound);
-        };
-        if session.is_folder(slot) {
-            return Ok(ActionRingChoice::Moved(self.show_level(
-                &mut state,
-                session,
-                Some(slot),
-            )));
-        }
+        let activation = state
+            .active
+            .take()
+            .and_then(|session| session.activate(position));
         self.publish(&state);
-        session
-            .activate(slot)
-            .map(ActionRingChoice::Run)
-            .ok_or(ActionRingCommandError::SlotEmpty)
-    }
-
-    /// Return from the folder `session_id` shows to the ring it is in. A session
-    /// that shows no folder has nothing to return to and counts as not found.
-    pub fn back(
-        &self,
-        session_id: ActionRingSessionId,
-    ) -> Result<ActionRingMove, ActionRingCommandError> {
-        let mut state = self.state();
-        self.expire_and_publish(&mut state);
-        if state.active_session(session_id)?.folder.is_none() {
-            return Err(ActionRingCommandError::SessionNotFound);
-        }
-        let Some(session) = state.active.take() else {
-            return Err(ActionRingCommandError::SessionNotFound);
-        };
-        Ok(self.show_level(&mut state, session, None))
+        Ok(activation)
     }
 
     /// Only the first release after a ring opens counts.
@@ -461,18 +514,21 @@ impl ActionRingManager {
             return ActionRingRelease::Kept;
         };
         session.trigger_held = false;
-        if session.pressed_at.elapsed() < HOLD_TO_CHOOSE {
+        let over_folder = session
+            .hovered
+            .is_some_and(|position| session.holds_folder(position));
+        if over_folder || session.pressed_at.elapsed() < HOLD_TO_CHOOSE {
             return ActionRingRelease::Kept;
         }
         let Some(session) = state.active.take() else {
             return ActionRingRelease::Kept;
         };
-        if let Some(folder) = session.hovered.filter(|slot| session.is_folder(*slot)) {
-            return ActionRingRelease::Moved(self.show_level(&mut state, session, Some(folder)));
-        }
         self.publish(&state);
         let session_id = session.invocation.session_id;
-        match session.hovered.and_then(|slot| session.activate(slot)) {
+        match session
+            .hovered
+            .and_then(|position| session.activate(position))
+        {
             Some(activation) => ActionRingRelease::Activated {
                 session_id,
                 activation,
@@ -535,126 +591,100 @@ mod tests {
         spec
     }
 
+    const IN_FOLDER: ActionRingPosition = ActionRingPosition {
+        folder: Some(ActionRingSlot::Right),
+        slot: ActionRingSlot::Top,
+    };
+
     fn run(
         manager: &ActionRingManager,
         session_id: ActionRingSessionId,
-        slot: ActionRingSlot,
+        position: impl Into<ActionRingPosition>,
     ) -> ActionRingActivation {
-        match manager.activate(session_id, slot) {
-            Ok(ActionRingChoice::Run(activation)) => activation,
-            Ok(ActionRingChoice::Moved(moved)) => panic!("{slot:?} opened a folder: {moved:?}"),
-            Err(error) => panic!("{slot:?} must run its action: {error:?}"),
-        }
-    }
-
-    fn open_folder(
-        manager: &ActionRingManager,
-        session_id: ActionRingSessionId,
-        slot: ActionRingSlot,
-    ) -> ActionRingMove {
-        match manager.activate(session_id, slot) {
-            Ok(ActionRingChoice::Moved(moved)) => moved,
-            Ok(ActionRingChoice::Run(_)) => panic!("{slot:?} must open a folder"),
-            Err(error) => panic!("{slot:?} must open a folder: {error:?}"),
-        }
-    }
-
-    fn showing(manager: &ActionRingManager) -> ActionRingInvocation {
-        let observed = manager.subscribe().borrow().invocation.clone();
-        observed.expect("a ring is showing")
+        manager
+            .activate(session_id, position)
+            .expect("the position must run its action")
+            .expect("the position must not hold a folder")
     }
 
     #[test]
-    fn choosing_a_folder_shows_what_is_in_it_and_back_returns() {
+    fn a_folder_is_presented_with_its_contents_and_choosing_it_keeps_the_ring() {
         let manager = ActionRingManager::default();
         let ring = manager.begin(folder_spec());
-        assert!(ring.slots[&ActionRingSlot::Right].folder);
-        assert!(!ring.slots[&ActionRingSlot::Top].folder);
+        assert_eq!(ring.slots[&ActionRingSlot::Top].folder, None);
+        let contents = ring.slots[&ActionRingSlot::Right]
+            .folder
+            .as_ref()
+            .expect("the slot holds a folder");
+        assert_eq!(contents.len(), 1);
+        assert_eq!(contents[&ActionRingSlot::Top].label, "New Tab");
 
-        let moved = open_folder(&manager, ring.session_id, ActionRingSlot::Right);
-        let folder = showing(&manager);
-        assert_eq!(folder.session_id, moved.session_id);
-        assert_eq!(folder.opening, ring.session_id);
-        assert!(folder.in_folder);
-        assert_eq!(folder.slots.len(), 1);
-        assert_eq!(folder.slots[&ActionRingSlot::Top].label, "New Tab");
-
-        let back = manager.back(folder.session_id).expect("a folder is open");
-        let again = showing(&manager);
-        assert_eq!(again.session_id, back.session_id);
-        assert_eq!(again.opening, ring.session_id);
-        assert!(!again.in_folder);
-        assert_eq!(again.slots, ring.slots);
-        assert_eq!(
-            manager.back(again.session_id),
-            Err(ActionRingCommandError::SessionNotFound),
-            "the ring itself has nothing to return to"
+        assert!(
+            manager
+                .activate(ring.session_id, ActionRingSlot::Right)
+                .is_ok_and(|activation| activation.is_none())
         );
         assert!(manager.is_showing());
-    }
-
-    /// The ring's top slot cuts and the folder's opens a tab, so a late click must
-    /// not be read against the level that replaced the one it was aimed at.
-    #[test]
-    fn a_click_aimed_at_the_ring_does_not_run_an_action_of_the_folder() {
-        let manager = ActionRingManager::default();
-        let ring = manager.begin(folder_spec());
-        let moved = open_folder(&manager, ring.session_id, ActionRingSlot::Right);
-        assert!(matches!(
-            manager.activate(ring.session_id, ActionRingSlot::Top),
-            Err(ActionRingCommandError::SessionNotFound)
-        ));
-        manager.cancel(ring.session_id);
-        assert!(manager.is_showing(), "nor does a late cancel close it");
-
-        let activation = run(&manager, moved.session_id, ActionRingSlot::Top);
+        // The ring's own top slot cuts.
+        let activation = run(&manager, ring.session_id, IN_FOLDER);
         assert_eq!(activation.action, Action::NewTab);
         assert!(!manager.is_showing());
     }
 
     #[test]
-    fn an_empty_folder_opens_and_the_trigger_closes_it() {
+    fn a_position_outside_the_layout_keeps_the_ring() {
         let manager = ActionRingManager::default();
-        let mut spec = spec();
-        spec.layout.slots.clear();
-        spec.layout.make_folder(ActionRingSlot::Top);
-        let ring = manager.begin(spec);
-        let moved = open_folder(&manager, ring.session_id, ActionRingSlot::Top);
-        assert!(showing(&manager).slots.is_empty());
-        assert_eq!(manager.dismiss_active(), Some(moved.session_id));
+        let ring = manager.begin(folder_spec());
+        for position in [
+            ActionRingPosition {
+                slot: ActionRingSlot::Left,
+                ..IN_FOLDER
+            },
+            ActionRingPosition {
+                folder: Some(ActionRingSlot::Top),
+                ..IN_FOLDER
+            },
+        ] {
+            assert_eq!(
+                manager.hover(ring.session_id, position),
+                Err(ActionRingCommandError::SlotEmpty)
+            );
+            assert!(matches!(
+                manager.activate(ring.session_id, position),
+                Err(ActionRingCommandError::SlotEmpty)
+            ));
+        }
+        assert!(manager.is_showing());
     }
 
     #[tokio::test(start_paused = true)]
-    async fn releasing_a_held_trigger_over_a_folder_opens_it_and_waits() {
+    async fn releasing_a_held_trigger_over_a_folder_waits_for_a_click() {
         let manager = ActionRingManager::default();
         let ring = manager.begin(folder_spec());
         manager
             .hover(ring.session_id, ActionRingSlot::Right)
             .expect("the open session must take a hover");
         tokio::time::advance(HOLD_TO_CHOOSE).await;
-        let ActionRingRelease::Moved(moved) = manager.release() else {
-            panic!("a held release over a folder must open it");
-        };
+        assert!(matches!(manager.release(), ActionRingRelease::Kept));
 
-        // Each level gets the full time to choose.
-        tokio::time::advance(SESSION_LIFETIME).await;
         manager
-            .hover(moved.session_id, ActionRingSlot::Top)
+            .hover(ring.session_id, IN_FOLDER)
             .expect("the folder must take a hover");
         assert!(matches!(manager.release(), ActionRingRelease::Kept));
-        let activation = run(&manager, moved.session_id, ActionRingSlot::Top);
-        assert_eq!(activation.action, Action::NewTab);
+        assert_eq!(
+            run(&manager, ring.session_id, IN_FOLDER).action,
+            Action::NewTab
+        );
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_trigger_still_held_in_a_folder_chooses_there() {
+    async fn releasing_a_held_trigger_over_an_item_of_a_folder_runs_it() {
         let manager = ActionRingManager::default();
         let ring = manager.begin(folder_spec());
-        tokio::time::advance(HOLD_TO_CHOOSE).await;
-        let moved = open_folder(&manager, ring.session_id, ActionRingSlot::Right);
         manager
-            .hover(moved.session_id, ActionRingSlot::Top)
+            .hover(ring.session_id, IN_FOLDER)
             .expect("the folder must take a hover");
+        tokio::time::advance(HOLD_TO_CHOOSE).await;
         let ActionRingRelease::Activated { activation, .. } = manager.release() else {
             panic!("the release must run the folder's action");
         };
@@ -686,7 +716,7 @@ mod tests {
                 label: "Cut".to_string(),
                 literal: false,
                 icon: ActionRingIcon::Keyboard,
-                folder: false,
+                folder: None,
             }
         );
         assert_eq!(invocation.language.as_deref(), Some("fr"));

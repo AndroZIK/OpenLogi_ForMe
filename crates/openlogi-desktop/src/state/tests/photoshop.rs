@@ -206,3 +206,41 @@ fn a_wheel_the_user_changed_is_not_switched() {
         Some(Action::DecreaseValue)
     );
 }
+
+#[test]
+fn an_earlier_ring_gets_the_sliders_in_place_of_curves_once() {
+    let (mut state, _receiver) = mouse_state(Config::default(), true);
+    let key = device_key(&state);
+    let profile = AppProfileKey::from(ANY_VERSION);
+    let _ = state.add_controls_of(&photoshop::APP, &profile);
+    let added = state.config.device(&key).action_ring.per_app[&profile].clone();
+    assert!(added.folder(ActionRingSlot::TopLeft).is_some());
+
+    // As the version before set it up.
+    let set_up_earlier = |state: &mut AppState, top_left: ActionRingEntry| {
+        state.config.edit(|config| {
+            config.edit_device(&key, |device| {
+                device
+                    .app_controls_added
+                    .remove(&AppControls::PhotoshopAdjustments);
+                let layout = device.action_ring.per_app.get_mut(&profile);
+                layout
+                    .expect("the ring was added")
+                    .place(ActionRingSlot::TopLeft, top_left);
+            });
+        });
+    };
+    set_up_earlier(&mut state, photoshop::CURVES.entry());
+    let _ = state.add_controls_of(&photoshop::APP, &profile);
+    let ring = |state: &AppState| state.config.device(&key).action_ring.per_app[&profile].clone();
+    assert_eq!(ring(&state), added);
+
+    let own = ActionRingEntry::new(RingAction::new(Action::Paste).expect("a ring action"));
+    set_up_earlier(&mut state, own.clone());
+    let _ = state.add_controls_of(&photoshop::APP, &profile);
+    assert_eq!(
+        ring(&state).entry(ActionRingSlot::TopLeft),
+        Some(&own),
+        "what the user put there stays"
+    );
+}
