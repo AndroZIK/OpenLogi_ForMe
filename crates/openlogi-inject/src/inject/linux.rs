@@ -60,8 +60,17 @@ pub(super) fn execute(action: &Action) {
         Effect::Value(step) | Effect::ValueOrScroll(step, _) => press_combo(&step.brush_key()),
         Effect::Caret(step) => dispatch_scroll(step.scroll()),
         Effect::Playhead(step) => press_combo(&step.frame_key()),
+        Effect::Slider(step) => press_combo(&step.field_key()),
+        Effect::Zoom(step) => press_combo(&step.zoom_key()),
+        Effect::AudioOutput(outputs) => super::switch_audio_output(outputs),
+        Effect::ActiveAppMute => {
+            tracing::debug!("the volume of one program is changed on Windows only");
+        }
         Effect::Node(effect) => {
             tracing::debug!(?effect, "node effects are applied on Windows only");
+        }
+        Effect::Illustrator(command) => {
+            tracing::debug!(?command, "Illustrator is scripted on Windows only");
         }
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(action, native),
@@ -119,6 +128,8 @@ fn combo(shortcut: Shortcut) -> KeyCombo {
         Shortcut::ReopenTab => "Ctrl+Shift+T",
         Shortcut::NextTab => "Ctrl+Tab",
         Shortcut::PrevTab => "Ctrl+Shift+Tab",
+        Shortcut::TabLeft => "Ctrl+PageUp",
+        Shortcut::TabRight => "Ctrl+PageDown",
         Shortcut::ReloadPage => "Ctrl+R",
     };
     super::parse_shortcut(text)
@@ -239,6 +250,7 @@ fn dispatch_generic_linux_native(action: &Action, native: NativeAction) {
             );
         }
         NativeAction::Sleep => sleep_system(),
+        NativeAction::ClipboardHistory => skip_unsupported_native(action),
     }
 }
 
@@ -257,6 +269,7 @@ fn dispatch_hyprland_native(action: &Action, native: NativeAction) {
             press_key(&[], KeyCode::KEY_SYSRQ);
         }
         NativeAction::Sleep => sleep_system(),
+        NativeAction::ClipboardHistory => skip_unsupported_native(action),
     }
 }
 

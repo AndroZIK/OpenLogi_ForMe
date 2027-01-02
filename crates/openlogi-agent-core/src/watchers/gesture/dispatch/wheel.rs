@@ -200,6 +200,16 @@ impl WheelRotation {
         })
     }
 
+    /// Steps of a slider on the Actions Ring, in the direction that makes a
+    /// bound value larger. Each takes the rotation of one step of such a value.
+    pub(super) fn slider_steps(self, sensitivity: ThumbwheelSensitivity) -> f64 {
+        let steps = f64::from(self.magnitude) / f64::from(fine_threshold(sensitivity));
+        match self.direction {
+            PhysicalDirection::Up => steps,
+            PhysicalDirection::Down => -steps,
+        }
+    }
+
     pub(super) const fn button(self) -> ButtonId {
         match self.direction {
             PhysicalDirection::Up => ButtonId::ThumbwheelScrollUp,
@@ -400,26 +410,37 @@ fn advance_non_repeatable(
 }
 
 fn is_repeatable(action: &Action) -> bool {
-    matches!(action, Action::VolumeUp | Action::VolumeDown) || is_fine_step(action)
+    matches!(
+        action,
+        Action::VolumeUp | Action::VolumeDown | Action::TabLeft | Action::TabRight
+    ) || is_fine_step(action)
 }
 
 fn is_fine_step(action: &Action) -> bool {
     matches!(
         action.effect(),
-        Effect::Value(_) | Effect::Caret(_) | Effect::ValueOrScroll(..) | Effect::Playhead(_)
+        Effect::Value(_)
+            | Effect::Caret(_)
+            | Effect::ValueOrScroll(..)
+            | Effect::Playhead(_)
+            | Effect::Slider(_)
+            | Effect::Zoom(_)
     )
 }
 
-/// A value is dialled in, and a line of text or a clip's frames crossed, over
+/// A value is dialled in, a document zoomed, and a line of text or a clip's frames crossed, over
 /// dozens of steps, so each takes half the rotation of any other action. At the default sensitivity
 /// that is about one native ratchet of an MX Master 4.
 fn action_threshold(action: &Action, sensitivity: ThumbwheelSensitivity) -> i32 {
-    let threshold = sensitivity.action_threshold();
     if is_fine_step(action) {
-        (threshold / 2).max(1)
+        fine_threshold(sensitivity)
     } else {
-        threshold
+        sensitivity.action_threshold()
     }
+}
+
+fn fine_threshold(sensitivity: ThumbwheelSensitivity) -> i32 {
+    (sensitivity.action_threshold() / 2).max(1)
 }
 
 #[derive(Default)]

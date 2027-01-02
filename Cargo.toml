@@ -17,6 +17,8 @@ members = [
     "crates/openlogi-ipc",
     "crates/openlogi-flow",
     "crates/openlogi-clipboard",
+    "crates/openlogi-audio",
+    "crates/openlogi-game-sound",
     "crates/openlogi-agent-core",
     "crates/openlogi-agent",
     "crates/openlogi-desktop",

@@ -42,6 +42,7 @@ mod shared_handles;
 pub use lights::{
     ConfigSource, LightWriteClaim, TakenLightChange, write_light, write_manual_light_power,
 };
+pub use publish::GameHapticsTarget;
 pub use settings::{ConfigReload, DeviceSettings, RoutedDevice, SettingError};
 pub use shared_handles::SharedHandles;
 

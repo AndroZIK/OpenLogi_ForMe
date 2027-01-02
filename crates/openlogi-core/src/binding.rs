@@ -11,7 +11,9 @@
 
 mod action;
 mod action_ring;
+mod adjustment;
 mod application_target;
+mod audio_output;
 mod button;
 mod category;
 mod control;
@@ -20,6 +22,7 @@ mod effect;
 mod g_keys;
 mod gaming;
 mod gesture;
+mod illustrator;
 mod key_combo;
 mod modifiers;
 mod swipe;
@@ -34,7 +37,9 @@ pub use action_ring::{
     ActionRingLayout, ActionRingPosition, ActionRingSize, ActionRingSlot, RingAction,
     RingActionError,
 };
+pub use adjustment::{AdjustmentScale, PhotoshopAdjustment, RingSlider};
 pub use application_target::{ApplicationTarget, ApplicationTargetError};
+pub use audio_output::{AudioOutput, AudioOutputs, AudioOutputsError};
 pub use button::{ButtonId, GridKey, GridSlot, KeypadPage, ParseButtonIdError};
 pub use category::Category;
 pub use control::{Cid, KNOWN_CONTROLS, KnownControl, UNKNOWN_CONTROL_TRANSLATION_KEY};
@@ -52,6 +57,7 @@ pub use gaming::{
     G502_LIGHTSPEED, G903_LIGHTSPEED, GamingButtons, GamingLayout, STANDARD_BUTTONS, Slot,
 };
 pub use gesture::GestureDirection;
+pub use illustrator::IllustratorCommand;
 pub use key_combo::{KeyCombo, KeyComboParseError, KeyboardUsage, KeyboardUsageError};
 pub use modifiers::{BareModifiers, BareModifiersParseError, Modifiers};
 pub use swipe::{

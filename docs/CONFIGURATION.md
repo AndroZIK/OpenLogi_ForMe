@@ -272,12 +272,34 @@ Common device fields are:
   eight common functions. A control the profile already sets is kept. Remove the
   field to have the missing ones added again. `"photoshop_wheel_scroll"` joins it
   once a wheel that an earlier version had set to `IncreaseValue` and
-  `DecreaseValue` there has been switched to the scrolling pair. `"resolve"`
+  `DecreaseValue` there has been switched to the scrolling pair, and
+  `"photoshop_adjustments"` once Curves that an earlier version had put on the ring
+  have made room for a folder of sliders. `"resolve"`
   stands for the DaVinci Resolve controls, added the same way: the wheel moves the
   playhead, Back splits the clip, Forward deletes the selected clip and leaves the
   gap, and the ring adds and toggles color nodes and puts Color Space Transform on
   one. `"resolve_color_space"` joins it once the controls an earlier version had
-  set up there have that effect, and a split shortcut every keyboard can type
+  set up there have that effect, and a split shortcut every keyboard can type.
+  `"lightroom_classic"` and `"lightroom"` stand for the controls of the two
+  Lightrooms: the wheel moves the slider under the pointer, Back undoes, Forward
+  redoes, and the ring holds editing functions with a folder of masks and one of
+  ratings;
+  `"browser"` and `"firefox"` stand for the browser controls: the thumb wheel
+  goes through the tabs, Back and Forward go back and forward whatever they do
+  elsewhere, and the ring opens, closes, and reopens tabs, opens a private
+  window, goes back and forward, bookmarks all tabs in a new folder, and holds
+  bookmarking, history, downloads, and the address bar in a folder.
+  Each is one profile for several browsers, keyed `app:browser` (Chrome, Edge,
+  Opera, Brave, Vivaldi, Yandex Browser, and others built on Chromium) and
+  `app:firefox`, whose alias is added to `[apps]` with it;
+  `"illustrator"` stands for the Illustrator controls: the wheel and the side
+  buttons do what they do in Photoshop, except that on macOS the wheel only
+  scrolls, and the ring holds common functions and folders of tools, Pathfinder,
+  arrange and align commands, or on macOS of tools and panels;
+  `"figma"` stands for the controls of the Figma desktop app: the wheel scrolls
+  sideways, Back undoes, Forward redoes, and the ring has layout and component
+  functions and two folders, for alignment and for the view;
+  `"games"` stands for the profile of all [games](#games)
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -412,6 +434,13 @@ Common device fields are:
   own force, and the agent never writes one. The desktop app sets it with the
   Press force slider in the Haptic Sense Panel's inspector on the mouse page,
   which saves the force the device reads back
+- `game_haptics` for mice with a haptic motor (HID++ `0x19b0`, the MX Master
+  4), on Windows: which sounds of the game in front the mouse plays as short
+  vibrations. `"off"` is the default; `"loud_only"`, `"balanced"`, and `"most"`
+  reach 6, 12, and 20 dB below the loudest recent sound. OpenLogi listens only
+  to the game, only while it is in front, and saves no sound. What counts as a
+  game is under [Games](#games); a game installed elsewhere stays still. The
+  desktop app sets it on the Pointer tab
 - `g_key_owner` for G-series keyboards with HID++ `0x8010` G-keys:
   `"openlogi"` hands the whole G1–G5 row to OpenLogi, so every G-key runs its
   binding and an unbound one does nothing; absent or `"keyboard"` leaves the
@@ -566,6 +595,7 @@ The most specific key wins, in this order:
 2. the Windows `exe:<filename>` key
 3. the alias that lists the exact identifier
 4. the alias that lists `exe:<filename>`
+5. `category:games`, when the application is a game (see [Games](#games))
 
 A key in the platform's own namespace therefore wins over an alias profile for
 the same application.
@@ -578,7 +608,34 @@ Windows identifier with an upper-case letter.
 The desktop app shows an alias profile under the alias's name and the icon of
 its first identifier on this platform. It does not offer an application in
 Recent applications or All applications when that application already runs
-under a profile. The desktop app does not create aliases; write them here.
+under a profile. The desktop app creates only the two aliases of its
+browser controls; write any other here.
+
+### Games
+
+A profile keyed `category:games` applies in every game that has no profile of
+its own. It works on Windows, where OpenLogi reads the path of the program in
+front. A program is a game when it is in a folder of:
+
+- a Steam library (`steamapps\common`) or `XboxGames`
+- `Epic Games`, `GOG Galaxy\Games`, `GOG Games`, `EA Games`, `Origin Games`,
+  `Ubisoft Game Launcher\games`, `Riot Games`, or `Rockstar Games`
+- `Games` or `Игры` at the root of a drive
+
+Store clients, Unreal Engine, and some applications that Steam sells, such as
+Wallpaper Engine and Blender, do not count. Give a game installed elsewhere a
+profile of its own with **Choose app file**.
+
+The desktop app adds this profile once to each mouse with a thumb wheel: Back
+holds F13, Forward F14, and the gesture button F15. After you remove it, **Add
+app** offers it again.
+
+```toml
+[devices."<physical-key>".per_app_bindings."category:games"]
+Back = { HoldShortcut = "F13" }
+Forward = { HoldShortcut = "F14" }
+GestureButton = { HoldShortcut = "F15" }
+```
 
 ### Flow
 
@@ -695,6 +752,10 @@ the default input device’s mute on macOS and Windows. Linux sends the native
 microphone mute key, which the desktop environment handles. The optional mute
 indicator is available on macOS only; see `[app_settings]` above.
 
+`ClipboardHistory` opens the Windows history of copied items, as Win+V does.
+Choosing an item there pastes it into the app in use. If the history is off, the
+panel offers to turn it on. The action works on Windows only.
+
 `MouseButton6` to `MouseButton9` press an extra mouse button, for apps that bind
 one, such as CAD programs, Blender, and games. The desktop app lists them as
 **Button 6** to **Button 9**. An app may count them differently:
@@ -720,8 +781,8 @@ Ctrl+= and Ctrl+- instead, and while a text layer is being edited they move its
 cursor left and right.
 
 `IncreaseBrushOrScrollLeft` and `DecreaseBrushOrScrollRight` are like them, but
-where there is neither a focused value field nor, in Photoshop on Windows, an
-active tool with a brush size, they scroll sideways. They never zoom or move a
+where there is neither a focused value field nor, in Photoshop or Illustrator on
+Windows, an active tool with a brush size, they scroll sideways. They never zoom or move a
 text cursor. `IncreaseBrushOrScrollRight` and `DecreaseBrushOrScrollLeft` scroll
 the other way, for a Photoshop that reverses horizontal scrolling. macOS and
 Linux cannot tell the tool, so there they always press `]` and `[`.
@@ -740,6 +801,23 @@ as it turns, and a fast turn presses Shift+Left and Shift+Right instead, one sec
 each in DaVinci Resolve. The keys go to the panel that has the keyboard focus, so
 in Resolve click the timeline first if the Media Pool has it.
 
+`IncreaseSlider` and `DecreaseSlider` press Up and Down, which in Lightroom move
+the slider under the pointer. Bound to the thumb wheel, they repeat for as long as
+it turns. Hold Shift on the keyboard for larger steps or, in Lightroom Classic, Alt
+for smaller ones.
+
+`TabLeft` and `TabRight` press Ctrl+PageUp and Ctrl+PageDown, which go by the
+order of the tab strip. `PrevTab` and `NextTab` press Ctrl+Shift+Tab and Ctrl+Tab,
+which some browsers, such as Firefox with its default setting, take as the tab used
+last. On macOS both pairs press the Tab chords. Bound to the thumb wheel, `TabLeft`
+and `TabRight` repeat as it turns, where `PrevTab` and `NextTab` switch once per
+roll.
+
+`ZoomIn` and `ZoomOut` zoom at the pointer with one step of Ctrl and the mouse
+wheel on Windows, which Figma and browsers understand. macOS and Linux press the
+shortcut Cmd or Ctrl with `=` and `-` instead. Bound to the thumb wheel, they
+repeat as it turns.
+
 `ApplyColorSpaceTransform` puts DaVinci Resolve's Color Space Transform on the
 color node under the pointer. On the Actions Ring, that is the node the ring was
 opened over. Resolve has no command for it, so OpenLogi opens Resolve's effects
@@ -748,6 +826,47 @@ node, which takes about a second; leave the mouse still meanwhile. The search st
 filled in afterwards. It works on Windows, on the Color page, with Resolve's
 interface in English. Anywhere else it does nothing and leaves a warning in the
 log.
+
+`NextAudioOutput` plays sound through the next connected output device.
+`SwitchAudioOutput` names the devices: one to switch to, or several to take turns,
+as from headphones to the monitor and back. The desktop app lists the devices under
+**Sound Output…** and writes them like this:
+
+```toml
+SwitchAudioOutput = [
+  { id = "{0.0.0.00000000}.{6f1c…}", name = "Headphones (USB Audio)" },
+  { id = "{0.0.0.00000000}.{a07b…}", name = "DELL U2720Q (NVIDIA High Definition Audio)" },
+]
+```
+
+A device that is not connected is skipped, and one whose `id` changed, as after a
+driver update, is found by its `name`. The switch is the one in Windows' own sound
+settings, for calls too, so an app with a device of its own choice stays on it. Both
+work on Windows only.
+
+`AdjustPhotoshop` is a slider for the Actions Ring, such as
+`{ AdjustPhotoshop = "Exposure" }`. While the pointer rests on it in the open ring,
+the thumb wheel and the main wheel change the value, and its slot shows it; turned
+fast, each step counts four times. Choosing the slot only closes the ring. The
+names are `Exposure`, `Offset`, `Gamma`, `Brightness`, `Contrast`, `Vibrance`,
+`Temperature`, `Tint`, `Hue`, `Saturation`, `Lightness`, `CyanRed`, `MagentaGreen`,
+`YellowBlue`, `Clarity`, `Dehaze`, `Grain`, `Highlights`, `Shadows`, `Whites`, and
+`Blacks`, which go into an adjustment layer above the selected layer, and
+`LayerOpacity` and `LayerFill`, which change the selected layer. An adjustment layer
+of that kind already there is used, and one stay on a slider is one or two steps in
+Photoshop's history. `Temperature` and `Tint` need Photoshop 2026, as do
+`Clarity`, `Dehaze`, and `Grain`; `Highlights`, `Shadows`, `Whites`, and `Blacks`
+need its version 27.10. It works on Windows through Photoshop's scripting
+interface, without a plug-in. A dash in the slot means that Photoshop changed
+nothing: none is running, no document is open, it is busy with a dialog, or it
+does not know the adjustment; the agent's log has the reason.
+
+`ActiveAppVolume` is the volume of the program in front, as in the volume mixer
+of Windows. On the Actions Ring, turning the wheel over its slot changes it by 2%
+a step, for the program the ring was opened over. Chosen, or bound to a button, it
+mutes that program or brings its sound back. Windows keeps the volume for the next
+time the program runs. For a program that has not played any sound yet, the slot
+shows a dash. It does nothing on macOS and Linux.
 
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the
@@ -1096,6 +1215,30 @@ A DaVinci Resolve profile, keyed by any path to `Resolve.exe` or by
 `exe:resolve.exe`, lists color node and editing functions in the same way. Resolve
 has no shortcut that adds one particular effect to a node.
 
+A Lightroom Classic profile and a Lightroom profile list each program's own
+functions: editing, masks, rating, and view. On Windows both programs are
+`lightroom.exe`. A path whose folder is `Adobe Lightroom CC`, where Adobe installs
+Lightroom, is Lightroom; any other path and `exe:lightroom.exe` are Lightroom
+Classic.
+
+A browser profile lists functions in the same way: a private window, bookmarks,
+history, downloads, and the address bar. They are the shortcuts Chrome, Edge, and
+Firefox document; another browser can lack one, as Opera does for bookmarking all
+tabs.
+
+An Illustrator profile, keyed by any path to `Illustrator.exe` or by
+`exe:illustrator.exe`, lists tools, object and path commands, panels, and view
+functions. Illustrator shortcuts that some keyboard layouts cannot type, such as
+`Ctrl+]` to bring an object forward, are not listed as shortcuts.
+
+On Windows the list also has commands that `RunIllustratorCommand` runs by their
+name instead of by a shortcut, such as `{ RunIllustratorCommand = "Unite" }`. They
+work whatever the keyboard layout and the shortcuts set in Illustrator. OpenLogi
+has the Illustrator that is in front run a short script through its automation
+interface; with nothing suitable selected the script does nothing and leaves a
+warning in the log. A similar script names the active tool while the wheel turns.
+If Illustrator cannot be asked, the wheel scrolls.
+
 The ring chooses a slot by direction. A slot lights up as soon as the pointer
 leaves the centre circle. Inside the circle nothing is chosen: a click there,
 or a held trigger released there, closes the ring. While the ring is open, aim
@@ -1103,11 +1246,11 @@ at a slot and click the primary button to run that action, or click the centre
 cancel mark to close it without an action. A right click anywhere on the ring
 also closes it without running the slot it is aimed at.
 
-Choosing a folder shows its actions in place of the ring, around the same point.
-There the centre shows a back arrow: a click on it, a click towards an empty
-direction, or a right click anywhere returns to the ring. A trigger held and
-released over a folder opens the folder and leaves it open for a click. Pressing
-the trigger again closes everything.
+Pointing at a folder fans its actions out beside it, outside the ring. Move the
+pointer past the ring to the one you want and click; pointing back at another
+slot folds the folder up. A click on the folder itself runs nothing. A trigger
+held and released over a folder leaves the ring open for a click; released over
+one of its actions, it runs that action.
 
 On Linux Wayland sessions, the agent starts the Actions Ring overlay helper
 natively by default. Setting `OPENLOGI_OVERLAY_X11=1` in the agent's

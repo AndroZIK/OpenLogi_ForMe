@@ -6341,6 +6341,7 @@ dependencies = [
  "openlogi-core",
  "openlogi-device",
  "openlogi-fixture",
+ "openlogi-game-sound",
  "openlogi-hid",
  "openlogi-hook",
  "openlogi-inject",
@@ -6425,6 +6426,15 @@ dependencies = [
  "objc2-io-kit",
  "static_assertions",
  "windows 0.61.3",
+]
+
+[[package]]
+name = "openlogi-audio"
+version = "0.9.1"
+dependencies = [
+ "openlogi-core",
+ "thiserror 2.0.18",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -6524,16 +6534,19 @@ dependencies = [
  "gpui-updater",
  "gpui-updater-sparkle",
  "image",
+ "jiff 1.1.1",
  "objc2 0.6.4",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "objc2-service-management",
  "opener",
  "openlogi-assets",
+ "openlogi-audio",
  "openlogi-camera",
  "openlogi-clipboard",
  "openlogi-core",
  "openlogi-fixture",
+ "openlogi-game-sound",
  "openlogi-hook",
  "openlogi-ipc",
  "openlogi-permissions",
@@ -6608,6 +6621,17 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "x509-parser",
+]
+
+[[package]]
+name = "openlogi-game-sound"
+version = "0.9.1"
+dependencies = [
+ "openlogi-core",
+ "thiserror 2.0.18",
+ "tracing",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
@@ -6715,12 +6739,14 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-io-kit",
  "opener",
+ "openlogi-audio",
  "openlogi-core",
  "openlogi-device-registry",
  "rustix 1.1.4",
  "serde",
  "shellexpand",
  "strum 0.28.0",
+ "thiserror 2.0.18",
  "tokio",
  "tracing",
  "tracing-subscriber",

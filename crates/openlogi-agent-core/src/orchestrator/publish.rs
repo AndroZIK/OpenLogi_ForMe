@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use openlogi_core::app::{AppContext, AppId};
 use openlogi_core::binding::{ButtonId, GamingButtons, GamingLayout};
 use openlogi_core::bindings::{button_bindings_for, oshook_gestures_for};
-use openlogi_core::config::{ConfigKey, MouseProfileTarget};
+use openlogi_core::config::{ConfigKey, GameHaptics, MouseProfileTarget};
 use openlogi_core::device_order::PhysicalDeviceKey;
 use openlogi_hid::{DeviceRoute, Dpi};
 use openlogi_hook::ScrollInversion;
@@ -34,6 +34,17 @@ use super::devices::{
 };
 use super::{AgentDevice, Orchestrator};
 
+/// The game in front, and the mouse that vibrates with its sounds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GameHapticsTarget {
+    /// The game as the OS reports it.
+    pub app: AppId,
+    /// The mouse.
+    pub route: DeviceRoute,
+    /// Which sounds are felt; never [`GameHaptics::Off`].
+    pub sensitivity: GameHaptics,
+}
+
 /// Private producer halves keep the orchestrator's single-writer contract
 /// structural.
 #[derive(Default)]
@@ -43,6 +54,7 @@ pub(super) struct Publications {
     pub(super) key_display_specs: watch::Sender<Arc<Vec<KeyDisplaySpec>>>,
     pub(super) host_switch_links: watch::Sender<Arc<Vec<HostSwitchLink>>>,
     pub(super) watched_lights: watch::Sender<Arc<Vec<WatchedLight>>>,
+    pub(super) game_haptics: watch::Sender<Arc<Option<GameHapticsTarget>>>,
     /// Firmware invert bits are written against it, so a change to it is what
     /// rewrites them ([`Orchestrator::publish_scroll_inversion`]).
     pub(super) scroll_inversion: Mutex<ScrollInversion>,
@@ -241,12 +253,33 @@ impl Orchestrator {
         );
         publish_arc_if_changed(&self.publications.keyboard_specs, self.keyboard_specs_for());
         publish_arc_if_changed(&self.publications.watched_lights, self.watched_lights());
+        publish_arc_if_changed(&self.publications.game_haptics, self.game_haptics_target());
         self.publish_lights();
         publish_arc_if_changed(
             &self.publications.key_display_specs,
             self.key_display_specs_for(),
         );
         self.publish_flow();
+    }
+
+    /// The first online mouse the user wants vibration on; with one mouse in the
+    /// hand, the selected device does not matter.
+    fn game_haptics_target(&self) -> Option<GameHapticsTarget> {
+        let app = self.current_app.as_ref().filter(|app| app.is_game())?;
+        self.devices.iter().find_map(|dev| {
+            let config = self.config.device(&dev.config_key);
+            let wanted = dev.online
+                && config.enabled
+                && !config.game_haptics.is_off()
+                && dev
+                    .capabilities
+                    .is_some_and(|capabilities| capabilities.haptic_feedback);
+            Some(GameHapticsTarget {
+                app: app.clone(),
+                route: dev.route.clone().filter(|_| wanted)?,
+                sensitivity: config.game_haptics,
+            })
+        })
     }
 
     /// Both updates are no-ops when nothing changed.

@@ -7,6 +7,7 @@ use crate::binding::{G502_LIGHTSPEED, default_binding, default_gesture_binding};
 use crate::hid::{Dpi, ReportRate, SmartShiftAutoDisengage, SmartShiftThreshold, TunableTorque};
 
 mod app_settings;
+mod backup;
 mod device_settings;
 mod drag_hold;
 mod files;

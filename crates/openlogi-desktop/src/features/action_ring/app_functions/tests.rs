@@ -8,6 +8,7 @@ use super::*;
 use crate::features::action_ring::ActionRingPanel;
 
 const RESOLVE: &str = r"c:\program files\blackmagic design\davinci resolve\resolve.exe";
+const FIGMA: &str = r"c:\users\me\appdata\local\figma\app-126.9.13\figma.exe";
 const PHOTOSHOP: &str = r"c:\program files\adobe\adobe photoshop 2026\photoshop.exe";
 
 fn ring_action(action: Action) -> RingAction {
@@ -34,7 +35,10 @@ fn every_function_is_a_distinct_named_shortcut() {
 
 #[test]
 fn a_stored_function_survives_the_config_file_and_a_language_change() {
-    for function in APPS.into_iter().flat_map(AppFunctions::functions) {
+    for (app, function) in APPS
+        .into_iter()
+        .flat_map(|app| app.functions().map(move |function| (app, function)))
+    {
         let russian = rust_i18n::t!(function.name_key, locale = "ru").into_owned();
         let entry = ActionRingEntry::presented(
             ring_action(function.action()),
@@ -44,7 +48,12 @@ fn a_stored_function_survives_the_config_file_and_a_language_change() {
         let text = toml::to_string(&entry).expect("serializes");
         let read: ActionRingEntry = toml::from_str(&text).expect("deserializes");
         assert_eq!(read, entry);
-        assert_eq!(function_of(&read), Some(function));
+        assert_eq!(app.function_of(&read), Some(function));
+        assert_eq!(
+            replacement(&read, ring_action(Action::Copy)),
+            ActionRingEntry::new(ring_action(Action::Copy)),
+            "{function:?} leaves something behind"
+        );
     }
 }
 
@@ -178,7 +187,7 @@ fn slots(cx: &mut VisualTestContext) -> BTreeMap<ActionRingSlot, ActionRingEntry
             .expect("the Photoshop profile is saved")
             .slots
             .iter()
-            .map(|(slot, item)| (*slot, item.as_action().expect("an action").clone()))
+            .filter_map(|(slot, item)| Some((*slot, item.as_action()?.clone())))
             .collect()
     })
 }
@@ -204,7 +213,7 @@ fn picking_a_function_fills_the_slot_and_another_action_replaces_it(cx: &mut Tes
     let saved = slots(cx);
     let top = &saved[&ActionRingSlot::Top];
     assert_eq!(
-        function_of(top).map(|f| f.name_key),
+        photoshop::APP.function_of(top).map(|f| f.name_key),
         Some("photoshop.merge_down")
     );
     assert_eq!(top.custom_icon(), Some(ActionRingIcon::Merge));
@@ -232,9 +241,19 @@ fn the_starter_set_fills_a_new_profile_and_is_then_withdrawn(cx: &mut TestAppCon
 
     click("ring-photoshop-starter-set", cx);
     let saved = slots(cx);
-    assert_eq!(saved.len(), ActionRingSlot::ALL.len());
+    // The last one is a folder.
+    assert_eq!(saved.len(), ActionRingSlot::ALL.len() - 1);
     assert_eq!(saved[&ActionRingSlot::Left].action(), &Action::Undo);
     assert_eq!(saved[&ActionRingSlot::Top], NEW_LAYER.entry());
+    cx.update(|_, cx| {
+        let ring = AppState::try_read(cx).expect("state").current_action_ring();
+        let layout = &ring.per_app[&AppProfileKey::from(PHOTOSHOP)];
+        let folder = layout.folder(ActionRingSlot::TopLeft).expect("a folder");
+        assert_eq!(folder.slots.len(), ActionRingSlot::ALL.len());
+        for entry in folder.slots.values() {
+            assert!(entry.action().slider().is_some(), "{entry:?}");
+        }
+    });
     assert!(cx.debug_bounds("ring-photoshop-starter-set").is_none());
 }
 
@@ -250,9 +269,28 @@ fn a_profile_finds_its_own_application() {
     ] {
         assert_eq!(id(key), Some("resolve"), "{key}");
     }
+    for key in [FIGMA, "exe:figma.exe", "com.figma.Desktop"] {
+        assert_eq!(id(key), Some("figma"), "{key}");
+    }
     for key in [
+        r"c:\program files\adobe\adobe lightroom classic\lightroom.exe",
+        r"d:\photo\lightroom.exe",
+        "exe:lightroom.exe",
+        "com.adobe.LightroomClassicCC7",
+    ] {
+        assert_eq!(id(key), Some("lightroom-classic"), "{key}");
+    }
+    for key in [
+        r"D:\Adobe\Adobe Lightroom CC\lightroom.exe",
+        "com.adobe.lightroomCC",
+    ] {
+        assert_eq!(id(key), Some("lightroom"), "{key}");
+    }
+    for key in [
+        r"c:\users\me\appdata\local\figma\app-126.9.13\figma_agent.exe",
         r"c:\program files\blackmagic design\davinci resolve\fuscript.exe",
         "exe:resolver.exe",
+        r"c:\program files\adobe\adobe lightroom classic\lightroomhelper.exe",
     ] {
         assert_eq!(id(key), None, "{key}");
     }
@@ -271,8 +309,61 @@ fn a_resolve_profile_offers_resolve_functions(cx: &mut TestAppContext) {
         let layout = &ring.per_app[&AppProfileKey::from(RESOLVE)];
         let top = layout.entry(ActionRingSlot::Top).expect("an action");
         assert_eq!(
-            function_of(top).map(|f| f.name_key),
+            resolve::APP.function_of(top).map(|f| f.name_key),
             Some("resolve.add_outside_node")
         );
     });
+}
+
+#[gpui::test]
+fn the_figma_starter_set_brings_its_folders(cx: &mut TestAppContext) {
+    let _locale = crate::services::i18n::LOCALE_LOCK.lock().unwrap();
+    let cx = open_panel(cx);
+    open_profile(FIGMA, cx);
+
+    click("ring-figma-starter-set", cx);
+    cx.update(|_, cx| {
+        let ring = AppState::try_read(cx).expect("state").current_action_ring();
+        let layout = &ring.per_app[&AppProfileKey::from(FIGMA)];
+        assert_eq!(layout.slots.len(), ActionRingSlot::ALL.len());
+        let align = layout.folder(ActionRingSlot::Right).expect("a folder");
+        assert_eq!(align.custom_label(), Some("Align"));
+        assert_eq!(align.slots.len(), 7);
+        assert!(
+            align
+                .slots
+                .values()
+                .all(|entry| figma::APP.function_of(entry).is_some())
+        );
+        assert!(layout.folder(ActionRingSlot::Bottom).is_some());
+    });
+}
+
+#[gpui::test]
+fn a_photoshop_profile_offers_every_slider(cx: &mut TestAppContext) {
+    let _locale = crate::services::i18n::LOCALE_LOCK.lock().unwrap();
+    let offered: HashSet<_> = photoshop::APP
+        .functions()
+        .filter_map(|function| match function.command {
+            Command::Adjust(adjustment) => Some(adjustment),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(offered, PhotoshopAdjustment::ALL.iter().copied().collect());
+
+    let cx = open_panel(cx);
+    open_profile(PHOTOSHOP, cx);
+    click("ring-adjustments.exposure", cx);
+    let top = &slots(cx)[&ActionRingSlot::Top];
+    assert_eq!(
+        top,
+        &ActionRingEntry::new(ring_action(Action::AdjustPhotoshop(
+            PhotoshopAdjustment::Exposure
+        ))),
+        "its name follows the language"
+    );
+    assert_eq!(
+        photoshop::APP.function_of(top).map(|f| f.name_key),
+        Some("adjustments.exposure")
+    );
 }

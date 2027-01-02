@@ -849,9 +849,11 @@ impl ActionDispatcher {
         self.executor.dispatch(action, device_key);
     }
 
-    /// The Actions Ring opens where the pointer is now.
+    /// The Actions Ring opens where the pointer is now, over the program that
+    /// is in front.
     pub fn ring_opened(&self) {
         openlogi_inject::mark_ring_origin();
+        openlogi_inject::mark_ring_program();
     }
 
     /// As [`Self::dispatch`], for an action chosen on the Actions Ring, which

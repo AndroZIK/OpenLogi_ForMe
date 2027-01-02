@@ -22,7 +22,7 @@ use super::app_functions::{self, AppFunctions};
 use super::{entry_caption, folder_caption};
 use crate::features::binding_editor::{
     ActionOffer, PickFn, WorkflowScope, action_rows_with, add_field_editor, application_editor,
-    editor_section, workflow_button,
+    editor_section, sound_output_button, workflow_button,
 };
 use crate::features::keyboard::editors::{PowerUserKind, TextEditorKind};
 use crate::state::AppState;
@@ -152,7 +152,15 @@ pub(super) fn action_library(
                 .when(position.folder.is_none(), |library| {
                     library.child(make_folder_section(position.slot, pal))
                 })
-                // Above the icons, which fill more than one screen of the list.
+                // These go above the icons, which fill more than one screen of the list.
+                .children(
+                    sound_output_button(
+                        current_action.as_ref(),
+                        &power_user.on_pick(position),
+                        WorkflowScope::Ring,
+                    )
+                    .map(|button| div().px_2().py_1().child(button)),
+                )
                 .children(profile.section(position, current, power_user, pal))
                 .when_some(current_action.as_ref(), |library, action| {
                     library.child(icon_editor(

@@ -257,6 +257,17 @@ pub struct ActionRingFolder {
 }
 
 impl ActionRingFolder {
+    /// Create a folder with its own icon and label, where `None` keeps the
+    /// folder glyph and the localized word for a folder.
+    #[must_use]
+    pub const fn presented(
+        icon: Option<ActionRingIcon>,
+        label: Option<String>,
+        slots: BTreeMap<ActionRingSlot, ActionRingEntry>,
+    ) -> Self {
+        Self { icon, label, slots }
+    }
+
     /// User-selected icon, or `None` for the folder glyph.
     #[must_use]
     pub const fn custom_icon(&self) -> Option<ActionRingIcon> {
@@ -309,6 +320,12 @@ impl ActionRingItem {
 impl From<ActionRingEntry> for ActionRingItem {
     fn from(entry: ActionRingEntry) -> Self {
         Self::Action(entry)
+    }
+}
+
+impl From<ActionRingFolder> for ActionRingItem {
+    fn from(folder: ActionRingFolder) -> Self {
+        Self::Folder(folder)
     }
 }
 
@@ -384,7 +401,7 @@ impl From<ActionRingItem> for RawRingItem {
 
 /// Where an action sits: in the ring itself, or in the folder at one of the
 /// ring's slots.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ActionRingPosition {
     /// The ring slot of the folder, or `None` for the ring itself.
     pub folder: Option<ActionRingSlot>,

@@ -115,8 +115,17 @@ pub(super) fn execute(action: &Action) {
         // keyboard virtual-key events. Posting kVK_Volume* through
         // CGEventCreateKeyboardEvent is ignored by macOS' volume handler.
         Effect::Playhead(step) => press_combo(&step.frame_key()),
+        Effect::Slider(step) => press_combo(&step.field_key()),
+        Effect::Zoom(step) => press_combo(&step.zoom_key()),
+        Effect::AudioOutput(outputs) => super::switch_audio_output(outputs),
+        Effect::ActiveAppMute => {
+            tracing::debug!("the volume of one program is changed on Windows only");
+        }
         Effect::Node(effect) => {
             tracing::debug!(?effect, "node effects are applied on Windows only");
+        }
+        Effect::Illustrator(command) => {
+            tracing::debug!(?command, "Illustrator is scripted on Windows only");
         }
         Effect::Media(MediaKey::MicrophoneMute) => microphone::toggle(),
         Effect::Media(key) => post_media_key(nx_key(key)),
@@ -228,8 +237,8 @@ fn combo(shortcut: Shortcut) -> KeyCombo {
         Shortcut::NewTab => "Cmd+T",
         Shortcut::CloseTab => "Cmd+W",
         Shortcut::ReopenTab => "Cmd+Shift+T",
-        Shortcut::NextTab => "Ctrl+Tab",
-        Shortcut::PrevTab => "Ctrl+Shift+Tab",
+        Shortcut::NextTab | Shortcut::TabRight => "Ctrl+Tab",
+        Shortcut::PrevTab | Shortcut::TabLeft => "Ctrl+Shift+Tab",
         Shortcut::ReloadPage => "Cmd+R",
     };
     super::parse_shortcut(text)
@@ -255,6 +264,9 @@ fn dispatch_native(native: NativeAction) {
         // synthesised power key), so ask powermanagement directly. `pmset
         // sleepnow` works for the console user without privileges.
         NativeAction::Sleep => sleep_system(),
+        NativeAction::ClipboardHistory => {
+            tracing::debug!("the clipboard history has no macOS synthesis — action skipped");
+        }
     }
 }
 

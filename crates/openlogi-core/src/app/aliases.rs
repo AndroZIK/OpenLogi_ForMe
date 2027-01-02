@@ -255,6 +255,17 @@ pub enum AppAliasError {
     },
 }
 
+/// Why [`AppAliases::define`] refused an alias.
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
+pub enum DefineAliasError {
+    /// The alias name is invalid.
+    #[error(transparent)]
+    Name(#[from] AppAliasNameError),
+    /// An identifier is invalid.
+    #[error(transparent)]
+    Identifier(#[from] AppAliasError),
+}
+
 impl TryFrom<BTreeMap<AppAliasName, AppAlias>> for AppAliases {
     type Error = AppAliasError;
 
@@ -324,6 +335,45 @@ impl AppAliases {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// Add an alias for the identifiers no other alias lists, unless one of this
+    /// name exists.
+    ///
+    /// # Errors
+    ///
+    /// When `name` is no alias name, or an identifier is invalid; the table is
+    /// then unchanged.
+    pub fn define(
+        &mut self,
+        name: &str,
+        display_name: String,
+        macos: &[&str],
+        windows: &[&str],
+    ) -> Result<(), DefineAliasError> {
+        let name = AppAliasName::try_new(name.to_owned())?;
+        if self.0.contains_key(&name) {
+            return Ok(());
+        }
+        let unclaimed = |platform, identifiers: &[&str]| {
+            Identifiers(
+                identifiers
+                    .iter()
+                    .filter(|identifier| self.claiming(platform, identifier).is_none())
+                    .map(|identifier| (*identifier).to_owned())
+                    .collect(),
+            )
+        };
+        let alias = AppAlias {
+            name: Some(display_name),
+            macos: unclaimed(AppPlatform::MacOs, macos),
+            linux: Identifiers::default(),
+            windows: unclaimed(AppPlatform::Windows, windows),
+        };
+        let mut aliases = self.0.clone();
+        aliases.insert(name, alias);
+        *self = Self::try_from(aliases)?;
+        Ok(())
     }
 
     /// Every alias, in name order.
@@ -402,6 +452,30 @@ mod tests {
             ["exe:chrome.exe", r"c:\tools\chrome\chrome.exe"]
         );
         assert!(chrome.identifiers(AppPlatform::Linux).is_empty());
+    }
+
+    #[test]
+    fn a_defined_alias_leaves_what_the_user_listed_alone() {
+        let mut table = aliases("[apps.work]\nwindows = \"exe:chrome.exe\"\n").expect("valid");
+        let define = |table: &mut AppAliases, windows: &[&str]| {
+            table.define("browser", "Browser".to_owned(), &[], windows)
+        };
+        define(&mut table, &["exe:chrome.exe", "exe:msedge.exe"]).expect("defined");
+        let windows = |table: &AppAliases| {
+            let key = "app:browser".into();
+            let (_, alias) = table.for_profile_key(&key).expect("defined");
+            alias.identifiers(AppPlatform::Windows).to_vec()
+        };
+        assert_eq!(windows(&table), ["exe:msedge.exe"]);
+
+        define(&mut table, &["exe:opera.exe"]).expect("already there");
+        assert_eq!(windows(&table), ["exe:msedge.exe"]);
+
+        let before = table.clone();
+        table
+            .define("other", String::new(), &[], &["exe:Opera.exe"])
+            .expect_err("Windows identifiers are lower-case");
+        assert_eq!(table, before);
     }
 
     #[test]

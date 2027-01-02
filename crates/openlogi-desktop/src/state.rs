@@ -78,7 +78,9 @@ pub use action_ring::ActionRingLayoutKey;
 mod agent;
 mod app_controls;
 mod backlight;
+mod backup;
 mod bindings;
+mod games;
 pub use bindings::BindingLayer;
 mod camera;
 mod config;
@@ -594,5 +596,16 @@ impl AppState {
         self.config
             .has_app_override(key, &app.id)
             .then_some(app.display_name.as_str())
+    }
+
+    /// Whether [`Self::active_profile_name`] is a game that runs under the
+    /// profile all games share.
+    #[must_use]
+    pub fn active_profile_is_games(&self) -> bool {
+        self.current_record()
+            .and_then(DeviceRecord::persistent_config_key)
+            .zip(self.profile_app())
+            .and_then(|(key, app)| self.config.app_profile_for(key, &app.id))
+            .is_some_and(AppProfileKey::is_games)
     }
 }

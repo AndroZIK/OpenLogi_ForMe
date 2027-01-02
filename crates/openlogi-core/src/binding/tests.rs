@@ -408,12 +408,25 @@ fn persisted_action_variant_names_are_stable() {
                 .unwrap_or_else(|error| panic!("valid shortcut failed: {error}")),
         ),
         Action::HoldModifier("Ctrl".parse().expect("valid modifier")),
+        Action::RunIllustratorCommand(IllustratorCommand::Unite),
+        Action::SwitchAudioOutput(
+            AudioOutputs::new(vec![AudioOutput {
+                id: "id".into(),
+                name: "Headphones".into(),
+            }])
+            .expect("one device is enough"),
+        ),
     ]);
     let mut actual: Vec<String> = actions.into_iter().map(persisted_name).collect();
     // Absent from the Windows catalog; pinned in their own test instead.
     actual.retain(|name| !name.starts_with("MouseButton"));
-    // In the Windows catalog alone; pinned in its own test too.
-    actual.retain(|name| name != "ApplyColorSpaceTransform");
+    // In the Windows catalog alone; pinned in their own tests too.
+    actual.retain(|name| {
+        !matches!(
+            name.as_str(),
+            "ApplyColorSpaceTransform" | "NextAudioOutput" | "ActiveAppVolume" | "ClipboardHistory"
+        )
+    });
     actual.sort();
     let mut expected = [
         "AppExpose",
@@ -427,6 +440,7 @@ fn persisted_action_variant_names_are_stable() {
         "CycleDpiPresets",
         "DecreaseBrushOrScrollLeft",
         "DecreaseBrushOrScrollRight",
+        "DecreaseSlider",
         "DecreaseValue",
         "DpiShift",
         "EasySwitchChannel1",
@@ -439,6 +453,7 @@ fn persisted_action_variant_names_are_stable() {
         "HoldShortcut",
         "IncreaseBrushOrScrollLeft",
         "IncreaseBrushOrScrollRight",
+        "IncreaseSlider",
         "IncreaseValue",
         "LaunchpadShow",
         "LeftClick",
@@ -470,6 +485,7 @@ fn persisted_action_variant_names_are_stable() {
         "ReloadPage",
         "ReopenTab",
         "RightClick",
+        "RunIllustratorCommand",
         "RunAppleScript",
         "RunShellCommand",
         "Save",
@@ -478,9 +494,12 @@ fn persisted_action_variant_names_are_stable() {
         "ScrollUp",
         "SelectAll",
         "SetDpiPreset",
+        "SwitchAudioOutput",
         "ShowActionsRing",
         "ShowDesktop",
         "Sleep",
+        "TabLeft",
+        "TabRight",
         "TapKeyHoldingModifiers",
         "TogglePrecisionMode",
         "ToggleSmartShift",
@@ -491,6 +510,8 @@ fn persisted_action_variant_names_are_stable() {
         "VolumeDown",
         "VolumeUp",
         "Workflow",
+        "ZoomIn",
+        "ZoomOut",
     ];
     expected.sort_unstable();
     assert_eq!(actual, expected);
@@ -1144,6 +1165,20 @@ fn a_brush_step_falls_back_to_scrolling_either_way() {
 }
 
 #[test]
+fn a_slider_step_presses_up_or_down() {
+    for (action, key) in [
+        (Action::IncreaseSlider, "Up"),
+        (Action::DecreaseSlider, "Down"),
+    ] {
+        let Effect::Slider(step) = action.effect() else {
+            panic!("{action:?} steps a slider");
+        };
+        assert_eq!(step.field_key(), key.parse().expect("a key"));
+        assert_eq!(action.effect().scroll_fallback(), None);
+    }
+}
+
+#[test]
 fn a_playhead_step_has_a_frame_key_and_a_longer_one() {
     use crate::binding::PlayheadStep;
 
@@ -1169,6 +1204,17 @@ fn a_playhead_step_has_a_frame_key_and_a_longer_one() {
 }
 
 #[test]
+fn next_audio_output_is_offered_where_it_works() {
+    let action = Action::NextAudioOutput;
+    assert_eq!(persisted_name(action.clone()), "NextAudioOutput");
+    assert_eq!(
+        Action::catalog().contains(&action),
+        cfg!(target_os = "windows")
+    );
+    assert_eq!(action.effect(), Effect::AudioOutput(&[]));
+}
+
+#[test]
 fn color_space_transform_is_offered_where_it_works() {
     let action = Action::ApplyColorSpaceTransform;
     assert_eq!(persisted_name(action.clone()), "ApplyColorSpaceTransform");
@@ -1180,4 +1226,80 @@ fn color_space_transform_is_offered_where_it_works() {
         panic!("{action:?} acts on a node");
     };
     assert_eq!(effect.library_name(), "Color Space Transform");
+}
+
+#[test]
+fn illustrator_commands_are_persisted_by_name() {
+    let mut names = std::collections::HashSet::new();
+    for &command in IllustratorCommand::ALL {
+        let action = Action::RunIllustratorCommand(command);
+        let text = toml::to_string(&action).expect("serializes");
+        assert_eq!(text, format!("RunIllustratorCommand = \"{command:?}\"\n"));
+        assert_eq!(toml::from_str::<Action>(&text).expect("reads"), action);
+        assert!(names.insert(command.translation_key()), "{command:?}");
+        assert!(names.insert(command.label()), "{command:?}");
+    }
+}
+
+#[test]
+fn zooming_has_a_step_each_way_and_never_scrolls() {
+    for (action, step) in [
+        (Action::ZoomIn, ValueStep::Increase),
+        (Action::ZoomOut, ValueStep::Decrease),
+    ] {
+        assert_eq!(action.effect(), Effect::Zoom(step));
+        assert_eq!(action.effect().scroll_fallback(), None);
+    }
+}
+
+#[test]
+fn every_photoshop_adjustment_is_a_slider_that_a_click_leaves_alone() {
+    for &adjustment in PhotoshopAdjustment::ALL {
+        let action = Action::AdjustPhotoshop(adjustment);
+        assert_eq!(action.slider(), Some(RingSlider::Photoshop(adjustment)));
+        assert_eq!(action.effect(), Effect::AgentSide);
+        RingAction::try_from(action.clone()).expect("the ring takes it");
+        assert_eq!(
+            Action::translation_key_for_label(&action.label()),
+            Some(adjustment.translation_key()),
+            "{adjustment:?}"
+        );
+        let text = toml::to_string(&BTreeMap::from([("action", &action)])).expect("saves");
+        assert!(
+            text.contains(&format!("AdjustPhotoshop = \"{adjustment:?}\"")),
+            "{text}"
+        );
+        let read: BTreeMap<String, Action> = toml::from_str(&text).expect("reads back");
+        assert_eq!(read["action"], action);
+    }
+    assert_eq!(Action::Copy.slider(), None);
+}
+
+#[test]
+fn the_volume_of_one_program_is_offered_where_it_works() {
+    let action = Action::ActiveAppVolume;
+    assert_eq!(persisted_name(action.clone()), "ActiveAppVolume");
+    assert_eq!(
+        Action::catalog().contains(&action),
+        cfg!(target_os = "windows")
+    );
+    assert_eq!(action.category(), Category::Media);
+    assert_eq!(action.slider(), Some(RingSlider::ActiveAppVolume));
+    RingAction::try_from(action).expect("the ring takes it");
+}
+
+#[test]
+fn clipboard_history_is_offered_where_the_system_has_one() {
+    use super::NativeAction;
+
+    let action = Action::ClipboardHistory;
+    assert_eq!(persisted_name(action.clone()), "ClipboardHistory");
+    assert_eq!(
+        Action::catalog().contains(&action),
+        cfg!(target_os = "windows")
+    );
+    assert_eq!(
+        action.effect(),
+        Effect::Native(NativeAction::ClipboardHistory)
+    );
 }

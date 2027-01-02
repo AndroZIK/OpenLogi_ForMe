@@ -237,7 +237,7 @@ impl Wanted {
             event_monitor,
             inputs,
             backlight_overlay,
-            ring_haptics,
+            haptics,
             pairing,
             #[cfg(target_os = "macos")]
                 server: _,
@@ -256,7 +256,7 @@ impl Wanted {
                 event_monitor,
                 inputs,
                 backlight_overlay,
-                ring_haptics,
+                haptics,
                 pairing,
                 signals,
                 shutdown_requests,
@@ -284,7 +284,7 @@ struct Running {
     event_monitor: Arc<EventMonitor>,
     inputs: InputServices,
     backlight_overlay: BacklightOverlayManager,
-    ring_haptics: server::RingHapticPlayer,
+    haptics: server::HapticPlayer,
     pairing: Arc<PairingManager>,
     signals: ShutdownSignals,
     shutdown_requests: ShutdownRequests,
@@ -318,6 +318,12 @@ impl Armed {
         // HID++ watchers need no Accessibility — start them up front.
         running.restart_hidpp_watchers();
         running.shared.flow.arm();
+        if openlogi_game_sound::SUPPORTED {
+            tokio::spawn(crate::game_haptics::run(
+                running.shared.game_haptics.clone(),
+                running.haptics.clone(),
+            ));
+        }
         let (mut watchers, inventory_refresh) = startup::spawn_state_watchers(&running.shared);
         let mut ring = running.inputs.ring.subscribe();
         let mut links = running.shared.channel_registry.subscribe_links();
@@ -616,7 +622,7 @@ impl Running {
     async fn begin_action_ring(&self, device_key: Option<&ConfigKey>) {
         // A second trigger press while the ring is showing closes it.
         if let Some(dismissed) = self.inputs.ring.dismiss_active() {
-            self.ring_haptics.end_session(dismissed);
+            self.haptics.end_session(dismissed);
             return;
         }
         if let Some(session) = self
@@ -632,7 +638,7 @@ impl Running {
             // transitions can clear it, after which plays are accepted
             // without feedback. This still precedes every hover, because the
             // overlay can only hover once it has observed the invocation.
-            self.ring_haptics
+            self.haptics
                 .begin_session(invocation.session_id, haptic_route);
         }
     }
@@ -641,20 +647,17 @@ impl Running {
         match self.inputs.ring.release() {
             ActionRingRelease::Kept => {}
             ActionRingRelease::Cancelled { session_id } => {
-                self.ring_haptics.end_session(session_id);
+                self.haptics.end_session(session_id);
             }
             ActionRingRelease::Activated {
                 session_id,
                 activation,
             } => server::run_ring_activation(
                 &self.inputs.dispatcher,
-                &self.ring_haptics,
+                &self.haptics,
                 session_id,
                 activation,
             ),
-            ActionRingRelease::Moved(moved) => {
-                server::follow_ring_move(&self.ring_haptics, moved);
-            }
         }
     }
 
@@ -707,6 +710,7 @@ impl Running {
             self.inputs.scroll_input.clone(),
             Arc::clone(&self.event_monitor),
             self.shared.flow.input(),
+            Arc::clone(&self.inputs.ring),
         )
     }
 
@@ -735,7 +739,7 @@ impl Running {
                 // No session arms until the agent stays, see
                 // `restart_hidpp_watchers`.
                 self.pairing.finish().await;
-                self.ring_haptics.finish().await;
+                self.haptics.finish().await;
                 self.hidpp_watchers
                     .begin_replacement(Replacement { path, retry });
             }
@@ -760,7 +764,7 @@ impl Running {
         // The agent stays — at startup, or after a replacement that did not
         // happen — so pairing and ring sessions may start again.
         self.pairing.resume();
-        self.ring_haptics.resume();
+        self.haptics.resume();
         self.hidpp_watchers =
             WatcherFleet::Running(startup::spawn_hidpp_watchers(&self.shared, &self.inputs));
     }
@@ -828,7 +832,7 @@ impl Running {
     ) -> ! {
         // Flow holds receiver leases and device I/O, so it stops first.
         self.shared.flow.shutdown().await;
-        self.ring_haptics.finish().await;
+        self.haptics.finish().await;
         std::mem::replace(&mut self.hidpp_watchers, WatcherFleet::Inactive)
             .stop_for_exit()
             .await;

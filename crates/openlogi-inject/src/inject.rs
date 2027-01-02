@@ -17,7 +17,10 @@ use openlogi_core::app::ProcessId;
 use openlogi_core::binding::KeyboardUsage;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use openlogi_core::binding::Modifiers;
-use openlogi_core::binding::{Action, BareModifiers, Effect, HeldKeys, KeyCombo, MouseButton};
+use openlogi_core::binding::{
+    Action, AudioOutput, BareModifiers, Effect, HeldKeys, KeyCombo, MouseButton,
+    PhotoshopAdjustment,
+};
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use openlogi_core::binding::{Script, WorkflowStep};
 use openlogi_core::scroll::ScrollDelta;
@@ -35,9 +38,15 @@ mod flick;
 mod space_switch;
 
 #[cfg(any(target_os = "windows", test))]
+mod app_volume;
+#[cfg(any(target_os = "windows", test))]
+mod illustrator;
+#[cfg(any(target_os = "windows", test))]
 mod node_effect;
 #[cfg(any(target_os = "windows", test))]
 mod photoshop;
+#[cfg(any(target_os = "windows", test))]
+mod photoshop_slider;
 #[cfg(any(target_os = "windows", test))]
 mod question;
 #[cfg(any(target_os = "windows", test))]
@@ -113,10 +122,99 @@ pub fn step_target(action: &Action) -> StepTarget {
     }
 }
 
+/// One turn of a slider for one of Photoshop's values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SliderTurn {
+    /// The value to change.
+    pub adjustment: PhotoshopAdjustment,
+    /// How many steps, or 0 to only read the value.
+    pub steps: i32,
+    /// This goes on with the turn before, which Photoshop then keeps as one step
+    /// of its history.
+    pub continues: bool,
+}
+
+/// Turns Photoshop's values, on the thread it was made on.
+pub struct PhotoshopSliders {
+    #[cfg(target_os = "windows")]
+    photoshop: windows::SliderConnection,
+    /// Photoshop's automation interface belongs to the thread that opened it.
+    _thread: std::marker::PhantomData<*const ()>,
+}
+
+impl PhotoshopSliders {
+    /// Whether this system lets other programs turn Photoshop's values.
+    pub const AVAILABLE: bool = cfg!(target_os = "windows");
+
+    /// Photoshop need not run yet.
+    #[must_use]
+    #[expect(
+        clippy::new_without_default,
+        reason = "it ties the value to a thread, which a default should not do in passing"
+    )]
+    pub fn new() -> Self {
+        Self {
+            #[cfg(target_os = "windows")]
+            photoshop: windows::SliderConnection::new(),
+            _thread: std::marker::PhantomData,
+        }
+    }
+
+    /// Waits until Photoshop has done it. Returns the value it now has, in
+    /// hundredths, or `None` when Photoshop changed nothing: none is running, it
+    /// has no document open, or it is busy with a dialog.
+    pub fn turn(&mut self, turn: SliderTurn) -> Option<i32> {
+        #[cfg(target_os = "windows")]
+        return self.photoshop.turn(turn);
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = turn;
+            None
+        }
+    }
+}
+
 /// Remember where the Actions Ring opens, which is where the pointer is now.
 pub fn mark_ring_origin() {
     #[cfg(target_os = "windows")]
     windows::mark_ring_origin();
+}
+
+/// The volume of one program, as the system's volume mixer shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AppVolume {
+    /// 0 to 100.
+    pub percent: u8,
+    /// A muted program keeps its `percent`.
+    pub muted: bool,
+}
+
+impl AppVolume {
+    /// Whether this system has a volume for each program.
+    pub const AVAILABLE: bool = cfg!(target_os = "windows");
+}
+
+/// Remember which program is in front as the Actions Ring opens. Its volume is
+/// the one that [`step_ring_program_volume`] changes.
+pub fn mark_ring_program() {
+    #[cfg(target_os = "windows")]
+    windows::mark_ring_program();
+}
+
+/// Make the program the Actions Ring was opened over louder, or quieter for
+/// negative steps, and return its volume. Zero steps only read it. `None` when
+/// it makes no sound, and on every system but Windows.
+///
+/// Blocks while the system looks for the program's sound, a few milliseconds.
+#[must_use]
+pub fn step_ring_program_volume(steps: i32) -> Option<AppVolume> {
+    #[cfg(target_os = "windows")]
+    return windows::step_ring_program(steps);
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = steps;
+        None
+    }
 }
 
 /// Before an action chosen on the Actions Ring that acts on what is under the
@@ -562,6 +660,14 @@ pub fn execute(action: &Action) {
                 "execute unsupported on this platform"
             );
         }
+    }
+}
+
+/// An empty list goes through every connected device.
+fn switch_audio_output(outputs: &[AudioOutput]) {
+    match openlogi_audio::switch_output(outputs) {
+        Ok(output) => tracing::info!(name = output.name, "sound output switched"),
+        Err(error) => tracing::warn!(%error, "could not switch the sound output"),
     }
 }
 

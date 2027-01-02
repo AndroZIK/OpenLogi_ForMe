@@ -4,8 +4,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::hid::HostSlot;
 
+use super::adjustment::{PhotoshopAdjustment, RingSlider};
 use super::application_target::ApplicationTarget;
+use super::audio_output::AudioOutputs;
 use super::category::Category;
+use super::illustrator::IllustratorCommand;
 use super::key_combo::KeyCombo;
 use super::modifiers::BareModifiers;
 
@@ -288,6 +291,57 @@ pub enum Action {
     /// Windows only. Resolve has no command for it, so the effect is dragged
     /// from Resolve's effects panel, which is opened first if need be.
     ApplyColorSpaceTransform,
+    /// Raise the slider under the pointer with the Up key, as Lightroom does.
+    ///
+    /// Bound to the thumb wheel, it repeats as the wheel turns. Shift held on
+    /// the keyboard applies, for larger steps.
+    IncreaseSlider,
+    /// The opposite of [`Action::IncreaseSlider`].
+    DecreaseSlider,
+    /// Switch to the tab on the left of the current one.
+    ///
+    /// [`Action::PrevTab`] presses Ctrl+Shift+Tab, which Firefox and Opera can
+    /// take as the tab used last. Ctrl+PageUp always goes by the order of the
+    /// tab strip. Bound to the thumb wheel, it repeats as the wheel turns.
+    TabLeft,
+    /// The opposite of [`Action::TabLeft`].
+    TabRight,
+    /// Have Adobe Illustrator run one of its menu commands on the selection.
+    ///
+    /// Windows only, while Illustrator is in front: the command is run by a
+    /// script through Illustrator's COM automation interface.
+    RunIllustratorCommand(IllustratorCommand),
+    /// Zoom in at the pointer with one Ctrl+wheel step, as in Figma and in
+    /// browsers.
+    ///
+    /// Only Windows does it with the wheel; macOS and Linux press the shortcut
+    /// that zooms in. Bound to the thumb wheel, it repeats as the wheel turns.
+    ZoomIn,
+    /// The opposite of [`Action::ZoomIn`].
+    ZoomOut,
+    /// Play sound through the next connected output device. Windows only.
+    NextAudioOutput,
+    /// Play sound through the chosen output device or, when several are chosen,
+    /// through the next of them that is connected. Windows only.
+    SwitchAudioOutput(AudioOutputs),
+    /// A slider for one of Photoshop's values. On the Actions Ring, the wheel
+    /// turns it while the pointer is on its slot and the ring stays open.
+    ///
+    /// Windows only. Choosing the slot only closes the ring, and as the binding
+    /// of a button the action does nothing.
+    AdjustPhotoshop(PhotoshopAdjustment),
+    /// The volume of the program in front. On the Actions Ring, the wheel
+    /// changes it while the pointer is on the slot.
+    ///
+    /// Windows only. Chosen like any other action, it mutes the program or
+    /// brings its sound back.
+    ActiveAppVolume,
+    /// Open the system's history of copied items, where choosing one pastes it
+    /// (Win+V).
+    ///
+    /// Windows only. While the history is turned off in Windows, its panel
+    /// offers to turn it on.
+    ClipboardHistory,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -343,6 +397,7 @@ macro_rules! for_each_unit_action {
             GShift "G-Shift (Hold)" "actions.g_shift_hold" Mouse Layers not_pickable,
             Copy "Copy" "common.copy" Editing Copy,
             Paste "Paste" "common.paste" Editing Paste,
+            ClipboardHistory "Clipboard History" "actions.clipboard_history" Editing Paste only_on_windows,
             Cut "Cut" "common.cut" Editing Cut,
             Undo "Undo" "common.undo" Editing Undo,
             Redo "Redo" "common.redo" Editing Redo,
@@ -357,7 +412,11 @@ macro_rules! for_each_unit_action {
             DecreaseBrushOrScrollLeft "Decrease Brush Size or Scroll Left" "actions.decrease_brush_or_scroll_left" Editing Minus,
             PlayheadBack "Playhead Back" "actions.playhead_back" Editing ScrollLeft,
             PlayheadForward "Playhead Forward" "actions.playhead_forward" Editing ScrollRight,
+            IncreaseSlider "Increase Slider" "actions.increase_slider" Editing Plus,
+            DecreaseSlider "Decrease Slider" "actions.decrease_slider" Editing Minus,
             ApplyColorSpaceTransform "Color Space Transform on Node" "actions.apply_color_space_transform" Editing Palette only_on_windows,
+            ZoomIn "Zoom In" "actions.zoom_in" Editing ZoomIn,
+            ZoomOut "Zoom Out" "actions.zoom_out" Editing Minus,
             Find "Find" "actions.find" Editing Search,
             Save "Save" "common.save" Editing Save,
             BrowserBack "Browser Back" "actions.browser_back" Browser ArrowLeft,
@@ -367,6 +426,8 @@ macro_rules! for_each_unit_action {
             ReopenTab "Reopen Tab" "actions.reopen_tab" Browser ReopenTab,
             NextTab "Next Tab" "actions.next_tab" Browser NextTab,
             PrevTab "Previous Tab" "actions.previous_tab" Browser PreviousTab,
+            TabLeft "Tab to the Left" "actions.tab_left" Browser PreviousTab,
+            TabRight "Tab to the Right" "actions.tab_right" Browser NextTab,
             ReloadPage "Reload Page" "actions.reload_page" Browser Reload,
             MissionControl "Mission Control" "actions.mission_control" Navigation Grid,
             AppExpose "App Exposé" "actions.app_expose" Navigation Layers,
@@ -391,7 +452,9 @@ macro_rules! for_each_unit_action {
             VolumeUp "Volume Up" "actions.volume_up" Media Volume,
             VolumeDown "Volume Down" "actions.volume_down" Media VolumeDown,
             MuteVolume "Mute" "actions.mute" Media Mute,
+            NextAudioOutput "Next Sound Output" "actions.next_audio_output" Media Headphones only_on_windows,
             MuteMicrophone "Microphone Mute" "actions.mute_microphone" Media Mute,
+            ActiveAppVolume "Active Program Volume" "actions.active_app_volume" Media Volume only_on_windows,
             CycleDpiPresets "Cycle DPI Presets" "pointer.cycle_dpi_presets" Dpi Gauge,
             NextDpiPreset "Next DPI Preset" "pointer.next_dpi_preset" Dpi ArrowUp,
             PreviousDpiPreset "Previous DPI Preset" "pointer.previous_dpi_preset" Dpi ArrowDown,
@@ -404,6 +467,19 @@ macro_rules! for_each_unit_action {
             HorizontalScrollRight "Scroll Right" "actions.scroll_right" Scroll ScrollRight,
         }
     };
+}
+
+impl Action {
+    /// The value the wheel turns on the Actions Ring while the pointer rests on
+    /// this action. Choosing the action still runs it.
+    #[must_use]
+    pub const fn slider(&self) -> Option<RingSlider> {
+        match self {
+            Self::AdjustPhotoshop(adjustment) => Some(RingSlider::Photoshop(*adjustment)),
+            Self::ActiveAppVolume => Some(RingSlider::ActiveAppVolume),
+            _ => None,
+        }
+    }
 }
 pub(super) use for_each_unit_action;
 
@@ -433,16 +509,20 @@ macro_rules! derive_action_core {
                         None => format!("Tap {}", combo.rendered_key()),
                     },
                     Action::HoldModifier(mods) => format!("Hold {}", mods.rendered_label()),
+                    Action::RunIllustratorCommand(command) => command.label().into(),
+                    Action::SwitchAudioOutput(outputs) => outputs.label(),
+                    Action::AdjustPhotoshop(adjustment) => adjustment.label().into(),
                 }
             }
 
-            /// `None` for payload-carrying actions: their display text needs
-            /// interpolation or contains user data and cannot be represented by a key
-            /// alone.
+            /// `None` for actions whose payload is part of their display text: it
+            /// needs interpolation or contains user data and cannot be represented by
+            /// a key alone.
             #[must_use]
             pub fn translation_key(&self) -> Option<&'static str> {
                 match self {
                     $( Action::$variant => Some($translation_key), )*
+                    Action::AdjustPhotoshop(adjustment) => Some(adjustment.translation_key()),
                     Action::SetDpiPreset(_)
                     | Action::CustomShortcut(_)
                     | Action::TypeText(_)
@@ -452,7 +532,9 @@ macro_rules! derive_action_core {
                     | Action::OpenApplication(_)
                     | Action::HoldShortcut(_)
                     | Action::TapKeyHoldingModifiers(_)
-                    | Action::HoldModifier(_) => None,
+                    | Action::HoldModifier(_)
+                    | Action::RunIllustratorCommand(_)
+                    | Action::SwitchAudioOutput(_) => None,
                 }
             }
 
@@ -463,7 +545,10 @@ macro_rules! derive_action_core {
             pub fn translation_key_for_label(label: &str) -> Option<&'static str> {
                 match label {
                     $( $label => Some($translation_key), )*
-                    _ => None,
+                    _ => PhotoshopAdjustment::ALL
+                        .iter()
+                        .find(|adjustment| adjustment.label() == label)
+                        .map(|adjustment| adjustment.translation_key()),
                 }
             }
 
@@ -481,9 +566,12 @@ macro_rules! derive_action_core {
                     | Action::Workflow(_)
                     | Action::HoldShortcut(_)
                     | Action::TapKeyHoldingModifiers(_)
-                    | Action::HoldModifier(_) => Category::Editing,
+                    | Action::HoldModifier(_)
+                    | Action::RunIllustratorCommand(_)
+                    | Action::AdjustPhotoshop(_) => Category::Editing,
                     Action::SetDpiPreset(_) => Category::Dpi,
                     Action::OpenApplication(_) => Category::System,
+                    Action::SwitchAudioOutput(_) => Category::Media,
                 }
             }
 

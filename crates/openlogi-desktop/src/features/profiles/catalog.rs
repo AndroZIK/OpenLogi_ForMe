@@ -11,7 +11,7 @@ use gpui::{
     Window,
 };
 use gpui_kit::component::input::{InputEvent, InputState};
-use openlogi_core::app::AppId;
+use openlogi_core::app::{AppId, AppProfileKey};
 
 use super::browse::BrowseError;
 use super::{CatalogPresentation, ProfileChoice};
@@ -28,6 +28,9 @@ pub(crate) struct ProfileIconCache {
 
 impl ProfileIconCache {
     pub(super) fn state(&self, app: &str) -> ApplicationIconState {
+        if AppProfileKey::from(app).is_games() {
+            return ApplicationIconState::Games;
+        }
         match self.icons.borrow().get(app) {
             Some(Some(icon)) => ApplicationIconState::Ready(icon.clone()),
             Some(None) => ApplicationIconState::Missing,
@@ -42,6 +45,8 @@ pub(super) enum ApplicationIconState {
     Ready(Arc<RenderImage>),
     Loading,
     Missing,
+    /// The profile all games share has a drawn icon, and no application.
+    Games,
 }
 
 enum CatalogLoad {
@@ -166,7 +171,10 @@ impl AppCatalogPicker {
     /// Each application resolves independently and repaints on arrival, so a slow
     /// icon never holds up the rest.
     pub(super) fn ensure_icon(&mut self, app: &str, cx: &mut Context<Self>) {
-        if self.icons.icons.borrow().contains_key(app) || self.icon_tasks.contains_key(app) {
+        if AppProfileKey::from(app).is_games()
+            || self.icons.icons.borrow().contains_key(app)
+            || self.icon_tasks.contains_key(app)
+        {
             return;
         }
         let app = app.to_string();

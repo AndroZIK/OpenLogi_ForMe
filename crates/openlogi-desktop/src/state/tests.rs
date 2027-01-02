@@ -45,19 +45,24 @@ use super::{
 
 mod asset_targets;
 mod backlight;
+mod backup;
 mod bindings;
+mod browser;
 mod camera;
 pub(crate) mod device_list;
 mod device_names;
 mod dpi;
 mod drag_hold;
 mod easy_switch;
+mod figma;
 mod flow;
 pub(crate) mod fn_lock;
 pub(crate) mod force_sensing;
+mod games;
 pub(crate) mod keypad_pages;
 mod light_adoption;
 mod lighting;
+mod lightroom;
 mod os_layout;
 mod photoshop;
 mod pointer_speed;

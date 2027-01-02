@@ -12,6 +12,8 @@
 //! compile rather than silently no-op-ing.
 
 use super::action::{Action, WorkflowStep};
+use super::audio_output::AudioOutput;
+use super::illustrator::IllustratorCommand;
 use super::key_combo::KeyCombo;
 
 /// What firing an [`Action`] should do, independent of platform.
@@ -46,10 +48,21 @@ pub enum Effect<'a> {
     ValueOrScroll(ValueStep, ScrollDirection),
     /// Move a video editor's playhead.
     Playhead(PlayheadStep),
+    /// Step the slider under the pointer.
+    Slider(ValueStep),
+    /// Zoom the document in on an increase, and out on a decrease.
+    Zoom(ValueStep),
     /// Put an effect on the color node under the pointer.
     Node(NodeEffect),
+    /// Have Adobe Illustrator run a menu command.
+    Illustrator(IllustratorCommand),
+    /// Mute or unmute the program in front.
+    ActiveAppMute,
     /// Fire a media/volume key.
     Media(MediaKey),
+    /// Play sound through the next of these devices that is connected, or the
+    /// next connected device of any kind when none is named.
+    AudioOutput(&'a [AudioOutput]),
     /// A window-manager or power action with no shared cross-platform chord.
     Native(NativeAction),
     /// A power-user scripting escape hatch.
@@ -66,6 +79,9 @@ pub enum Effect<'a> {
     /// [`Action::HoldModifier`] is here because the agent holds its modifiers
     /// for the lifetime of the press (`openlogi_inject::press_hold_modifier`),
     /// so a one-shot dispatch has nothing to post.
+    ///
+    /// [`Action::AdjustPhotoshop`] is turned by the wheel while the Actions Ring
+    /// is open, never fired.
     AgentSide,
 }
 
@@ -118,7 +134,7 @@ impl ScrollDirection {
     }
 }
 
-/// Which way an [`Effect::Value`] steps.
+/// Which way an [`Effect::Value`] or an [`Effect::Slider`] steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ValueStep {
     /// Towards a larger value.
@@ -128,7 +144,8 @@ pub enum ValueStep {
 }
 
 impl ValueStep {
-    /// The key that steps a focused value field.
+    /// The key that steps a focused value field, or the slider under the
+    /// pointer.
     #[must_use]
     pub fn field_key(self) -> KeyCombo {
         named_key(match self {
@@ -307,6 +324,10 @@ pub enum Shortcut {
     NextTab,
     /// Switch to the previous tab.
     PrevTab,
+    /// Switch to the tab on the left in the tab strip.
+    TabLeft,
+    /// Switch to the tab on the right in the tab strip.
+    TabRight,
     /// Reload the current page.
     ReloadPage,
 }
@@ -362,6 +383,8 @@ pub enum NativeAction {
     CaptureRegion,
     /// Put the computer to sleep.
     Sleep,
+    /// Open the history of copied items.
+    ClipboardHistory,
 }
 
 /// A power-user scripting escape hatch, borrowed from its [`Action`].
@@ -378,6 +401,7 @@ pub enum Script<'a> {
 impl Action {
     /// Classify this action into the platform-neutral [`Effect`] IR.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one arm for every action")]
     pub fn effect(&self) -> Effect<'_> {
         match self {
             Action::None => Effect::None,
@@ -416,7 +440,14 @@ impl Action {
             }
             Action::PlayheadBack => Effect::Playhead(PlayheadStep::Back),
             Action::PlayheadForward => Effect::Playhead(PlayheadStep::Forward),
+            Action::IncreaseSlider => Effect::Slider(ValueStep::Increase),
+            Action::DecreaseSlider => Effect::Slider(ValueStep::Decrease),
             Action::ApplyColorSpaceTransform => Effect::Node(NodeEffect::ColorSpaceTransform),
+            Action::RunIllustratorCommand(command) => Effect::Illustrator(*command),
+            Action::ZoomIn => Effect::Zoom(ValueStep::Increase),
+            Action::ZoomOut => Effect::Zoom(ValueStep::Decrease),
+            Action::NextAudioOutput => Effect::AudioOutput(&[]),
+            Action::SwitchAudioOutput(outputs) => Effect::AudioOutput(outputs.as_slice()),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 
@@ -427,6 +458,8 @@ impl Action {
             Action::ReopenTab => Effect::Shortcut(Shortcut::ReopenTab),
             Action::NextTab => Effect::Shortcut(Shortcut::NextTab),
             Action::PrevTab => Effect::Shortcut(Shortcut::PrevTab),
+            Action::TabLeft => Effect::Shortcut(Shortcut::TabLeft),
+            Action::TabRight => Effect::Shortcut(Shortcut::TabRight),
             Action::ReloadPage => Effect::Shortcut(Shortcut::ReloadPage),
 
             Action::MissionControl => Effect::Native(NativeAction::MissionControl),
@@ -440,6 +473,7 @@ impl Action {
             Action::Screenshot => Effect::Native(NativeAction::Screenshot),
             Action::CaptureRegion => Effect::Native(NativeAction::CaptureRegion),
             Action::Sleep => Effect::Native(NativeAction::Sleep),
+            Action::ClipboardHistory => Effect::Native(NativeAction::ClipboardHistory),
 
             Action::PlayPause => Effect::Media(MediaKey::PlayPause),
             Action::NextTrack => Effect::Media(MediaKey::NextTrack),
@@ -447,6 +481,7 @@ impl Action {
             Action::VolumeUp => Effect::Media(MediaKey::VolumeUp),
             Action::VolumeDown => Effect::Media(MediaKey::VolumeDown),
             Action::MuteVolume => Effect::Media(MediaKey::Mute),
+            Action::ActiveAppVolume => Effect::ActiveAppMute,
             Action::MuteMicrophone => Effect::Media(MediaKey::MicrophoneMute),
 
             Action::CycleDpiPresets
@@ -464,7 +499,8 @@ impl Action {
             | Action::PreviousKeypadPage
             | Action::NextKeypadPage
             | Action::OpenApplication(_)
-            | Action::HoldModifier(_) => Effect::AgentSide,
+            | Action::HoldModifier(_)
+            | Action::AdjustPhotoshop(_) => Effect::AgentSide,
 
             Action::ScrollUp => Effect::Scroll(ScrollDirection::Up),
             Action::ScrollDown => Effect::Scroll(ScrollDirection::Down),

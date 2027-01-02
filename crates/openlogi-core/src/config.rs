@@ -12,6 +12,8 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "fs")]
+mod backup;
 mod button_map;
 mod device;
 mod drag_hold;
@@ -37,6 +39,8 @@ mod wheel_hold;
 #[cfg(feature = "fs")]
 mod tests;
 
+#[cfg(feature = "fs")]
+pub use backup::RestoreError;
 pub use device::{
     AppControls, DeviceConfig, DeviceIdentity, DisableKey, LinkConfig, LinkOverrides, LinkSetting,
 };
@@ -59,11 +63,11 @@ pub use revision::ConfigRevision;
 pub use settings::LightSettings;
 pub use settings::{
     AppIcon, AppSettings, Appearance, AssetSourcePreference, CameraControls, CameraStreamMode,
-    DeviceViewMode, GKeyOwner, GamingKeyMode, GlideShape, Lighting, MicrophoneIndicatorAppearance,
-    MicrophoneIndicatorPosition, MomentumParams, MomentumScrolling, MouseProfileTarget,
-    OnboardMemory, SMARTSHIFT_AUTO_DISENGAGE_DEFAULT, SMARTSHIFT_MIN_AUTO_DISENGAGE,
-    ScrollResolution, SmartShift, ThumbwheelSensitivity, UiScale, VerticalScrollSensitivity,
-    WheelMode,
+    DeviceViewMode, GKeyOwner, GameHaptics, GamingKeyMode, GlideShape, Lighting,
+    MicrophoneIndicatorAppearance, MicrophoneIndicatorPosition, MomentumParams, MomentumScrolling,
+    MouseProfileTarget, OnboardMemory, SMARTSHIFT_AUTO_DISENGAGE_DEFAULT,
+    SMARTSHIFT_MIN_AUTO_DISENGAGE, ScrollResolution, SmartShift, ThumbwheelSensitivity, UiScale,
+    VerticalScrollSensitivity, WheelMode,
 };
 
 use crate::app::AppAliases;

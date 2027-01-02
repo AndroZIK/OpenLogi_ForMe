@@ -15,6 +15,7 @@ use openlogi_core::binding::{
 };
 
 pub(crate) use self::shortcut_recorder::{Recording, RecordsShortcut, ShortcutRecorder};
+pub(crate) use self::sound_output::sound_output_button;
 pub(crate) use self::workflow::{WorkflowEditor, WorkflowScope, workflow_button};
 use crate::features::keyboard::editors::TextEditorKind;
 use crate::ui::action::localized_action_label;
@@ -23,6 +24,7 @@ use crate::ui::section::section_label;
 use crate::ui::theme::{Palette, Typography as _};
 
 mod shortcut_recorder;
+mod sound_output;
 mod workflow;
 
 pub(crate) const EDITOR_LIST_MAX_H: f32 = 360.;
@@ -182,14 +184,12 @@ pub(crate) fn editor_scroll_list(
     id: &'static str,
     rows: impl IntoIterator<Item = impl IntoElement>,
 ) -> impl IntoElement {
-    v_flex().max_h(px(EDITOR_LIST_MAX_H)).child(
-        div()
+    v_flex().max_h(px(EDITOR_LIST_MAX_H)).child(div()
             .overflow_y_scrollbar()
             // Every list shares this call site, which is the default
             // scroll-state key; the caller's id keeps each list's position.
             .id(id)
-            .children(rows),
-    )
+            .children(rows))
 }
 
 /// `on_invalid` runs when Add is pressed on a blank path so the owner can set
@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn every_reachable_action_icon_is_embedded() {
         use gpui::AssetSource as _;
-        use openlogi_core::binding::ApplicationTarget;
+        use openlogi_core::binding::{ApplicationTarget, AudioOutput, AudioOutputs};
         use openlogi_ui::action_icons::ActionIcons;
 
         let combo = || "Ctrl+A".parse().expect("Ctrl+A is a valid combo");
@@ -331,6 +331,13 @@ mod tests {
             Action::Workflow(Vec::new()),
             Action::OpenApplication(
                 ApplicationTarget::new("/usr/bin/true", "true").expect("non-empty path"),
+            ),
+            Action::SwitchAudioOutput(
+                AudioOutputs::new(vec![AudioOutput {
+                    id: "id".into(),
+                    name: "Headphones".into(),
+                }])
+                .expect("one device is enough"),
             ),
         ];
         for action in Action::catalog().into_iter().chain(uncataloged) {

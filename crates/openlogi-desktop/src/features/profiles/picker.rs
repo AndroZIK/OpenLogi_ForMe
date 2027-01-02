@@ -65,7 +65,12 @@ pub(super) fn add_app_popover(
             );
             let choices = model
                 .coverage
-                .choices(model.editing_app.as_ref(), catalog.read(cx), cx);
+                .choices(
+                    model.editing_app.as_ref(),
+                    model.profiles.iter().any(|profile| profile.app.is_games()),
+                    catalog.read(cx),
+                    cx,
+                );
             add_app_content(id_base, &choices, &catalog, &icons, &actions, pal, cx)
         })
 }
@@ -91,24 +96,26 @@ fn add_app_content(
             picker.ensure_icon(&choice.icon, cx);
         }
     });
+    let matching_row = |choice: &ProfileChoice| {
+        profile_matches_query(choice, &query).then(|| {
+            let icon = icons.state(&choice.icon);
+            application_row(
+                id_base,
+                choice.clone(),
+                icon,
+                actions.clone(),
+                pal,
+                popover.clone(),
+            )
+        })
+    };
+    let games_row = choices.games.as_ref().and_then(matching_row);
     let recent_rows = choices
         .recent
         .iter()
-        .filter(|choice| profile_matches_query(choice, &query))
-        .cloned()
-        .map(|choice| {
-            let icon = icons.state(&choice.icon);
-            application_row(id_base, choice, icon, actions.clone(), pal, popover.clone())
-        })
+        .filter_map(matching_row)
         .collect::<Vec<_>>();
-    let application_rows = match &choices.catalog {
-        CatalogPresentation::Ready(applications) => applications
-            .iter()
-            .filter(|choice| profile_matches_query(choice, &query))
-            .cloned()
-            .collect::<Vec<_>>(),
-        CatalogPresentation::Loading | CatalogPresentation::Failed => Vec::new(),
-    };
+    let application_rows = matching_applications(&choices.catalog, &query);
     let no_matches = matches!(&choices.catalog, CatalogPresentation::Ready(_))
         && application_rows.is_empty()
         && (query.is_empty() || recent_rows.is_empty());
@@ -127,6 +134,7 @@ fn add_app_content(
                 .cleanable(true)
                 .prefix(IconName::Search),
         )
+        .children(games_row)
         .when(!recent_rows.is_empty(), |card| {
             card.child(recent_heading(pal))
         })
@@ -344,6 +352,18 @@ fn applications_toggle(
         })
 }
 
+/// Empty while there is no catalog to search.
+fn matching_applications(catalog: &CatalogPresentation, query: &str) -> Vec<ProfileChoice> {
+    match catalog {
+        CatalogPresentation::Ready(applications) => applications
+            .iter()
+            .filter(|choice| profile_matches_query(choice, query))
+            .cloned()
+            .collect(),
+        CatalogPresentation::Loading | CatalogPresentation::Failed => Vec::new(),
+    }
+}
+
 fn profile_matches_query(choice: &ProfileChoice, query: &str) -> bool {
     query.is_empty()
         || choice.name.to_lowercase().contains(query)
@@ -359,11 +379,18 @@ fn application_row(
     popover: WeakEntity<PopoverState>,
 ) -> gpui::Div {
     let app = choice.app.clone();
-    let aria_label = format!("{}: {}", choice.name, choice.app);
+    let row_id = format!("{id_base}:catalog-app:{app}");
+    let caption = if app.is_games() {
+        tr!("profiles.games_caption").to_string()
+    } else {
+        app.to_string()
+    };
+    let aria_label = format!("{}: {caption}", choice.name);
     div().h(px(APP_ROW_H)).child(
-        MenuRow::new(format!("{id_base}:catalog-app:{}", choice.app))
+        MenuRow::new(row_id.clone())
             .role(Role::MenuItem)
             .aria_label(aria_label)
+            .debug_selector(move || row_id.clone())
             .child(
                 h_flex()
                     .min_w_0()
@@ -379,12 +406,16 @@ fn application_row(
                                     .truncate()
                                     .text_caption()
                                     .text_color(pal.text_muted)
-                                    .child(choice.app.to_string()),
+                                    .child(caption),
                             ),
                     ),
             )
             .on_click(move |_event, window, cx| {
-                actions.select(Some(app.clone()), cx);
+                if app.is_games() {
+                    actions.add_games(cx);
+                } else {
+                    actions.select(Some(app.clone()), cx);
+                }
                 if let Some(popover) = popover.upgrade() {
                     popover.update(cx, |state, cx| state.dismiss(window, cx));
                 }

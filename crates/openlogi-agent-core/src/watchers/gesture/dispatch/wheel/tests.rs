@@ -642,6 +642,20 @@ fn a_value_step_repeats_about_once_per_ratchet() {
     );
 }
 
+/// A steady roll goes on through the tabs, about eight to a revolution.
+#[test]
+fn a_roll_goes_through_the_tabs() {
+    let scale = ScrollScale::new(TRACED, ThumbwheelSensitivity::DEFAULT);
+    let now = Instant::now();
+    let mut direction = WheelDirection::default();
+    let tabs = (0..120)
+        .filter(|_| {
+            direction.advance(&Action::TabRight, 1, scale, now) == WheelOutput::FireAction(1)
+        })
+        .count();
+    assert_eq!(tabs, 8);
+}
+
 #[test]
 fn a_step_without_a_target_scrolls() {
     let now = Instant::now();
@@ -800,4 +814,45 @@ fn a_playhead_step_repeats_about_once_per_ratchet_and_others_keep_their_action()
         wheels.stride(turn, &Action::VolumeUp, TRACED, now),
         Action::VolumeUp
     );
+}
+
+#[test]
+fn a_slider_steps_about_once_per_ratchet_and_keeps_its_step_in_a_fast_roll() {
+    let now = Instant::now();
+    let mut wheels = WheelAccumulators::default();
+    let scale = ScrollScale::new(TRACED, ThumbwheelSensitivity::DEFAULT);
+    let turn = WheelRotation::from_increments(70).expect("a rotation");
+    for action in [Action::IncreaseSlider, Action::DecreaseSlider] {
+        assert_eq!(wheels.stride(turn, &action, TRACED, now), action);
+        assert_eq!(
+            wheels.advance(turn, &action, scale, now),
+            WheelOutput::FireAction(10)
+        );
+    }
+}
+
+#[test]
+fn zooming_repeats_for_as_long_as_the_wheel_turns() {
+    let now = Instant::now();
+    let mut wheels = WheelAccumulators::default();
+    let scale = ScrollScale::new(TRACED, ThumbwheelSensitivity::DEFAULT);
+    for (increments, action) in [(21, Action::ZoomIn), (-21, Action::ZoomOut)] {
+        let turn = WheelRotation::from_increments(increments).expect("a rotation");
+        for _ in 0..2 {
+            assert_eq!(
+                wheels.advance(turn, &action, scale, now),
+                WheelOutput::FireAction(3)
+            );
+        }
+    }
+}
+
+#[test]
+fn a_slider_takes_as_much_rotation_as_a_bound_value() {
+    let sensitivity = ThumbwheelSensitivity::default();
+    let step = i16::try_from(action_threshold(&Action::IncreaseValue, sensitivity)).unwrap();
+    for (increments, steps) in [(step, 1.0), (-2 * step, -2.0)] {
+        let rotation = WheelRotation::from_increments(increments).unwrap();
+        assert!((rotation.slider_steps(sensitivity) - steps).abs() < 1e-9);
+    }
 }

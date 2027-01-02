@@ -31,6 +31,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WM_SYSKEYUP, WM_XBUTTONDOWN, WM_XBUTTONUP, XBUTTON1, XBUTTON2,
 };
 
+use openlogi_core::app::ProcessId;
 use openlogi_core::config::FunctionKey;
 
 use super::cursor::{MonitorDpi, PhysicalCursorPosition};
@@ -47,6 +48,30 @@ const WHEEL_DELTA: f64 = 120.0;
 
 /// UTF-16 units in the longest image path Windows reports (a `\\?\` long path).
 const LONG_PATH_UNITS: usize = 32_768;
+
+/// The process that owns the window in front.
+fn frontmost_process() -> Option<u32> {
+    // SAFETY: GetForegroundWindow takes no arguments and returns a window handle
+    // or null; no preconditions.
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.is_null() {
+        return None;
+    }
+
+    let mut pid = 0;
+    // SAFETY: `hwnd` is the non-null handle just returned; `&raw mut pid` is a
+    // valid out-pointer the call writes the owning process id into.
+    unsafe {
+        GetWindowThreadProcessId(hwnd, &raw mut pid);
+    }
+    (pid != 0).then_some(pid)
+}
+
+/// The application in front and its process, both of one window.
+pub(crate) fn frontmost_application_process() -> Option<(ForegroundApp, ProcessId)> {
+    let pid = frontmost_process()?;
+    Some((application_for_process(pid)?, ProcessId::new(pid)?))
+}
 
 pub(super) fn application_for_process(pid: u32) -> Option<ForegroundApp> {
     // SAFETY: OpenProcess accepts a PID by value; a successful handle is owned here.
@@ -147,24 +172,7 @@ impl HookBackend for Backend {
     }
 
     fn frontmost_app() -> Option<ForegroundApp> {
-        // SAFETY: GetForegroundWindow takes no arguments and returns a window handle
-        // or null; no preconditions.
-        let hwnd = unsafe { GetForegroundWindow() };
-        if hwnd.is_null() {
-            return None;
-        }
-
-        let mut pid = 0;
-        // SAFETY: `hwnd` is the non-null handle just returned; `&raw mut pid` is a
-        // valid out-pointer the call writes the owning process id into.
-        unsafe {
-            GetWindowThreadProcessId(hwnd, &raw mut pid);
-        }
-        if pid == 0 {
-            return None;
-        }
-
-        application_for_process(pid)
+        application_for_process(frontmost_process()?)
     }
 
     fn cursor_position() -> Option<CursorPosition> {

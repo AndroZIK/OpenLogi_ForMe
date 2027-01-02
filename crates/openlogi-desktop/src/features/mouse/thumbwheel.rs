@@ -49,6 +49,8 @@ pub(crate) enum ThumbwheelPreset {
     BrushSizeOrScrollReversed,
     BrowserHistory,
     Tabs,
+    TabStrip,
+    TabStripReversed,
     Desktops,
     DesktopsReversed,
     Tracks,
@@ -63,10 +65,12 @@ pub(crate) enum ThumbwheelPreset {
     TextCursorReversed,
     Playhead,
     PlayheadReversed,
+    Slider,
+    Zoom,
 }
 
 impl ThumbwheelPreset {
-    pub(crate) const ALL: [Self; 21] = [
+    pub(crate) const ALL: [Self; 25] = [
         Self::BackForward,
         Self::UndoRedo,
         Self::BrushSizeOrValue,
@@ -74,6 +78,8 @@ impl ThumbwheelPreset {
         Self::BrushSizeOrScrollReversed,
         Self::BrowserHistory,
         Self::Tabs,
+        Self::TabStrip,
+        Self::TabStripReversed,
         Self::Desktops,
         Self::DesktopsReversed,
         Self::Tracks,
@@ -88,6 +94,8 @@ impl ThumbwheelPreset {
         Self::TextCursorReversed,
         Self::Playhead,
         Self::PlayheadReversed,
+        Self::Slider,
+        Self::Zoom,
     ];
 
     #[must_use]
@@ -107,6 +115,9 @@ impl ThumbwheelPreset {
             ),
             Self::BrowserHistory => (Action::BrowserBack, Action::BrowserForward),
             Self::Tabs => (Action::PrevTab, Action::NextTab),
+            // As the scrolling does: up goes left.
+            Self::TabStrip => (Action::TabRight, Action::TabLeft),
+            Self::TabStripReversed => (Action::TabLeft, Action::TabRight),
             Self::Desktops => (Action::PreviousDesktop, Action::NextDesktop),
             Self::DesktopsReversed => (Action::NextDesktop, Action::PreviousDesktop),
             Self::Tracks => (Action::PrevTrack, Action::NextTrack),
@@ -128,6 +139,8 @@ impl ThumbwheelPreset {
             // As the scrolling does: up goes left, towards the start.
             Self::Playhead => (Action::PlayheadForward, Action::PlayheadBack),
             Self::PlayheadReversed => (Action::PlayheadBack, Action::PlayheadForward),
+            Self::Slider => (Action::DecreaseSlider, Action::IncreaseSlider),
+            Self::Zoom => (Action::ZoomOut, Action::ZoomIn),
         };
         ThumbwheelPair { backward, forward }
     }
@@ -150,6 +163,8 @@ impl ThumbwheelPreset {
             Self::BrushSizeOrScrollReversed => "pointer.brush_size_or_scroll_reversed",
             Self::BrowserHistory => "pointer.browser_back_forward",
             Self::Tabs => "pointer.previous_next_tab",
+            Self::TabStrip => "pointer.tab_strip",
+            Self::TabStripReversed => "pointer.tab_strip_reversed",
             Self::Desktops => "pointer.previous_next_desktop",
             Self::DesktopsReversed => "pointer.next_previous_desktop",
             Self::Tracks => "pointer.previous_next_track",
@@ -166,6 +181,8 @@ impl ThumbwheelPreset {
             Self::TextCursorReversed => "pointer.text_cursor_reversed",
             Self::Playhead => "pointer.playhead",
             Self::PlayheadReversed => "pointer.playhead_reversed",
+            Self::Slider => "pointer.slider",
+            Self::Zoom => "pointer.zoom",
         }
     }
 
@@ -178,7 +195,9 @@ impl ThumbwheelPreset {
                 "action-icons/brush.svg"
             }
             Self::BrowserHistory => "action-icons/arrow-right.svg",
-            Self::Tabs => "action-icons/chevron-right.svg",
+            Self::Tabs | Self::TabStrip | Self::TabStripReversed => {
+                "action-icons/chevron-right.svg"
+            }
             Self::Desktops | Self::DesktopsReversed => "action-icons/square-arrow-right.svg",
             Self::Tracks => "action-icons/skip-forward.svg",
             Self::Volume | Self::VolumeReversed => "action-icons/volume-2.svg",
@@ -189,6 +208,8 @@ impl ThumbwheelPreset {
             }
             Self::TextCursor | Self::TextCursorReversed => "action-icons/type.svg",
             Self::Playhead | Self::PlayheadReversed => "action-icons/play.svg",
+            Self::Slider => "action-icons/sliders-horizontal.svg",
+            Self::Zoom => "action-icons/zoom-in.svg",
         }
     }
 }
@@ -224,6 +245,8 @@ mod tests {
             ),
             (Action::BrowserBack, Action::BrowserForward),
             (Action::PrevTab, Action::NextTab),
+            (Action::TabRight, Action::TabLeft),
+            (Action::TabLeft, Action::TabRight),
             (Action::PreviousDesktop, Action::NextDesktop),
             (Action::NextDesktop, Action::PreviousDesktop),
             (Action::PrevTrack, Action::NextTrack),
@@ -238,6 +261,8 @@ mod tests {
             (Action::TextCursorLeft, Action::TextCursorRight),
             (Action::PlayheadForward, Action::PlayheadBack),
             (Action::PlayheadBack, Action::PlayheadForward),
+            (Action::DecreaseSlider, Action::IncreaseSlider),
+            (Action::ZoomOut, Action::ZoomIn),
         ];
 
         assert_eq!(expected.len(), ThumbwheelPreset::ALL.len());

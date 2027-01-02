@@ -12,6 +12,7 @@ use openlogi_hid::{
     FnLockState, ForceSensingInfo, HidppOperation, PointerSpeed, ReportRate, ReportRateInfo,
     SidetoneLevel, SmartShiftStatus, WriteError,
 };
+use tokio::sync::watch;
 use tracing::warn;
 
 use crate::capture_plan::SharedCapturePlans;
@@ -29,7 +30,7 @@ use crate::watchers::keyboard::SharedKeyboardSpecs;
 use crate::watchers::light::WatchedLights;
 use crate::{DpiCycles, PointerSpeeds};
 
-use super::publish::{Publications, write_value};
+use super::publish::{GameHapticsTarget, Publications, write_value};
 
 /// The orchestrator remains the sole producer for its watch-backed projections;
 /// consumers receive only read capabilities through this type.
@@ -83,6 +84,8 @@ pub struct SharedHandles {
     pub linked_host_switch: LinkedHostSwitch,
     /// The online lights to watch for changes made on the light itself.
     pub watched_lights: WatchedLights,
+    /// `None` while no game is in front or no mouse should vibrate with it.
+    pub game_haptics: watch::Receiver<Arc<Option<GameHapticsTarget>>>,
     pub(super) pointer_speeds: Arc<PointerSpeeds>,
     pub(super) write_orders: WriteOrders,
     /// `None` while no watcher runs.
@@ -155,6 +158,7 @@ impl SharedHandles {
             linked_host_switch: LinkedHostSwitch::new(&host_switch_links),
             host_switch_links,
             watched_lights: publications.watched_lights.subscribe(),
+            game_haptics: publications.game_haptics.subscribe(),
             pointer_speeds: Arc::default(),
             write_orders: WriteOrders::default(),
             inventory_refresh: Arc::default(),

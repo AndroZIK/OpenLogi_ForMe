@@ -286,6 +286,7 @@ mod tests {
                 actions.dispatcher(),
                 scroll.input(),
                 shared.hook_maps.clone(),
+                Arc::default(),
             ),
         );
         assert!(

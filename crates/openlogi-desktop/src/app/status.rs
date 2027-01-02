@@ -152,6 +152,15 @@ pub(super) fn config_issue_body(message: SharedString, cx: &App) -> Div {
                         .on_click(|_, _, cx| open_config_folder(cx)),
                 )
                 .child(
+                    Button::new("restore-after-config-error")
+                        .label(tr!("backup.restore"))
+                        .debug_selector(|| "restore-after-config-error".into())
+                        .on_click(|_, _, cx| {
+                            use crate::windows::settings::{SettingsPage, open_at};
+                            open_at(SettingsPage::Backup, cx);
+                        }),
+                )
+                .child(
                     Button::new("restart-after-config-error")
                         .primary()
                         .label(tr!("agent.relaunch_openlogi"))

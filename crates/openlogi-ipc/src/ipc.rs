@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use openlogi_core::app::ForegroundApp;
-use openlogi_core::binding::{ActionRingIcon, ActionRingSize, ActionRingSlot};
+use openlogi_core::binding::{ActionRingIcon, ActionRingPosition, ActionRingSize, ActionRingSlot};
 use openlogi_core::config::{
     ConfigKey, ConfigRevision, FlowPeerName, FlowPublicKey, Lighting, MicrophoneIndicatorAppearance,
 };
@@ -39,12 +39,18 @@ pub use succession::Identity;
 /// ones.
 ///
 /// v50: `ActionRingIcon` gained the image-editing glyphs, `Move` to `Ruler`,
+/// then `Headphones`, `Sun`, and `Thermometer`,
 /// and `Action` gained `IncreaseValue`, `DecreaseValue`,
 /// `TextCursorLeft`, `TextCursorRight`, `IncreaseBrushOrScrollLeft` to
 /// `DecreaseBrushOrScrollLeft`, `PlayheadBack`,
-/// `PlayheadForward`, and `ApplyColorSpaceTransform`.
+/// `PlayheadForward`, `ApplyColorSpaceTransform`,
+/// `IncreaseSlider`, `DecreaseSlider`, `TabLeft`, `TabRight`,
+/// `RunIllustratorCommand`, `ZoomIn`, `ZoomOut`, `NextAudioOutput`,
+/// `SwitchAudioOutput`, `AdjustPhotoshop`, `ActiveAppVolume`, and
+/// `ClipboardHistory`.
 ///      `ActionRingPresentation` gained `folder`, `ActionRingInvocation` gained
-///      `opening` and `in_folder`, and `action_ring_back` was appended.
+///      `value`, and `action_ring_hover` and
+///      `action_ring_activate` take an `ActionRingPosition`.
 ///      `KeyCombo` accepts the key usages of F21 to F24 (`0x70` to `0x73`).
 pub const PROTOCOL_VERSION: u32 = 50;
 
@@ -626,9 +632,9 @@ pub struct ActionRingPresentation {
     pub literal: bool,
     /// Fully resolved; the overlay does not need the executable action.
     pub icon: ActionRingIcon,
-    /// Choosing the slot opens a folder instead of running an action. Its `label`
-    /// is empty when the user gave it no name.
-    pub folder: bool,
+    /// The contents of a folder, which holds actions only, or `None` for an action.
+    /// A folder's `label` is empty when the user gave it no name.
+    pub folder: Option<BTreeMap<ActionRingSlot, ActionRingPresentation>>,
 }
 
 /// Opaque Actions Ring identity, distinct from pairing and input sessions.
@@ -662,12 +668,19 @@ pub struct ActionRingInvocation {
     pub language: Option<String>,
     /// How large the overlay draws this ring.
     pub size: ActionRingSize,
-    /// The session the ring opened with. Each move into a folder or back is a new
-    /// session of the same opening, which the overlay draws where the ring
-    /// already is.
-    pub opening: ActionRingSessionId,
-    /// The slots are those of a folder, which [`Agent::action_ring_back`] leaves.
-    pub in_folder: bool,
+    /// The value of the slider under the pointer. It changes within a session.
+    pub value: Option<ActionRingValue>,
+}
+
+/// The value of one slider on the ring.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionRingValue {
+    /// Where the slider sits.
+    pub position: ActionRingPosition,
+    /// The value as it is written, which is the same in every language.
+    pub text: String,
+    /// How far the slider is filled, from 0 to 100.
+    pub level: u8,
 }
 
 /// Its own cell rather than a field of [`AgentSnapshot`]: the overlay is a
@@ -867,17 +880,17 @@ pub trait Agent {
     /// instead of having missed its invocation. The method stays because trait
     /// order is wire format.
     async fn next_action_ring() -> Option<ActionRingInvocation>;
-    /// Releasing the held trigger chooses the slot last reported here; a changed
-    /// slot also plays optional haptic feedback.
+    /// Releasing the held trigger chooses the position last reported here; a changed
+    /// position also plays optional haptic feedback.
     async fn action_ring_hover(
         session_id: ActionRingSessionId,
-        slot: ActionRingSlot,
+        position: ActionRingPosition,
     ) -> Result<(), ActionRingCommandError>;
-    /// Executes the snapshotted action, or opens the folder in the slot. Both
-    /// consume the session; an opened folder is observed as a new one.
+    /// Executes the snapshotted action and consumes the session. A folder runs
+    /// nothing and leaves the ring open.
     async fn action_ring_activate(
         session_id: ActionRingSessionId,
-        slot: ActionRingSlot,
+        position: ActionRingPosition,
     ) -> Result<(), ActionRingCommandError>;
     /// Close a ring without executing an action.
     async fn action_ring_cancel(session_id: ActionRingSessionId);
@@ -1057,7 +1070,7 @@ pub trait Agent {
     async fn cancel_flow_pairing() -> Result<(), FlowPairingCommandError>;
     /// Cancels an attempt in progress.
     async fn stop_flow_pairing();
-    /// Releasing the held trigger then cancels instead of choosing the slot last
+    /// Releasing the held trigger then cancels instead of choosing the position last
     /// reported by [`Agent::action_ring_hover`].
     async fn action_ring_unhover(
         session_id: ActionRingSessionId,
@@ -1069,10 +1082,4 @@ pub trait Agent {
     async fn microphone_indicator(
         previous: MicrophoneIndicatorObservation,
     ) -> MicrophoneIndicatorObservation;
-
-    /// Returns from a folder to the ring it is in, which is observed as a new
-    /// session.
-    async fn action_ring_back(
-        session_id: ActionRingSessionId,
-    ) -> Result<(), ActionRingCommandError>;
 }
