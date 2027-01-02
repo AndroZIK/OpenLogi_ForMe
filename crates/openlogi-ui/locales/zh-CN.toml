@@ -410,6 +410,12 @@ momentum_custom_general_on = "这只鼠标有单独的设置。「设置 › 通
 momentum_custom_general_off = "这只鼠标有单独的设置。「设置 › 通用」中惯性滑动为关闭。"
 momentum_use_general = "使用通用设置"
 momentum_override_count = "单独设置的鼠标：%{count} 只"
+game_haptics = "游戏振动"
+game_haptics_sounds = "可感知的声音"
+game_haptics_description = "OpenLogi 会聆听前台游戏，将枪声、爆炸声等突然的巨响转化为短促振动。它不会听取其他程序，也不会保存任何声音。"
+game_haptics_loud_only = "仅巨响"
+game_haptics_balanced = "均衡"
+game_haptics_most = "大多数"
 
 [actions]
 bind_control = "绑定 %{name}"

@@ -434,6 +434,13 @@ Common device fields are:
   own force, and the agent never writes one. The desktop app sets it with the
   Press force slider in the Haptic Sense Panel's inspector on the mouse page,
   which saves the force the device reads back
+- `game_haptics` for mice with a haptic motor (HID++ `0x19b0`, the MX Master
+  4), on Windows: which sounds of the game in front the mouse plays as short
+  vibrations. `"off"` is the default; `"loud_only"`, `"balanced"`, and `"most"`
+  reach 6, 12, and 20 dB below the loudest recent sound. OpenLogi listens only
+  to the game, only while it is in front, and saves no sound. What counts as a
+  game is under [Games](#games); a game installed elsewhere stays still. The
+  desktop app sets it on the Pointer tab
 - `g_key_owner` for G-series keyboards with HID++ `0x8010` G-keys:
   `"openlogi"` hands the whole G1–G5 row to OpenLogi, so every G-key runs its
   binding and an unbound one does nothing; absent or `"keyboard"` leaves the

@@ -410,6 +410,12 @@ momentum_custom_general_on = "Ta mysz ma własne ustawienia. W Ustawienia › Og
 momentum_custom_general_off = "Ta mysz ma własne ustawienia. W Ustawienia › Ogólne ślizg jest wyłączony."
 momentum_use_general = "Użyj ustawień ogólnych"
 momentum_override_count = "Myszy z własnymi ustawieniami: %{count}"
+game_haptics = "Wibracje w grach"
+game_haptics_sounds = "Odczuwane dźwięki"
+game_haptics_description = "OpenLogi słucha gry na pierwszym planie i odtwarza nagłe głośne dźwięki, takie jak strzały i wybuchy, jako krótkie wibracje. Nie słyszy innych programów i nie zapisuje dźwięku."
+game_haptics_loud_only = "Tylko głośne"
+game_haptics_balanced = "Umiarkowanie"
+game_haptics_most = "Większość"
 
 [actions]
 bind_control = "Przypisz %{name}"

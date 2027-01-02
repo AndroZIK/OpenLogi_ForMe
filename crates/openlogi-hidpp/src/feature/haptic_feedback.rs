@@ -17,6 +17,10 @@ bitflags::bitflags! {
     pub struct SupportedWaveforms: u32 {
         /// A damp state-change pulse, used after activating a ring action.
         const DAMP_STATE_CHANGE = 1 << 1;
+        /// A hard, short hit, used for the loudest sounds of a game.
+        const SHARP_COLLISION = 1 << 2;
+        /// A softer hit, used for the less loud sounds of a game.
+        const DAMP_COLLISION = 1 << 3;
         /// A subtle collision pulse, used when the highlighted ring slot changes.
         const SUBTLE_COLLISION = 1 << 4;
     }
@@ -52,6 +56,11 @@ bitflags::bitflags! {
 pub enum HapticWaveform {
     /// Confirmation pulse used when an action runs.
     DampStateChange = 1,
+    /// Hard, short hit. This ID and the next are the ones the public `mx4-sdk`
+    /// project lists; the mask it read from an MX Master 4 has both.
+    SharpCollision = 2,
+    /// Softer hit.
+    DampCollision = 3,
     /// Light boundary pulse used for hover transitions.
     SubtleCollision = 4,
 }

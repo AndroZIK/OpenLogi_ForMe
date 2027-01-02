@@ -410,6 +410,12 @@ momentum_custom_general_on = "이 마우스에는 자체 설정이 있습니다.
 momentum_custom_general_off = "이 마우스에는 자체 설정이 있습니다. 설정 › 일반에서는 관성 스크롤이 꺼져 있습니다."
 momentum_use_general = "일반 설정 사용"
 momentum_override_count = "자체 설정이 있는 마우스: %{count}"
+game_haptics = "게임 진동"
+game_haptics_sounds = "진동으로 느낄 소리"
+game_haptics_description = "OpenLogi가 앞에 있는 게임의 소리를 듣고 총소리나 폭발음처럼 갑작스럽고 큰 소리를 짧은 진동으로 전합니다. 다른 프로그램의 소리는 듣지 않으며 소리를 저장하지 않습니다."
+game_haptics_loud_only = "큰 소리만"
+game_haptics_balanced = "균형"
+game_haptics_most = "대부분"
 
 [actions]
 bind_control = "%{name} 지정"

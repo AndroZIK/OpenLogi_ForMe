@@ -410,6 +410,12 @@ momentum_custom_general_on = "Este ratón tiene sus propios ajustes. En Ajustes 
 momentum_custom_general_off = "Este ratón tiene sus propios ajustes. En Ajustes › General, el deslizamiento está desactivado."
 momentum_use_general = "Usar ajustes generales"
 momentum_override_count = "Ratones con ajustes propios: %{count}"
+game_haptics = "Vibración en los juegos"
+game_haptics_sounds = "Sonidos que se sienten"
+game_haptics_description = "OpenLogi escucha el juego en primer plano y reproduce los sonidos fuertes y repentinos, como disparos y explosiones, como vibraciones breves. No oye otros programas ni guarda ningún sonido."
+game_haptics_loud_only = "Solo fuertes"
+game_haptics_balanced = "Equilibrado"
+game_haptics_most = "La mayoría"
 
 [actions]
 bind_control = "Asignar %{name}"

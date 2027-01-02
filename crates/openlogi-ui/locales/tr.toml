@@ -410,6 +410,12 @@ momentum_custom_general_on = "Bu farenin kendi ayarları var. Ayarlar › Genel'
 momentum_custom_general_off = "Bu farenin kendi ayarları var. Ayarlar › Genel'de kayma kapalı."
 momentum_use_general = "Genel ayarları kullan"
 momentum_override_count = "Kendi ayarları olan fareler: %{count}"
+game_haptics = "Oyunlarda titreşim"
+game_haptics_sounds = "Hissedilecek sesler"
+game_haptics_description = "OpenLogi öndeki oyunu dinler ve silah sesi ya da patlama gibi ani, yüksek sesleri kısa titreşimlerle iletir. Başka programları duymaz ve hiçbir sesi kaydetmez."
+game_haptics_loud_only = "Yalnızca yüksek"
+game_haptics_balanced = "Dengeli"
+game_haptics_most = "Çoğu"
 
 [actions]
 bind_control = "%{name} ata"

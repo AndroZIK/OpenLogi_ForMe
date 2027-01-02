@@ -410,6 +410,12 @@ momentum_custom_general_on = "Questo mouse ha impostazioni proprie. In Impostazi
 momentum_custom_general_off = "Questo mouse ha impostazioni proprie. In Impostazioni › Generale lo scivolamento è disattivato."
 momentum_use_general = "Usa le impostazioni generali"
 momentum_override_count = "Mouse con impostazioni proprie: %{count}"
+game_haptics = "Vibrazione nei giochi"
+game_haptics_sounds = "Suoni da percepire"
+game_haptics_description = "OpenLogi ascolta il gioco in primo piano e riproduce i suoni forti e improvvisi, come spari ed esplosioni, con brevi vibrazioni. Non sente altri programmi e non salva alcun suono."
+game_haptics_loud_only = "Solo forti"
+game_haptics_balanced = "Bilanciato"
+game_haptics_most = "Quasi tutti"
 
 [actions]
 bind_control = "Associa %{name}"

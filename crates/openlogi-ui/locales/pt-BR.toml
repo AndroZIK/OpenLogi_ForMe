@@ -410,6 +410,12 @@ momentum_custom_general_on = "Este mouse tem ajustes próprios. Em Ajustes › G
 momentum_custom_general_off = "Este mouse tem ajustes próprios. Em Ajustes › Geral, o deslizamento está desativado."
 momentum_use_general = "Usar ajustes gerais"
 momentum_override_count = "Mouses com ajustes próprios: %{count}"
+game_haptics = "Vibração nos jogos"
+game_haptics_sounds = "Sons para sentir"
+game_haptics_description = "O OpenLogi ouve o jogo em primeiro plano e reproduz sons altos e repentinos, como tiros e explosões, em vibrações curtas. Ele não ouve outros programas nem salva nenhum som."
+game_haptics_loud_only = "Só os altos"
+game_haptics_balanced = "Equilibrado"
+game_haptics_most = "A maioria"
 
 [actions]
 bind_control = "Atribuir %{name}"

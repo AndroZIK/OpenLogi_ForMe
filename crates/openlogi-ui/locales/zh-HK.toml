@@ -410,6 +410,12 @@ momentum_custom_general_on = "這隻滑鼠有單獨的設定。「設定 › 一
 momentum_custom_general_off = "這隻滑鼠有單獨的設定。「設定 › 一般」中慣性滑行為關閉。"
 momentum_use_general = "使用一般設定"
 momentum_override_count = "單獨設定的滑鼠：%{count} 隻"
+game_haptics = "遊戲震動"
+game_haptics_sounds = "可感受的聲音"
+game_haptics_description = "OpenLogi 會聆聽前景遊戲，將槍聲、爆炸聲等突然的巨響轉化為短促震動。它不會聆聽其他程式，也不會儲存任何聲音。"
+game_haptics_loud_only = "僅巨響"
+game_haptics_balanced = "均衡"
+game_haptics_most = "大部分"
 
 [actions]
 bind_control = "綁定 %{name}"

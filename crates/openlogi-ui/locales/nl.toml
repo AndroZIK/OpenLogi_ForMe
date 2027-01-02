@@ -410,6 +410,12 @@ momentum_custom_general_on = "Deze muis heeft eigen instellingen. In Instellinge
 momentum_custom_general_off = "Deze muis heeft eigen instellingen. In Instellingen › Algemeen staat glijden uit."
 momentum_use_general = "Algemene instellingen gebruiken"
 momentum_override_count = "Muizen met eigen instellingen: %{count}"
+game_haptics = "Trillen in games"
+game_haptics_sounds = "Voelbare geluiden"
+game_haptics_description = "OpenLogi luistert naar de game op de voorgrond en geeft plotselinge harde geluiden, zoals schoten en explosies, weer als korte trillingen. Andere programma's hoort het niet en er wordt geen geluid opgeslagen."
+game_haptics_loud_only = "Alleen hard"
+game_haptics_balanced = "Gebalanceerd"
+game_haptics_most = "De meeste"
 
 [actions]
 bind_control = "%{name} toewijzen"

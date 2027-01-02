@@ -6341,6 +6341,7 @@ dependencies = [
  "openlogi-core",
  "openlogi-device",
  "openlogi-fixture",
+ "openlogi-game-sound",
  "openlogi-hid",
  "openlogi-hook",
  "openlogi-inject",
@@ -6545,6 +6546,7 @@ dependencies = [
  "openlogi-clipboard",
  "openlogi-core",
  "openlogi-fixture",
+ "openlogi-game-sound",
  "openlogi-hook",
  "openlogi-ipc",
  "openlogi-permissions",
@@ -6619,6 +6621,17 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "x509-parser",
+]
+
+[[package]]
+name = "openlogi-game-sound"
+version = "0.9.1"
+dependencies = [
+ "openlogi-core",
+ "thiserror 2.0.18",
+ "tracing",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]

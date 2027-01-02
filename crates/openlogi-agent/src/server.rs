@@ -23,6 +23,7 @@ use openlogi_core::binding::ActionRingPosition;
 use openlogi_core::config::{ConfigFile, ConfigRevision, Lighting};
 use openlogi_core::device::DeviceInventory;
 use openlogi_core::hid::HostSlot;
+use openlogi_game_sound::Impact;
 use openlogi_hid::{
     BacklightChange, BacklightState, DeviceRoute, Dpi, DpiInfo, EasySwitchHosts, FnLockState,
     ForceSensingInfo, HapticRestore, HapticRestoreOutcome, HapticWaveform, HidppOperation,
@@ -60,7 +61,7 @@ pub struct AgentServer {
     pub event_monitor: SharedEventMonitor,
     pub action_ring: Arc<ActionRingManager>,
     pub dispatcher: ActionDispatcher,
-    pub ring_haptics: RingHapticPlayer,
+    pub haptics: HapticPlayer,
     pub backlight_overlay: BacklightOverlayManager,
     /// Forwards each connection's [`ClientKind`] declaration to the
     /// dormancy gate.
@@ -113,7 +114,7 @@ impl AgentServer {
         dispatcher: ActionDispatcher,
         backlight_overlay: BacklightOverlayManager,
     ) -> (Self, tokio::sync::mpsc::UnboundedReceiver<ClientKind>) {
-        let ring_haptics = RingHapticPlayer::spawn(shared.clone());
+        let haptics = HapticPlayer::spawn(shared.clone());
         let (demand, declarations) = tokio::sync::mpsc::unbounded_channel();
         (
             Self {
@@ -124,7 +125,7 @@ impl AgentServer {
                 event_monitor,
                 action_ring,
                 dispatcher,
-                ring_haptics,
+                haptics,
                 backlight_overlay,
                 demand,
                 reloads: Arc::default(),
@@ -615,8 +616,7 @@ impl Agent for AgentServer {
         position: ActionRingPosition,
     ) -> Result<(), ActionRingCommandError> {
         if let Some(hover) = self.action_ring.hover(session_id, position)? {
-            self.ring_haptics
-                .play(hover.haptic_route, RingFeedback::Hover);
+            self.haptics.play(hover.haptic_route, Feedback::Hover);
         }
         Ok(())
     }
@@ -628,14 +628,14 @@ impl Agent for AgentServer {
         position: ActionRingPosition,
     ) -> Result<(), ActionRingCommandError> {
         if let Some(activation) = self.action_ring.activate(session_id, position)? {
-            run_ring_activation(&self.dispatcher, &self.ring_haptics, session_id, activation);
+            run_ring_activation(&self.dispatcher, &self.haptics, session_id, activation);
         }
         Ok(())
     }
 
     async fn action_ring_cancel(self, _: Context, session_id: ActionRingSessionId) {
         self.action_ring.cancel(session_id);
-        self.ring_haptics.end_session(session_id);
+        self.haptics.end_session(session_id);
     }
 
     async fn read_flow_identity(self, _: Context) -> Result<FlowIdentity, FlowPairingCommandError> {
@@ -677,12 +677,12 @@ impl Agent for AgentServer {
 
 pub(crate) fn run_ring_activation(
     dispatcher: &ActionDispatcher,
-    haptics: &RingHapticPlayer,
+    haptics: &HapticPlayer,
     session_id: ActionRingSessionId,
     activation: ActionRingActivation,
 ) {
     dispatcher.dispatch_from_ring(&activation.action, Some(&activation.device_key));
-    haptics.play(activation.haptic_route, RingFeedback::Activation);
+    haptics.play(activation.haptic_route, Feedback::Activation);
     // After the confirmation buzz, so it plays before the engine is handed
     // back.
     haptics.end_session(session_id);
@@ -695,8 +695,8 @@ pub(crate) fn run_ring_activation(
 /// buzz has no value, so dropping superseded requests is strictly better than
 /// queueing them.
 #[derive(Clone)]
-pub struct RingHapticPlayer {
-    tx: tokio::sync::watch::Sender<Option<(DeviceRoute, RingFeedback)>>,
+pub struct HapticPlayer {
+    tx: tokio::sync::watch::Sender<Option<(DeviceRoute, Feedback)>>,
     sessions: Arc<std::sync::Mutex<Sessions>>,
     /// Does not touch the play slot: an activation buzz queued just before must
     /// still play first, and a buzz that already played must not play again.
@@ -704,16 +704,20 @@ pub struct RingHapticPlayer {
 }
 
 #[derive(Clone, Copy)]
-enum RingFeedback {
+enum Feedback {
     Hover,
     Activation,
+    /// A sudden loud sound of the game in front.
+    Game(Impact),
 }
 
-impl RingFeedback {
+impl Feedback {
     fn waveform(self) -> HapticWaveform {
         match self {
-            Self::Hover => HapticWaveform::SubtleCollision,
+            Self::Hover | Self::Game(Impact::Light) => HapticWaveform::SubtleCollision,
             Self::Activation => HapticWaveform::DampStateChange,
+            Self::Game(Impact::Medium) => HapticWaveform::DampCollision,
+            Self::Game(Impact::Strong) => HapticWaveform::SharpCollision,
         }
     }
 
@@ -721,6 +725,23 @@ impl RingFeedback {
         match self {
             Self::Hover => "hover",
             Self::Activation => "activation",
+            Self::Game(_) => "game",
+        }
+    }
+
+    /// A game's next sound is a moment away, and a pulse that comes late belongs
+    /// to none, so a lost one is not sent again.
+    fn attempts(self) -> u8 {
+        match self {
+            Self::Hover | Self::Activation => 3,
+            Self::Game(_) => 1,
+        }
+    }
+
+    fn budget(self) -> Duration {
+        match self {
+            Self::Hover | Self::Activation => PLAY_BUDGET,
+            Self::Game(_) => GAME_PLAY_BUDGET,
         }
     }
 }
@@ -728,6 +749,9 @@ impl RingFeedback {
 #[derive(Debug, Default)]
 struct Sessions {
     news: SessionNews,
+    /// The mouse that vibrates for the game in front, which lasts as long as the
+    /// game stays there, over any number of ring sessions.
+    game: Option<DeviceRoute>,
     /// The agent is leaving, or handing over to a replacement, and an enable made
     /// now could not be handed back.
     paused: bool,
@@ -739,6 +763,8 @@ struct Sessions {
 struct SessionNews {
     opened: Option<(ActionRingSessionId, DeviceRoute)>,
     closed: Option<ActionRingSessionId>,
+    /// [`Sessions::game`] is to be applied.
+    game_changed: bool,
     /// Answered once every engine is handed back.
     hand_back: Option<tokio::sync::oneshot::Sender<()>>,
 }
@@ -750,6 +776,9 @@ struct SessionNews {
 /// included — was dropped by this worker's latest-wins channel. Past a couple
 /// of seconds a buzz is not feedback any more anyway.
 const PLAY_BUDGET: Duration = Duration::from_secs(2);
+
+/// Long enough for a receiver that is busy with pointer reports.
+const GAME_PLAY_BUDGET: Duration = Duration::from_millis(250);
 
 /// Arming is a repair: a play works without it on any device that never lost
 /// the state, so it must not be the thing that makes a session feel dead. Two
@@ -792,7 +821,7 @@ async fn arm_firmware_haptics(
         .await
         {
             Ok(Ok(Some(restore))) => {
-                info!("firmware haptics were disarmed — re-enabled for the Actions Ring session");
+                info!("firmware haptics were disarmed — re-enabled while OpenLogi plays them");
                 return Some(restore);
             }
             Ok(Ok(None)) => return None,
@@ -833,7 +862,7 @@ async fn restore_firmware_haptics(
     .await
     {
         Ok(Ok(HapticRestoreOutcome::Restored)) => {
-            info!("firmware haptics turned back off after the Actions Ring session");
+            info!("firmware haptics turned back off");
             RestoreAttempt::Settled
         }
         Ok(Ok(HapticRestoreOutcome::Superseded)) => {
@@ -866,18 +895,15 @@ async fn restore_firmware_haptics(
 /// single-flight.
 async fn play_within_budget(
     shared: &SharedHandles,
-    rx: &tokio::sync::watch::Receiver<Option<(DeviceRoute, RingFeedback)>>,
+    rx: &tokio::sync::watch::Receiver<Option<(DeviceRoute, Feedback)>>,
     route: &DeviceRoute,
-    feedback: RingFeedback,
+    feedback: Feedback,
 ) -> PlayOutcome {
     let interaction = feedback.interaction();
-    let budget = Budget::starting_at(Instant::now(), PLAY_BUDGET);
-    for attempt in 1..=3u8 {
+    let budget = Budget::starting_at(Instant::now(), feedback.budget());
+    for attempt in 1..=feedback.attempts() {
         let Some(remaining) = budget.remaining(Instant::now()) else {
-            warn!(
-                interaction,
-                "ring haptic gave up — out of time to be feedback"
-            );
+            warn!(interaction, "haptic gave up — out of time to be feedback");
             return PlayOutcome::Failed;
         };
         match tokio::time::timeout(
@@ -893,13 +919,13 @@ async fn play_within_budget(
             Ok(Ok(())) => return PlayOutcome::Played,
             Ok(Err(error)) if !is_worth_retrying(&error) => {
                 // Nothing was sent, and every hover asks again: no warning.
-                debug!(%error, interaction, "Actions Ring haptic skipped");
+                debug!(%error, interaction, "haptic skipped");
                 return PlayOutcome::Skipped;
             }
             Ok(Err(error)) => {
                 let superseded = rx.has_changed().unwrap_or(true);
-                if attempt == 3 || superseded {
-                    warn!(%error, interaction, attempt, superseded, "Actions Ring haptic failed");
+                if attempt == feedback.attempts() || superseded {
+                    warn!(%error, interaction, attempt, superseded, "haptic failed");
                     return PlayOutcome::Failed;
                 }
             }
@@ -1002,10 +1028,10 @@ impl Budget {
     }
 }
 
-impl RingHapticPlayer {
+impl HapticPlayer {
     /// Must be called from a tokio runtime.
     pub fn spawn(shared: SharedHandles) -> Self {
-        let (tx, mut rx) = tokio::sync::watch::channel::<Option<(DeviceRoute, RingFeedback)>>(None);
+        let (tx, mut rx) = tokio::sync::watch::channel::<Option<(DeviceRoute, Feedback)>>(None);
         let (closed, mut closed_rx) = tokio::sync::watch::channel(());
         let sessions = Arc::new(std::sync::Mutex::new(Sessions::default()));
         let worker_sessions = Arc::clone(&sessions);
@@ -1028,12 +1054,26 @@ impl RingHapticPlayer {
                         due.map_or_else(tokio::time::Instant::now, tokio::time::Instant::from_std),
                     ), if due.is_some() => false,
                 };
-                let (news, paused) = {
+                let (news, game, paused) = {
                     let mut sessions = worker_sessions
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner);
-                    (std::mem::take(&mut sessions.news), sessions.paused)
+                    let news = std::mem::take(&mut sessions.news);
+                    let game = news.game_changed.then(|| sessions.game.clone());
+                    (news, game, sessions.paused)
                 };
+                if let Some(game) = game
+                    && !paused
+                {
+                    let restore = match &game {
+                        Some(route) => {
+                            breaker = HapticBreaker::default();
+                            arm_firmware_haptics(&shared, route).await
+                        }
+                        None => None,
+                    };
+                    ledger.hold(game, restore, Instant::now());
+                }
                 // Firmware arming is sequenced through this worker so it is
                 // guaranteed to complete before the session's first buzz —
                 // spawning it separately let the first hover race (and lose
@@ -1063,7 +1103,7 @@ impl RingHapticPlayer {
                         if breaker.record(outcome, Instant::now()) {
                             info!(
                                 interaction = feedback.interaction(),
-                                "ring haptics cooling down after repeated HID++ loss"
+                                "haptics cooling down after repeated HID++ loss"
                             );
                         }
                     }
@@ -1112,6 +1152,26 @@ impl RingHapticPlayer {
         let _ = self.closed.send(());
     }
 
+    /// Keep the haptic engine of the mouse at `route` on until this is called
+    /// again; `None` ends it.
+    pub fn set_game(&self, route: Option<DeviceRoute>) {
+        {
+            let mut sessions = self.sessions();
+            if sessions.game == route {
+                return;
+            }
+            sessions.game = route;
+            sessions.news.game_changed = true;
+        }
+        let _ = self.closed.send(());
+    }
+
+    /// Play `impact` on the mouse [`Self::set_game`] named, if any.
+    pub fn play_impact(&self, impact: Impact) {
+        let route = self.sessions().game.clone();
+        self.play(route, Feedback::Game(impact));
+    }
+
     /// Arms no session until [`Self::resume`]. Call it while inventory still
     /// publishes the channels the restores need.
     pub async fn finish(&self) {
@@ -1126,21 +1186,29 @@ impl RingHapticPlayer {
             .await
             .is_err()
         {
-            warn!("Actions Ring haptics did not finish handing engines back in time");
+            warn!("haptics did not finish handing engines back in time");
         }
     }
 
     /// Arm sessions again after [`Self::finish`]: a replacement did not
     /// happen, and the agent stays.
     pub fn resume(&self) {
-        self.sessions().paused = false;
+        {
+            let mut sessions = self.sessions();
+            if !std::mem::take(&mut sessions.paused) {
+                return;
+            }
+            // `finish` handed the game's engine back too.
+            sessions.news.game_changed = sessions.game.is_some();
+        }
+        let _ = self.closed.send(());
     }
 
     fn sessions(&self) -> std::sync::MutexGuard<'_, Sessions> {
         self.sessions.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn play(&self, route: Option<DeviceRoute>, feedback: RingFeedback) {
+    fn play(&self, route: Option<DeviceRoute>, feedback: Feedback) {
         let Some(route) = route else {
             return;
         };
@@ -1533,7 +1601,7 @@ mod tests {
             )),
         )
         .shared();
-        let player = super::RingHapticPlayer::spawn(shared);
+        let player = super::HapticPlayer::spawn(shared);
         player.begin_session(
             openlogi_ipc::ActionRingSessionId::new(1),
             Some(openlogi_hid::DeviceRoute::Direct {
@@ -1542,6 +1610,7 @@ mod tests {
             }),
         );
         player.end_session(openlogi_ipc::ActionRingSessionId::new(1));
+        player.set_game(None);
         tokio::time::timeout(Duration::from_secs(1), player.finish())
             .await
             .expect("the worker answers the exit itself");

@@ -32,6 +32,7 @@ use crate::features::lighting::standalone::LightPanel;
 use crate::features::lighting::visual as light_visual;
 use crate::features::mouse::view::MouseModelView;
 use crate::features::pointer::dpi::DpiPanel;
+use crate::features::pointer::game_haptics::game_haptics_row;
 use crate::features::pointer::momentum::{MomentumPanel, confirm_turning_off_with_smooth_wheel};
 use crate::features::pointer::smartshift::SmartShiftPanel;
 use crate::features::profiles::{
@@ -454,6 +455,7 @@ fn pointer_tab(
                     .child(scrolling_card(pal, cx)),
             )
             .children(onboard_card(pal, cx).map(pointer_grid_card))
+            .children(game_haptics_card(pal, cx).map(|card| div().w_full().child(card)))
             // Full width, so it always starts its own row at the bottom.
             .child(div().w_full().child(PanelCard::new(
                 tr!("pointer.momentum_title"),
@@ -516,6 +518,19 @@ fn onboard_card(pal: Palette, cx: &mut Context<AppView>) -> Option<impl IntoElem
         )
         .fill(),
     )
+}
+
+fn game_haptics_card(pal: Palette, cx: &mut Context<AppView>) -> Option<impl IntoElement + use<>> {
+    let state = AppState::try_read(cx)?;
+    if !state.current_game_haptics_supported() {
+        return None;
+    }
+    let selected = state.current_game_haptics();
+    Some(PanelCard::new(
+        tr!("pointer.game_haptics"),
+        Icon::empty().path("action-icons/gamepad-2.svg"),
+        game_haptics_row(selected, pal, cx).into_any_element(),
+    ))
 }
 
 fn setting_row(
