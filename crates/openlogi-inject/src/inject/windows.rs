@@ -44,6 +44,8 @@ mod focused_field;
 mod keyboard_layout;
 mod node_effect;
 
+pub(super) use photoshop::SliderConnection;
+
 pub(super) use node_effect::{mark_ring_origin, return_to_ring_origin};
 
 use keyboard_layout::ForegroundLayout;

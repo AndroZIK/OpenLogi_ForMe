@@ -135,6 +135,7 @@ fn test_invocation() -> openlogi_ipc::ActionRingInvocation {
         size: openlogi_core::binding::ActionRingSize::Medium,
         opening: openlogi_ipc::ActionRingSessionId::new(7),
         in_folder: false,
+        value: None,
     }
 }
 

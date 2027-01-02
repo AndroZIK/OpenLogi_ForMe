@@ -22,6 +22,7 @@ use tokio::sync::mpsc;
 
 use crate::ipc::OverlayCommand;
 use crate::session::{self, ClickAwaySession, ShowingRing};
+use crate::slider;
 
 /// In points.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -422,6 +423,7 @@ impl ActiveRing {
             (geometry.slot, geometry.glyph, colors.glyph)
         };
         let (left, top) = slot.placement(geometry.window, geometry.radius, size);
+        let value = slider::value_in(self.invocation.value.as_ref(), slot).filter(|_| selected);
         Some(
             div()
                 .absolute()
@@ -437,7 +439,7 @@ impl ActiveRing {
                         let fill = color::accent_at_lightness(SELECTED_FILL_L);
                         slot.border_2()
                             .border_color(color::accent_at_lightness(SELECTED_BORDER_L))
-                            .bg(fill)
+                            .bg(value.map_or(fill, |_| slider::rest_color()))
                             .shadow(vec![BoxShadow {
                                 color: fill.alpha(SELECTED_GLOW_ALPHA),
                                 offset: point(px(0.0), px(0.0)),
@@ -449,7 +451,12 @@ impl ActiveRing {
                         slot.bg(colors.slot)
                     }
                 })
-                .child(svg().path(icon_path).size(px(glyph_size)).text_color(glyph))
+                .map(|slot| match value {
+                    Some(value) => slot.child(slider::face(value, size)),
+                    None => {
+                        slot.child(svg().path(icon_path).size(px(glyph_size)).text_color(glyph))
+                    }
+                })
                 .when(
                     presentation.folder && presentation.icon != ActionRingIcon::Folder,
                     |slot| slot.child(folder_badge(geometry, colors)),
@@ -708,6 +715,9 @@ impl RingView {
             return false;
         }
         if active.invocation.session_id == invocation.session_id {
+            // Only the value under the pointer changes while a level shows.
+            active.invocation = invocation.clone();
+            cx.notify();
             return true;
         }
         // Published before the previous guard drops, as in `present`.
@@ -1207,8 +1217,8 @@ mod tests {
     use std::rc::Rc;
 
     use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, WindowHandle};
-    use openlogi_core::binding::ActionRingIcon;
-    use openlogi_ipc::ActionRingPresentation;
+    use openlogi_core::binding::{ActionRingIcon, ActionRingPosition};
+    use openlogi_ipc::{ActionRingPresentation, ActionRingValue};
 
     use super::*;
 
@@ -1365,6 +1375,7 @@ mod tests {
             size,
             opening: ActionRingSessionId::new(7),
             in_folder: false,
+            value: None,
         }
     }
 
@@ -1453,6 +1464,57 @@ mod tests {
             Some(ActionRingSlot::Top),
             "the window on top draws a working panel"
         );
+    }
+
+    #[gpui::test]
+    fn a_slider_shows_its_value_where_the_pointer_already_is(cx: &mut TestAppContext) {
+        let live = Arc::new(ClickAwaySession::new());
+        let (commands, mut sent) = mpsc::unbounded_channel();
+        let pointer = cx.new(|_| RingPointer::default());
+        let ring = cx.add_window({
+            let live = Arc::clone(&live);
+            move |window, cx| {
+                RingView::new(
+                    invocation(),
+                    commands,
+                    &live,
+                    Placement::Window,
+                    pointer,
+                    window,
+                    cx,
+                )
+            }
+        });
+        let mut ring_cx = VisualTestContext::from_window(ring.into(), cx);
+        let centre = MEDIUM.window / 2.0;
+        let top = point(px(centre), px(centre - MEDIUM.radius));
+        ring_cx.simulate_mouse_move(top, None, Modifiers::default());
+        while sent.try_recv().is_ok() {}
+
+        let turned = ActionRingInvocation {
+            value: Some(ActionRingValue {
+                position: ActionRingPosition {
+                    folder: None,
+                    slot: ActionRingSlot::Top,
+                },
+                text: "+0.35".to_string(),
+                level: 53,
+            }),
+            ..invocation()
+        };
+        assert!(TestAppContext::update(&ring_cx, |cx| show_level(
+            cx, &turned, &live
+        )));
+        ring_cx.run_until_parked();
+        ring.read_with(&ring_cx, |view, _| {
+            assert_eq!(view.hovered(), Some(ActionRingSlot::Top));
+            let RingState::Active(active) = &view.state else {
+                panic!("the ring stays open");
+            };
+            assert_eq!(active.invocation.value, turned.value);
+        })
+        .unwrap();
+        assert!(sent.try_recv().is_err(), "the pointer has not moved");
     }
 
     #[gpui::test]
@@ -1547,6 +1609,7 @@ mod tests {
             session_id: ActionRingSessionId::new(8),
             slots: [(ActionRingSlot::Top, presentation("Serial node", false))].into(),
             in_folder: true,
+            value: None,
             ..ring.clone()
         };
         (ring, folder)

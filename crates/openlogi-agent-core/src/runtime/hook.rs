@@ -16,6 +16,7 @@ use openlogi_core::binding::{
     Action, Binding, ButtonId, GestureDirection, SwipeAccumulator, default_binding,
 };
 use openlogi_core::config::{ConfigKey, FunctionKey, KeyTrigger};
+use openlogi_core::scroll::ScrollDelta;
 use openlogi_hid::DeviceRoute;
 use openlogi_hook::{
     EventDevice, EventDisposition, Hook, HookEvent, KeyEvent, MouseEvent, source_is_remappable,
@@ -28,6 +29,7 @@ use super::{
     ActionDispatchTarget, ActionDispatcher, PointerPress, PointerSelection, PressToken,
     log_bound_action,
 };
+use crate::action_ring::ActionRingManager;
 use crate::event_monitor::SharedEventMonitor;
 use crate::flow::FlowInput;
 pub(crate) use diverted::DivertedButtons;
@@ -704,6 +706,7 @@ pub fn start(
     scroll: ScrollInputHandle,
     monitor: SharedEventMonitor,
     flow: FlowInput,
+    ring: Arc<ActionRingManager>,
 ) -> Option<Hook> {
     if !Hook::has_accessibility() {
         warn!(
@@ -758,6 +761,9 @@ pub fn start(
                     // another source, such as a touchpad pan or RDP input
                     // (#2242, #1708), which the hook cannot attribute.
                     if scroll_source_may_intercept(from_trackpad, device.as_ref()) {
+                        if turns_slider(delta, &ring) {
+                            return EventDisposition::Suppress;
+                        }
                         return queued_event_disposition(scroll.try_hook_scroll(delta));
                     }
                     EventDisposition::PassThrough
@@ -785,6 +791,21 @@ pub fn start(
             None
         }
     }
+}
+
+/// Whether the turn went to the slider under the pointer on the Actions Ring.
+fn turns_slider(delta: ScrollDelta, ring: &ActionRingManager) -> bool {
+    slider_steps(delta).is_some_and(|steps| ring.turn_slider(steps))
+}
+
+/// Away from the user is more for either wheel. The thumb wheel's native ticks
+/// then go left.
+fn slider_steps(delta: ScrollDelta) -> Option<f64> {
+    let ScrollDelta::WheelTicks { x, y } = delta else {
+        return None;
+    };
+    let steps = if y == 0.0 { -x } else { y };
+    (steps != 0.0).then_some(steps)
 }
 
 /// The gesture map can lack a `Click` key (a sparse / hand-edited map, or the

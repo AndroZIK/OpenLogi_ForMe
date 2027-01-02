@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::super::Action;
+use super::super::{Action, PhotoshopAdjustment};
 
 /// Variant names are persisted in TOML and declaration order is part of the
 /// agent IPC wire format, so variants are append-only.
@@ -196,6 +196,10 @@ pub enum ActionRingIcon {
     ZoomIn,
     /// Ruler glyph.
     Ruler,
+    /// Sun glyph.
+    Sun,
+    /// Thermometer glyph.
+    Thermometer,
 }
 
 impl ActionRingIcon {
@@ -300,6 +304,8 @@ impl ActionRingIcon {
             Self::Waves => "action-icons/waves.svg",
             Self::ZoomIn => "action-icons/zoom-in.svg",
             Self::Ruler => "action-icons/ruler.svg",
+            Self::Sun => "action-icons/sun.svg",
+            Self::Thermometer => "action-icons/thermometer.svg",
         }
     }
 
@@ -403,6 +409,28 @@ impl ActionRingIcon {
             Self::Waves => "photoshop.liquify",
             Self::ZoomIn => "photoshop.actual_size",
             Self::Ruler => "photoshop.rulers",
+            Self::Sun => "adjustments.brightness",
+            Self::Thermometer => "adjustments.temperature",
+        }
+    }
+}
+
+impl ActionRingIcon {
+    const fn for_adjustment(adjustment: PhotoshopAdjustment) -> Self {
+        match adjustment {
+            PhotoshopAdjustment::Exposure => Self::Aperture,
+            PhotoshopAdjustment::Offset | PhotoshopAdjustment::Lightness => Self::Levels,
+            PhotoshopAdjustment::Gamma => Self::Curves,
+            PhotoshopAdjustment::Brightness => Self::Sun,
+            PhotoshopAdjustment::Contrast => Self::Contrast,
+            PhotoshopAdjustment::Vibrance | PhotoshopAdjustment::Saturation => Self::Droplet,
+            PhotoshopAdjustment::Temperature => Self::Thermometer,
+            PhotoshopAdjustment::Tint
+            | PhotoshopAdjustment::CyanRed
+            | PhotoshopAdjustment::MagentaGreen
+            | PhotoshopAdjustment::YellowBlue => Self::Sliders,
+            PhotoshopAdjustment::Hue => Self::Palette,
+            PhotoshopAdjustment::LayerOpacity | PhotoshopAdjustment::LayerFill => Self::Layers,
         }
     }
 }
@@ -426,6 +454,7 @@ macro_rules! derive_action_icon {
                     | Action::HoldModifier(_) => Self::Keyboard,
                     Action::RunAppleScript(_) | Action::RunShellCommand(_) => Self::Terminal,
                     Action::OpenApplication(_) => Self::Applications,
+                    Action::AdjustPhotoshop(adjustment) => Self::for_adjustment(*adjustment),
                 }
             }
         }

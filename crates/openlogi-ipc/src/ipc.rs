@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use openlogi_core::app::ForegroundApp;
-use openlogi_core::binding::{ActionRingIcon, ActionRingSize, ActionRingSlot};
+use openlogi_core::binding::{ActionRingIcon, ActionRingPosition, ActionRingSize, ActionRingSlot};
 use openlogi_core::config::{
     ConfigKey, ConfigRevision, FlowPeerName, FlowPublicKey, Lighting, MicrophoneIndicatorAppearance,
 };
@@ -38,13 +38,14 @@ pub use succession::Identity;
 /// The note below covers the current version only; git history has the earlier
 /// ones.
 ///
-/// v50: `ActionRingIcon` gained the image-editing glyphs, `Move` to `Ruler`,
+/// v50: `ActionRingIcon` gained the image-editing glyphs, `Move` to `Thermometer`,
 /// and `Action` gained `IncreaseValue`, `DecreaseValue`,
 /// `TextCursorLeft`, `TextCursorRight`, `IncreaseBrushOrScrollLeft` to
 /// `DecreaseBrushOrScrollLeft`, `PlayheadBack`,
-/// `PlayheadForward`, `ApplyColorSpaceTransform`, and `ActiveAppVolume`.
+/// `PlayheadForward`, `ApplyColorSpaceTransform`, `AdjustPhotoshop`, and
+/// `ActiveAppVolume`.
 ///      `ActionRingPresentation` gained `folder`, `ActionRingInvocation` gained
-///      `opening` and `in_folder`, and `action_ring_back` was appended.
+///      `opening`, `in_folder`, and `value`, and `action_ring_back` was appended.
 ///      `KeyCombo` accepts the key usages of F21 to F24 (`0x70` to `0x73`).
 pub const PROTOCOL_VERSION: u32 = 50;
 
@@ -668,6 +669,19 @@ pub struct ActionRingInvocation {
     pub opening: ActionRingSessionId,
     /// The slots are those of a folder, which [`Agent::action_ring_back`] leaves.
     pub in_folder: bool,
+    /// The value of the slider under the pointer. It changes within a session.
+    pub value: Option<ActionRingValue>,
+}
+
+/// The value of one slider on the ring.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionRingValue {
+    /// Where the slider sits.
+    pub position: ActionRingPosition,
+    /// The value as it is written, which is the same in every language.
+    pub text: String,
+    /// How far the slider is filled, from 0 to 100.
+    pub level: u8,
 }
 
 /// Its own cell rather than a field of [`AgentSnapshot`]: the overlay is a

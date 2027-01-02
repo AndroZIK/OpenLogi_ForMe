@@ -6,22 +6,27 @@
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use openlogi_core::action_ring::DISPLAY_LIFETIME;
 use openlogi_core::binding::{
     Action, ActionRingEntry, ActionRingIcon, ActionRingItem, ActionRingLayout, ActionRingPosition,
-    ActionRingSize, ActionRingSlot,
+    ActionRingSize, ActionRingSlot, RingSlider,
 };
 use openlogi_core::config::ConfigKey;
 use openlogi_hid::DeviceRoute;
 use openlogi_ipc::{
     ActionRingCommandError, ActionRingInvocation, ActionRingPresentation, ActionRingSessionId,
-    Generation, RingObservation,
+    ActionRingValue, Generation, RingObservation,
 };
 use tokio::sync::watch;
 use tokio::time::Instant;
+
+mod slider;
+
+use slider::{SliderInput, SliderReading, SliderTicket};
 
 /// The two clocks do not start together: a session is stamped in `begin`,
 /// while the overlay's timer starts only once the long poll has delivered the
@@ -32,10 +37,10 @@ use tokio::time::Instant;
 /// round-trip back.
 const SESSION_GRACE: Duration = Duration::from_secs(3);
 
-/// No session outlives this: hover, activation, and cancel all find an older
-/// one expired. Work that must not outlast a session, but may never hear it
-/// close (the overlay can exit without cancelling), ends this long after the
-/// session opened.
+/// No session outlives this, counted from when it opened or its slider was last
+/// turned: hover, activation, and cancel all find an older one expired. Work that
+/// must not outlast a session, but may never hear it close (the overlay can exit
+/// without cancelling), ends this long after the session opened.
 pub const SESSION_LIFETIME: Duration = DISPLAY_LIFETIME.saturating_add(SESSION_GRACE);
 
 /// A shorter press is a click: the ring stays open for the pointer to pick a
@@ -123,23 +128,41 @@ struct Session {
     /// The open folder, or `None` at the ring itself.
     folder: Option<ActionRingSlot>,
     hovered: Option<ActionRingSlot>,
+    /// The slider in the hovered slot.
+    slider: Option<HoveredSlider>,
     trigger_held: bool,
     /// When the trigger that opened the ring went down.
     pressed_at: Instant,
-    /// When this level opened.
+    /// When this level opened, or its slider was last turned.
     opened_at: Instant,
 }
 
+/// One stay of the pointer on a slider. A later stay, also on the same slot, has
+/// a ticket of its own, so a late answer about this one is told from it.
+#[derive(Clone, Copy)]
+struct HoveredSlider {
+    ticket: SliderTicket,
+    position: ActionRingPosition,
+}
+
 impl Session {
+    const fn position(&self, slot: ActionRingSlot) -> ActionRingPosition {
+        ActionRingPosition {
+            folder: self.folder,
+            slot,
+        }
+    }
+
+    fn slider_at(&self, position: ActionRingPosition) -> Option<RingSlider> {
+        self.layout.entry(position)?.action().slider()
+    }
+
     fn is_folder(&self, slot: ActionRingSlot) -> bool {
         self.folder.is_none() && self.layout.folder(slot).is_some()
     }
 
     fn activate(self, slot: ActionRingSlot) -> Option<ActionRingActivation> {
-        let entry = self.layout.entry(ActionRingPosition {
-            folder: self.folder,
-            slot,
-        })?;
+        let entry = self.layout.entry(self.position(slot))?;
         Some(ActionRingActivation {
             action: entry.action().clone(),
             device_key: self.device_key,
@@ -154,10 +177,12 @@ impl Session {
                 session_id,
                 slots: presentations(&self.layout, folder),
                 in_folder: folder.is_some(),
+                value: None,
                 ..self.invocation
             },
             folder,
             hovered: None,
+            slider: None,
             opened_at: Instant::now(),
             ..self
         }
@@ -228,6 +253,12 @@ impl State {
         matches!(&self.active, Some(session) if !session.layout.slots.is_empty())
     }
 
+    fn session_of_slider(&mut self, ticket: SliderTicket) -> Option<&mut Session> {
+        self.active
+            .as_mut()
+            .filter(|session| session.slider.is_some_and(|slider| slider.ticket == ticket))
+    }
+
     fn active_session(
         &mut self,
         session_id: ActionRingSessionId,
@@ -248,6 +279,18 @@ pub struct ActionRingManager {
     /// restarts mid-ring reads the live one instead of having missed its
     /// invocation.
     published: watch::Sender<RingObservation>,
+    /// The ticket of the hovered slider, or 0. Derived from [`Self::state`] like
+    /// [`Self::published`], for the input hook, which may not wait for a lock.
+    hovered_slider: AtomicU64,
+    next_slider: AtomicU64,
+    /// Turns the sliders. `None` leaves the wheel its own meaning.
+    sliders: Option<Sliders>,
+}
+
+struct Sliders {
+    inputs: Sender<SliderInput>,
+    /// Whether this system lets that value be turned.
+    available: fn(RingSlider) -> bool,
 }
 
 impl Default for ActionRingManager {
@@ -261,11 +304,28 @@ impl Default for ActionRingManager {
             next_session: AtomicU64::new(1),
             state: Mutex::new(State::default()),
             published,
+            hovered_slider: AtomicU64::new(0),
+            next_slider: AtomicU64::new(1),
+            sliders: None,
         }
     }
 }
 
 impl ActionRingManager {
+    /// A manager whose sliders can be turned.
+    pub fn with_sliders() -> std::io::Result<Arc<Self>> {
+        let (sender, inputs) = std::sync::mpsc::channel();
+        let manager = Arc::new(Self {
+            sliders: Some(Sliders {
+                inputs: sender,
+                available: slider::available,
+            }),
+            ..Self::default()
+        });
+        slider::spawn(Arc::downgrade(&manager), inputs)?;
+        Ok(manager)
+    }
+
     /// Open or replace the current session and wake the overlay long-poll.
     pub fn begin(&self, spec: ActionRingSessionSpec) -> ActionRingInvocation {
         let session_id = self.next_session_id();
@@ -276,6 +336,7 @@ impl ActionRingManager {
             size: spec.size,
             opening: session_id,
             in_folder: false,
+            value: None,
         };
         let now = Instant::now();
         let mut state = self.state();
@@ -286,6 +347,7 @@ impl ActionRingManager {
             layout: spec.layout,
             folder: None,
             hovered: None,
+            slider: None,
             trigger_held: true,
             pressed_at: now,
             opened_at: now,
@@ -354,7 +416,91 @@ impl ActionRingManager {
         crate::observable::observe_change(&self.published, since).await
     }
 
+    /// Give the wheel to the hovered slider: `steps` of it, positive for more.
+    /// `false` when no slider is hovered and the wheel keeps its own meaning.
+    ///
+    /// Never blocks, so the input hook may call it.
+    pub fn turn_slider(&self, steps: f64) -> bool {
+        let Some(sliders) = &self.sliders else {
+            return false;
+        };
+        let Some(ticket) = SliderTicket::new(self.hovered_slider.load(Ordering::Acquire)) else {
+            return false;
+        };
+        sliders
+            .inputs
+            .send(SliderInput::Turned {
+                ticket,
+                steps,
+                at: std::time::Instant::now(),
+            })
+            .is_ok()
+    }
+
+    /// Whether the pointer is still on that slider. Turning it keeps the ring
+    /// open, as it does in the overlay.
+    fn keep_slider_open(&self, ticket: SliderTicket) -> bool {
+        let mut state = self.state();
+        self.expire_and_publish(&mut state);
+        let Some(session) = state.session_of_slider(ticket) else {
+            return false;
+        };
+        session.opened_at = Instant::now();
+        true
+    }
+
+    /// Show what a slider stands at, unless the pointer has left it. `None`
+    /// means that there is nothing it could change.
+    fn show_slider_value(&self, ticket: SliderTicket, reading: Option<SliderReading>) {
+        let mut state = self.state();
+        if let Some(session) = state.session_of_slider(ticket)
+            && let Some(slider) = session.slider
+        {
+            let reading = reading.unwrap_or_else(|| SliderReading {
+                text: "–".to_owned(),
+                level: 0,
+            });
+            session.invocation.value = Some(ActionRingValue {
+                position: slider.position,
+                text: reading.text,
+                level: reading.level,
+            });
+            // The overlay starts the ring's time over when it shows a value.
+            session.opened_at = Instant::now();
+            self.publish(&state);
+        }
+    }
+
+    /// The slider now under the pointer, or none.
+    fn hover_slider(&self, session: &mut Session) {
+        let position = session.hovered.map(|slot| session.position(slot));
+        let slider = self
+            .sliders
+            .as_ref()
+            .zip(position)
+            .and_then(|(sliders, position)| {
+                let slider = session
+                    .slider_at(position)
+                    .filter(|slider| (sliders.available)(*slider))?;
+                let ticket = SliderTicket::new(self.next_slider.fetch_add(1, Ordering::Relaxed))?;
+                // Before the ticket is published, so the worker knows the slider when
+                // its first rotation arrives.
+                sliders
+                    .inputs
+                    .send(SliderInput::Hovered { ticket, slider })
+                    .ok()?;
+                Some(HoveredSlider { ticket, position })
+            });
+        session.slider = slider;
+        session.invocation.value = None;
+    }
+
     fn publish(&self, state: &State) {
+        let slider = state.active.as_ref().and_then(|session| session.slider);
+        self.hovered_slider.store(
+            slider.map_or(0, |slider| slider.ticket.get()),
+            Ordering::Release,
+        );
         let invocation = state
             .active
             .as_ref()
@@ -388,9 +534,10 @@ impl ActionRingManager {
             return Ok(None);
         }
         session.hovered = Some(slot);
-        Ok(Some(ActionRingHover {
-            haptic_route: session.haptic_route.clone(),
-        }))
+        let haptic_route = session.haptic_route.clone();
+        self.hover_slider(session);
+        self.publish(&state);
+        Ok(Some(ActionRingHover { haptic_route }))
     }
 
     /// Releasing the held trigger now cancels rather than choosing the slot the
@@ -398,7 +545,10 @@ impl ActionRingManager {
     pub fn unhover(&self, session_id: ActionRingSessionId) -> Result<(), ActionRingCommandError> {
         let mut state = self.state();
         self.expire_and_publish(&mut state);
-        state.active_session(session_id)?.hovered = None;
+        let session = state.active_session(session_id)?;
+        session.hovered = None;
+        self.hover_slider(session);
+        self.publish(&state);
         Ok(())
     }
 

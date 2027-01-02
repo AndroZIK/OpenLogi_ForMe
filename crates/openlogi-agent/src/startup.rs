@@ -130,7 +130,13 @@ pub(crate) struct InputServices {
 
 impl InputServices {
     fn start(shared: &SharedHandles) -> Option<Self> {
-        let ring = Arc::new(ActionRingManager::default());
+        let ring = match ActionRingManager::with_sliders() {
+            Ok(ring) => ring,
+            Err(e) => {
+                warn!(error = %e, "could not start Actions Ring slider worker — agent exiting");
+                return None;
+            }
+        };
         let (sender, triggers) = tokio::sync::mpsc::unbounded_channel();
         let action_runtime = match ActionRuntime::new(
             shared.dpi_cycle.clone(),
@@ -204,6 +210,7 @@ pub(crate) fn spawn_hidpp_watchers(
             inputs.dispatcher.clone(),
             inputs.scroll_input.clone(),
             shared.hook_maps.clone(),
+            Arc::clone(&inputs.ring),
         ),
     );
     let host_switch = watchers::host_switch::spawn(

@@ -1183,6 +1183,29 @@ fn color_space_transform_is_offered_where_it_works() {
 }
 
 #[test]
+fn every_photoshop_adjustment_is_a_slider_that_a_click_leaves_alone() {
+    for &adjustment in PhotoshopAdjustment::ALL {
+        let action = Action::AdjustPhotoshop(adjustment);
+        assert_eq!(action.slider(), Some(RingSlider::Photoshop(adjustment)));
+        assert_eq!(action.effect(), Effect::AgentSide);
+        RingAction::try_from(action.clone()).expect("the ring takes it");
+        assert_eq!(
+            Action::translation_key_for_label(&action.label()),
+            Some(adjustment.translation_key()),
+            "{adjustment:?}"
+        );
+        let text = toml::to_string(&BTreeMap::from([("action", &action)])).expect("saves");
+        assert!(
+            text.contains(&format!("AdjustPhotoshop = \"{adjustment:?}\"")),
+            "{text}"
+        );
+        let read: BTreeMap<String, Action> = toml::from_str(&text).expect("reads back");
+        assert_eq!(read["action"], action);
+    }
+    assert_eq!(Action::Copy.slider(), None);
+}
+
+#[test]
 fn the_volume_of_one_program_is_offered_where_it_works() {
     let action = Action::ActiveAppVolume;
     assert_eq!(persisted_name(action.clone()), "ActiveAppVolume");
@@ -1191,4 +1214,6 @@ fn the_volume_of_one_program_is_offered_where_it_works() {
         cfg!(target_os = "windows")
     );
     assert_eq!(action.category(), Category::Media);
+    assert_eq!(action.slider(), Some(RingSlider::ActiveAppVolume));
+    RingAction::try_from(action).expect("the ring takes it");
 }

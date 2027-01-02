@@ -25,6 +25,7 @@ mod notice;
 mod platform;
 mod ring;
 mod session;
+mod slider;
 #[cfg(target_os = "macos")]
 mod warm_up;
 mod windowing;
@@ -34,6 +35,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use anyhow::Result;
+use gpui::Task;
 use tracing::{debug, warn};
 
 use openlogi_core::action_ring::DISPLAY_LIFETIME;
@@ -126,14 +128,16 @@ fn main() -> Result<()> {
         cx.spawn(async move |cx| {
             #[cfg(target_os = "macos")]
             warm_up::warm_up(cx).await;
+            let mut showing = None;
             while let Some(observed) = invocations.recv().await {
                 // No ring is what a dismissal looks like. The agent has already forgotten the
                 // session, so there is nothing to acknowledge either.
                 let Some(invocation) = observed else {
                     cx.update(close_all_ring_windows);
+                    showing = None;
                     continue;
                 };
-                show_ring(cx, &invocation, &commands, &live_session).await;
+                show_ring(cx, &invocation, &commands, &live_session, &mut showing).await;
             }
         })
         .detach();
@@ -158,22 +162,45 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// Shows an observed ring: another level of the open one in its window, or a
-/// newly opened ring in its own.
+/// The ring opened last, which the user may have closed since.
+struct Showing {
+    opening: ActionRingSessionId,
+    level: ActionRingSessionId,
+    /// Closes the ring when its time is up. Replacing it starts the time over.
+    _timeout: Task<()>,
+}
+
+/// Shows an observed ring: another level of the open one or a slider's new
+/// value in its window, or a newly opened ring in its own.
 async fn show_ring(
     cx: &mut gpui::AsyncApp,
     invocation: &openlogi_ipc::ActionRingInvocation,
     commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
     live_session: &Arc<ClickAwaySession>,
+    showing: &mut Option<Showing>,
 ) {
     openlogi_core::locale::activate(invocation.language.as_deref());
     if cx.update(|cx| ring::show_level(cx, invocation, live_session)) {
-        spawn_display_timeout(cx, invocation.session_id, commands);
+        // Turning a slider starts the time over, as it does in the agent, but
+        // leaving one does not.
+        let same_level = showing
+            .as_ref()
+            .is_some_and(|showing| showing.level == invocation.session_id);
+        if !same_level || invocation.value.is_some() {
+            *showing = Some(Showing {
+                opening: invocation.opening,
+                level: invocation.session_id,
+                _timeout: spawn_display_timeout(cx, invocation.session_id, commands),
+            });
+        }
         return;
     }
-    if invocation.session_id != invocation.opening {
-        // The ring was closed while the agent opened this level of
-        // it. A new window here would bring it back.
+    let opened_before = showing
+        .as_ref()
+        .is_some_and(|showing| showing.opening == invocation.opening);
+    if opened_before || invocation.session_id != invocation.opening {
+        // The ring was closed while the agent opened this level of it, or read
+        // this value. A new window here would bring it back.
         let _ = commands.send(OverlayCommand::Cancel {
             session_id: invocation.session_id,
         });
@@ -188,7 +215,13 @@ async fn show_ring(
     }
     // The next observation waits until this ring is open, so a
     // dismissal always finds the windows it has to close.
-    present_ring_invocation(cx, invocation, commands, live_session).await;
+    if let Some(timeout) = present_ring_invocation(cx, invocation, commands, live_session).await {
+        *showing = Some(Showing {
+            opening: invocation.opening,
+            level: invocation.session_id,
+            _timeout: timeout,
+        });
+    }
 }
 
 /// Each level of a ring is a session of its own, so moving between them starts
@@ -197,7 +230,7 @@ fn spawn_display_timeout(
     cx: &gpui::AsyncApp,
     session_id: ActionRingSessionId,
     commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
-) {
+) -> Task<()> {
     let commands = commands.clone();
     cx.spawn(async move |cx| {
         cx.background_executor().timer(DISPLAY_LIFETIME).await;
@@ -205,7 +238,6 @@ fn spawn_display_timeout(
             let _ = commands.send(OverlayCommand::Cancel { session_id });
         }
     })
-    .detach();
 }
 
 /// Repositions, redraws off screen, and orders front outside `App::update` so
@@ -216,7 +248,7 @@ async fn present_ring_invocation(
     invocation: &openlogi_ipc::ActionRingInvocation,
     commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
     live_session: &Arc<ClickAwaySession>,
-) {
+) -> Option<Task<()>> {
     let session_id = invocation.session_id;
     let edge = gpui::px(Geometry::of(invocation.size).window);
     let mut placement = match cx.update(|cx| RingPlacement::capture(cx, edge)) {
@@ -225,7 +257,7 @@ async fn present_ring_invocation(
             cx.update(close_all_ring_windows);
             warn!(%error, "could not locate Actions Ring display");
             let _ = commands.send(OverlayCommand::Cancel { session_id });
-            return;
+            return None;
         }
     };
     let (Some(cocoa_frame), Some(hidden_options)) =
@@ -234,7 +266,7 @@ async fn present_ring_invocation(
         cx.update(close_all_ring_windows);
         warn!("could not resolve macOS screen geometry for Actions Ring placement");
         let _ = commands.send(OverlayCommand::Cancel { session_id });
-        return;
+        return None;
     };
     let presented =
         ring::present_reusable(cx, hidden_options, invocation, commands, live_session).await;
@@ -243,7 +275,7 @@ async fn present_ring_invocation(
         Err(error) => {
             warn!(%error, "could not open reusable Actions Ring window");
             let _ = commands.send(OverlayCommand::Cancel { session_id });
-            return;
+            return None;
         }
     };
     let mac_window = handle
@@ -253,7 +285,7 @@ async fn present_ring_invocation(
     if let Some(mac_window) = mac_window {
         mac_window.place_and_show(cocoa_frame);
     }
-    spawn_display_timeout(cx, session_id, commands);
+    Some(spawn_display_timeout(cx, session_id, commands))
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -262,7 +294,7 @@ async fn present_ring_invocation(
     invocation: &openlogi_ipc::ActionRingInvocation,
     commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
     live_session: &Arc<ClickAwaySession>,
-) {
+) -> Option<Task<()>> {
     let session_id = invocation.session_id;
     let edge = gpui::px(Geometry::of(invocation.size).window);
     let captured = cx.update(|cx| {
@@ -278,14 +310,11 @@ async fn present_ring_invocation(
         Err(error) => {
             warn!(%error, "could not locate Actions Ring display");
             let _ = commands.send(OverlayCommand::Cancel { session_id });
-            return;
+            return None;
         }
     };
-    let Some(primary) =
-        ring::open_windows(cx, placement.openings(), invocation, commands, live_session).await
-    else {
-        return;
-    };
+    let primary =
+        ring::open_windows(cx, placement.openings(), invocation, commands, live_session).await?;
     if let Err(error) = primary
         .update(cx, |_, window, cx| {
             // Native placement resizes the window inside this
@@ -299,9 +328,9 @@ async fn present_ring_invocation(
         warn!(%error, "could not position Actions Ring window");
         cx.update(|cx| close_ring_windows(cx, session_id));
         let _ = commands.send(OverlayCommand::Cancel { session_id });
-        return;
+        return None;
     }
-    spawn_display_timeout(cx, session_id, commands);
+    Some(spawn_display_timeout(cx, session_id, commands))
 }
 
 #[cfg(test)]

@@ -246,6 +246,7 @@ async fn a_drag_hold_starts_by_the_dpi_the_mouse_took() {
         actions.dispatcher(),
         scroll.input(),
         SharedHookMaps::default(),
+        std::sync::Arc::default(),
     );
     outputs.drags = started.clone();
     let mut dispatcher = InputDispatcher::new(outputs);
