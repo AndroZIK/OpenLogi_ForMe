@@ -801,3 +801,19 @@ fn a_playhead_step_repeats_about_once_per_ratchet_and_others_keep_their_action()
         Action::VolumeUp
     );
 }
+
+#[test]
+fn zooming_repeats_for_as_long_as_the_wheel_turns() {
+    let now = Instant::now();
+    let mut wheels = WheelAccumulators::default();
+    let scale = ScrollScale::new(TRACED, ThumbwheelSensitivity::DEFAULT);
+    for (increments, action) in [(21, Action::ZoomIn), (-21, Action::ZoomOut)] {
+        let turn = WheelRotation::from_increments(increments).expect("a rotation");
+        for _ in 0..2 {
+            assert_eq!(
+                wheels.advance(turn, &action, scale, now),
+                WheelOutput::FireAction(3)
+            );
+        }
+    }
+}

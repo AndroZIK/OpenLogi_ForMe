@@ -37,11 +37,8 @@ const ACTIONS_MENU: Function = function("figma.actions_menu", "Cmd+K", ActionRin
 const AUTO_LAYOUT: Function = function("figma.auto_layout", "Shift+A", ActionRingIcon::Grid);
 const FRAME_SELECTION: Function =
     function("figma.frame_selection", "Cmd+Alt+G", ActionRingIcon::Scan);
-const CREATE_COMPONENT: Function = function(
-    "figma.create_component",
-    "Cmd+Alt+K",
-    ActionRingIcon::Applications,
-);
+const CREATE_COMPONENT: Function =
+    function("figma.create_component", "Cmd+Alt+K", ActionRingIcon::Plus);
 const COPY_PROPERTIES: Function = function(
     "figma.copy_properties",
     "Cmd+Alt+C",
@@ -76,6 +73,24 @@ const TIDY_UP: Function = function(
     },
     ActionRingIcon::Wand,
 );
+const DISTRIBUTE_HORIZONTALLY: Function = function(
+    "figma.distribute_horizontally",
+    if cfg!(target_os = "macos") {
+        "Ctrl+Alt+H"
+    } else {
+        "Alt+Shift+H"
+    },
+    ActionRingIcon::Levels,
+);
+const DISTRIBUTE_VERTICALLY: Function = function(
+    "figma.distribute_vertically",
+    if cfg!(target_os = "macos") {
+        "Ctrl+Alt+V"
+    } else {
+        "Alt+Shift+V"
+    },
+    ActionRingIcon::Levels,
+);
 
 const ZOOM_TO_FIT: Function = function("figma.zoom_to_fit", "Shift+1", ActionRingIcon::Expand);
 const ZOOM_TO_SELECTION: Function =
@@ -85,7 +100,11 @@ const NEXT_FRAME: Function = function("figma.next_frame", "N", ActionRingIcon::A
 const PREVIOUS_FRAME: Function =
     function("figma.previous_frame", "Shift+N", ActionRingIcon::ArrowLeft);
 const RULERS: Function = function("figma.rulers", "Shift+R", ActionRingIcon::Ruler);
-const LAYOUT_GUIDES: Function = function("figma.layout_guides", "Shift+G", ActionRingIcon::Grid);
+const LAYOUT_GUIDES: Function = function(
+    "figma.layout_guides",
+    "Shift+G",
+    ActionRingIcon::Applications,
+);
 const DEV_MODE: Function = function("figma.dev_mode", "Shift+D", ActionRingIcon::Terminal);
 
 const GROUPS: &[Group] = &[
@@ -117,6 +136,8 @@ const GROUPS: &[Group] = &[
             ALIGN_VERTICAL_CENTERS,
             ALIGN_BOTTOM,
             TIDY_UP,
+            DISTRIBUTE_HORIZONTALLY,
+            DISTRIBUTE_VERTICALLY,
         ],
     },
     Group {
@@ -217,8 +238,8 @@ fn starter_set() -> Vec<(ActionRingSlot, ActionRingItem)> {
     ]
 }
 
-/// The wheel pans sideways, which Figma otherwise wants Shift held for. It is
-/// set here although it is also the default, so that it does not follow a
+/// The wheel pans sideways, which Figma otherwise wants Shift held for;
+/// [`ThumbwheelPreset::Zoom`] is there to choose instead. The scrolling is set here although it is also the default, so that it does not follow a
 /// default profile that uses the wheel for something else.
 fn mouse_controls() -> [(ButtonId, Action); 4] {
     let wheel = ThumbwheelPreset::HorizontalScroll.pair();

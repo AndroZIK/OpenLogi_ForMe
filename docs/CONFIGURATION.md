@@ -743,6 +743,11 @@ as it turns, and a fast turn presses Shift+Left and Shift+Right instead, one sec
 each in DaVinci Resolve. The keys go to the panel that has the keyboard focus, so
 in Resolve click the timeline first if the Media Pool has it.
 
+`ZoomIn` and `ZoomOut` zoom at the pointer with one step of Ctrl and the mouse
+wheel on Windows, which Figma and browsers understand. macOS and Linux press the
+shortcut Cmd or Ctrl with `=` and `-` instead. Bound to the thumb wheel, they
+repeat as it turns.
+
 `ApplyColorSpaceTransform` puts DaVinci Resolve's Color Space Transform on the
 color node under the pointer. On the Actions Ring, that is the node the ring was
 opened over. Resolve has no command for it, so OpenLogi opens Resolve's effects

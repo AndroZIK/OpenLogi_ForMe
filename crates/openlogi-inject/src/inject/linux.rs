@@ -60,6 +60,7 @@ pub(super) fn execute(action: &Action) {
         Effect::Value(step) | Effect::ValueOrScroll(step, _) => press_combo(&step.brush_key()),
         Effect::Caret(step) => dispatch_scroll(step.scroll()),
         Effect::Playhead(step) => press_combo(&step.frame_key()),
+        Effect::Zoom(step) => press_combo(&step.zoom_key()),
         Effect::Node(effect) => {
             tracing::debug!(?effect, "node effects are applied on Windows only");
         }

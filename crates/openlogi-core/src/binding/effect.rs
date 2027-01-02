@@ -46,6 +46,8 @@ pub enum Effect<'a> {
     ValueOrScroll(ValueStep, ScrollDirection),
     /// Move a video editor's playhead.
     Playhead(PlayheadStep),
+    /// Zoom the document in on an increase, and out on a decrease.
+    Zoom(ValueStep),
     /// Put an effect on the color node under the pointer.
     Node(NodeEffect),
     /// Fire a media/volume key.
@@ -417,6 +419,8 @@ impl Action {
             Action::PlayheadBack => Effect::Playhead(PlayheadStep::Back),
             Action::PlayheadForward => Effect::Playhead(PlayheadStep::Forward),
             Action::ApplyColorSpaceTransform => Effect::Node(NodeEffect::ColorSpaceTransform),
+            Action::ZoomIn => Effect::Zoom(ValueStep::Increase),
+            Action::ZoomOut => Effect::Zoom(ValueStep::Decrease),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 
