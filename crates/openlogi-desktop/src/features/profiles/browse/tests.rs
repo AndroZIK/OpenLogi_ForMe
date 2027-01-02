@@ -259,3 +259,22 @@ fn a_cancelled_or_rejected_choice_keeps_the_picker_and_the_profile(cx: &mut Test
     assert_eq!(Editor::Ring.editing(cx), Some("exe:game.exe".into()));
     assert_eq!(Editor::Buttons.editing(cx), None);
 }
+
+#[gpui::test]
+fn the_games_profile_is_offered_until_it_is_there(cx: &mut TestAppContext) {
+    let _locale = LOCALE_LOCK.lock().unwrap();
+    let row = "button-profile:catalog-app:category:games";
+    let (_, cx) = open_bar(Editor::Buttons, Config::default(), cx);
+    click("button-profile:add-app-profile".into(), cx);
+    click(row.into(), cx);
+    assert_eq!(Editor::Buttons.editing(cx), Some(AppProfileKey::games()));
+    assert_eq!(Editor::Ring.editing(cx), None);
+    cx.read(|cx| {
+        let overrides = AppState::try_read(cx).unwrap().editing_app_overrides();
+        assert_eq!(overrides.map(std::collections::BTreeMap::len), Some(3));
+    });
+
+    click("button-profile:add-app-profile".into(), cx);
+    assert!(popover_is_open(Editor::Buttons, cx));
+    assert!(cx.debug_bounds(row).is_none());
+}

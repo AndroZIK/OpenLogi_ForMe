@@ -3,7 +3,7 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, img, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::{
-    IconName, Selectable as _, Sizable as _,
+    Icon, IconName, Selectable as _, Sizable as _,
     button::ButtonVariants as _,
     h_flex,
     menu::{DropdownMenu as _, PopupMenuItem},
@@ -159,6 +159,12 @@ pub(super) fn application_mark(
             Spinner::new()
                 .with_size(px(edge * 0.6))
                 .color(pal.text_muted),
+        ),
+        ApplicationIconState::Games => slot.child(
+            Icon::empty()
+                .path("action-icons/gamepad-2.svg")
+                .size(px(edge * 0.9))
+                .text_color(pal.text_muted),
         ),
         ApplicationIconState::Missing => {
             let initial = name

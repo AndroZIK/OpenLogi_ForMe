@@ -18,6 +18,7 @@ use nutype::nutype;
 use serde::{Deserialize, Serialize};
 
 mod aliases;
+mod games;
 
 pub(crate) use self::aliases::AppPlatform;
 pub use self::aliases::{AppAlias, AppAliasError, AppAliasName, AppAliasNameError, AppAliases};
@@ -93,7 +94,8 @@ impl std::ops::Deref for AppId {
     }
 }
 
-/// A persisted profile selector: an exact identifier, `exe:<name>`, or `app:<alias>`.
+/// A persisted profile selector: an exact identifier, `exe:<name>`, `app:<alias>`, or
+/// [`Self::games`].
 #[nutype(derive(
     Clone,
     Debug,
@@ -154,15 +156,6 @@ pub enum AppContext<'a> {
     Profile(&'a AppProfileKey),
 }
 
-impl<'a> AppContext<'a> {
-    fn selector(self) -> &'a str {
-        match self {
-            Self::Foreground(app) => app.as_str(),
-            Self::Profile(key) => key.as_str(),
-        }
-    }
-}
-
 /// [`Self::id`] is the whole of the matching contract; [`Self::display_name`]
 /// exists only so a UI never has to show a reverse-DNS string to a human.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -208,19 +201,20 @@ impl ForegroundApp {
 /// that merely ends in `.exe` is not reinterpreted as one.
 ///
 /// A key in the platform's own namespace names this installation more precisely
-/// than an alias shared across platforms, so it wins.
+/// than an alias shared across platforms, so it wins. [`AppProfileKey::games`]
+/// comes last, and only for an application in front: an editor shows what its
+/// own selector holds.
 #[must_use]
 pub fn overlay_for<'a, T>(
     overlays: &'a BTreeMap<AppProfileKey, T>,
     aliases: &AppAliases,
     app: AppContext<'_>,
 ) -> Option<&'a T> {
-    entry_for(
-        |key| overlays.get(key),
-        aliases,
-        AppPlatform::CURRENT,
-        app.selector(),
-    )
+    let lookup = |key: &str| overlays.get(key);
+    match app {
+        AppContext::Foreground(app) => foreground_entry_for(lookup, aliases, app),
+        AppContext::Profile(key) => entry_for(lookup, aliases, AppPlatform::CURRENT, key),
+    }
 }
 
 /// For an editor that must show which profile an application already runs under.
@@ -230,10 +224,9 @@ pub fn profile_key_for<'a, T>(
     aliases: &AppAliases,
     app: &AppId,
 ) -> Option<&'a AppProfileKey> {
-    entry_for(
+    foreground_entry_for(
         |key| overlays.get_key_value(key).map(|(key, _)| key),
         aliases,
-        AppPlatform::CURRENT,
         app,
     )
 }
@@ -241,13 +234,24 @@ pub fn profile_key_for<'a, T>(
 /// [`overlay_for`] for a caller that holds one key rather than a map.
 #[must_use]
 pub fn profile_applies_to(key: &AppProfileKey, aliases: &AppAliases, app: &AppId) -> bool {
-    entry_for(
+    foreground_entry_for(
         |selector| (selector == key.as_str()).then_some(()),
         aliases,
-        AppPlatform::CURRENT,
         app,
     )
     .is_some()
+}
+
+fn foreground_entry_for<V>(
+    lookup: impl Fn(&str) -> Option<V>,
+    aliases: &AppAliases,
+    app: &AppId,
+) -> Option<V> {
+    entry_for(&lookup, aliases, AppPlatform::CURRENT, app).or_else(|| {
+        games::is_game(app)
+            .then(|| lookup(AppProfileKey::games().as_str()))
+            .flatten()
+    })
 }
 
 fn entry_for<V>(

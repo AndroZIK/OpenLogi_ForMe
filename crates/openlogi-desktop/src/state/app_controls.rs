@@ -79,6 +79,8 @@ fn later_change(app: &AppFunctions) -> (AppControls, fn(&mut DeviceConfig, &AppA
             AppControls::ResolveColorSpace,
             resolve::update_first_controls,
         ),
+        // Added by `add_games_profiles`, not as an application.
+        AppControls::Games => (AppControls::Games, |_, _| {}),
     }
 }
 
