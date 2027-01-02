@@ -97,7 +97,9 @@ fn add_controls(
     for profile in profiles {
         if !has_ring {
             let mut layout = device.action_ring.default.clone();
-            layout.slots.extend((app.starter_set)());
+            for (slot, entry) in (app.starter_set)() {
+                layout.place(slot, entry);
+            }
             device.action_ring.per_app.insert(profile.clone(), layout);
         }
         let buttons = device.per_app_bindings.entry(profile).or_default();

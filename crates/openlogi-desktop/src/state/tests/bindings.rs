@@ -269,7 +269,10 @@ fn an_unsaved_action_ring_profile_inherits_default_until_its_first_edit() {
         ring.default, inherited,
         "the default layout stays unchanged"
     );
-    assert_eq!(safari.slots[&ActionRingSlot::Top].action(), &Action::NewTab);
+    assert_eq!(
+        safari.entry(ActionRingSlot::Top).unwrap().action(),
+        &Action::NewTab
+    );
     assert_eq!(
         safari.slots[&ActionRingSlot::Bottom],
         inherited.slots[&ActionRingSlot::Bottom],
@@ -285,9 +288,18 @@ fn an_action_ring_icon_edit_targets_the_open_application_layout() {
     let _ = state.commit_action_ring_icon(ActionRingSlot::Top, Some(ActionRingIcon::Keyboard));
 
     let ring = state.current_action_ring();
-    assert_eq!(ring.default.slots[&ActionRingSlot::Top].custom_icon(), None);
     assert_eq!(
-        ring.per_app["com.apple.Safari"].slots[&ActionRingSlot::Top].custom_icon(),
+        ring.default
+            .entry(ActionRingSlot::Top)
+            .unwrap()
+            .custom_icon(),
+        None
+    );
+    assert_eq!(
+        ring.per_app["com.apple.Safari"]
+            .entry(ActionRingSlot::Top)
+            .unwrap()
+            .custom_icon(),
         Some(ActionRingIcon::Keyboard)
     );
 }

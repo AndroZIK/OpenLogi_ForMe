@@ -56,6 +56,9 @@ fn resolve_gets_its_controls_without_changing_those_of_photoshop() {
     let ring = &device.action_ring;
     let layout = ring.effective_layout(&state.config.apps, Some(&AppId::new(INSTALLED)));
     assert_eq!(layout.slots.len(), ActionRingSlot::ALL.len());
-    assert_eq!(layout.slots[&ActionRingSlot::Top].action(), &chord("Alt+S"));
+    assert_eq!(
+        layout.entry(ActionRingSlot::Top).unwrap().action(),
+        &chord("Alt+S")
+    );
     assert!(device.app_controls_added.contains(&AppControls::Resolve));
 }

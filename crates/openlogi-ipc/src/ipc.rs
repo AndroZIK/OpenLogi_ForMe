@@ -42,6 +42,8 @@ pub use succession::Identity;
 /// and `Action` gained `IncreaseValue`, `DecreaseValue`,
 /// `TextCursorLeft`, `TextCursorRight`, `IncreaseBrushOrScrollLeft` to
 /// `DecreaseBrushOrScrollLeft`, `PlayheadBack`, and `PlayheadForward`.
+///      `ActionRingPresentation` gained `folder`, `ActionRingInvocation` gained
+///      `opening` and `in_folder`, and `action_ring_back` was appended.
 ///      `KeyCombo` accepts the key usages of F21 to F24 (`0x70` to `0x73`).
 pub const PROTOCOL_VERSION: u32 = 50;
 
@@ -623,6 +625,9 @@ pub struct ActionRingPresentation {
     pub literal: bool,
     /// Fully resolved; the overlay does not need the executable action.
     pub icon: ActionRingIcon,
+    /// Choosing the slot opens a folder instead of running an action. Its `label`
+    /// is empty when the user gave it no name.
+    pub folder: bool,
 }
 
 /// Opaque Actions Ring identity, distinct from pairing and input sessions.
@@ -656,6 +661,12 @@ pub struct ActionRingInvocation {
     pub language: Option<String>,
     /// How large the overlay draws this ring.
     pub size: ActionRingSize,
+    /// The session the ring opened with. Each move into a folder or back is a new
+    /// session of the same opening, which the overlay draws where the ring
+    /// already is.
+    pub opening: ActionRingSessionId,
+    /// The slots are those of a folder, which [`Agent::action_ring_back`] leaves.
+    pub in_folder: bool,
 }
 
 /// Its own cell rather than a field of [`AgentSnapshot`]: the overlay is a
@@ -861,7 +872,8 @@ pub trait Agent {
         session_id: ActionRingSessionId,
         slot: ActionRingSlot,
     ) -> Result<(), ActionRingCommandError>;
-    /// Executes the snapshotted action and consumes the session.
+    /// Executes the snapshotted action, or opens the folder in the slot. Both
+    /// consume the session; an opened folder is observed as a new one.
     async fn action_ring_activate(
         session_id: ActionRingSessionId,
         slot: ActionRingSlot,
@@ -1056,4 +1068,10 @@ pub trait Agent {
     async fn microphone_indicator(
         previous: MicrophoneIndicatorObservation,
     ) -> MicrophoneIndicatorObservation;
+
+    /// Returns from a folder to the ring it is in, which is observed as a new
+    /// session.
+    async fn action_ring_back(
+        session_id: ActionRingSessionId,
+    ) -> Result<(), ActionRingCommandError>;
 }

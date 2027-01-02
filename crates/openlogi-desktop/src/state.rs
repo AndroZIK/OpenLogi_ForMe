@@ -74,6 +74,7 @@ use crate::state::config::ConfigState;
 use crate::state::devices::{build_device_list, pick_initial_device};
 
 mod action_ring;
+pub use action_ring::ActionRingLayoutKey;
 mod agent;
 mod app_controls;
 mod backlight;

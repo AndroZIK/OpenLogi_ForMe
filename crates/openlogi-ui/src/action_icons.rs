@@ -141,6 +141,10 @@ const ACTION_ICONS: &[(&str, &[u8])] = &[
 /// side names the asset itself.
 pub const RING_CANCEL_ICON: &str = "action-icons/x.svg";
 
+/// What the centre shows in a folder, where it leads back to the ring. Shared for
+/// the same reason as [`RING_CANCEL_ICON`].
+pub const RING_BACK_ICON: &str = "action-icons/arrow-left.svg";
+
 /// The glyph on the overlay's low-battery notice.
 pub const LOW_BATTERY_ICON: &str = "action-icons/battery-low.svg";
 
@@ -192,6 +196,10 @@ mod tests {
         assert!(
             embedded_icon(RING_CANCEL_ICON).is_some(),
             "{RING_CANCEL_ICON} is missing"
+        );
+        assert!(
+            embedded_icon(RING_BACK_ICON).is_some(),
+            "{RING_BACK_ICON} is missing"
         );
     }
 

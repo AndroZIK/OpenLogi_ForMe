@@ -37,6 +37,7 @@ use anyhow::Result;
 use tracing::{debug, warn};
 
 use openlogi_core::action_ring::DISPLAY_LIFETIME;
+use openlogi_ipc::ActionRingSessionId;
 
 use crate::ipc::OverlayCommand;
 use crate::notice::NoticeShelf;
@@ -132,17 +133,7 @@ fn main() -> Result<()> {
                     cx.update(close_all_ring_windows);
                     continue;
                 };
-                openlogi_core::locale::activate(invocation.language.as_deref());
-                if let Err(error) = cx.update(windowing::connect).await {
-                    warn!(%error, "could not connect to the display for the Actions Ring");
-                    let _ = commands.send(OverlayCommand::Cancel {
-                        session_id: invocation.session_id,
-                    });
-                    continue;
-                }
-                // The next observation waits until this ring is open, so a
-                // dismissal always finds the windows it has to close.
-                present_ring_invocation(cx, &invocation, &commands, &live_session).await;
+                show_ring(cx, &invocation, &commands, &live_session).await;
             }
         })
         .detach();
@@ -167,6 +158,56 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+/// Shows an observed ring: another level of the open one in its window, or a
+/// newly opened ring in its own.
+async fn show_ring(
+    cx: &mut gpui::AsyncApp,
+    invocation: &openlogi_ipc::ActionRingInvocation,
+    commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
+    live_session: &Arc<ClickAwaySession>,
+) {
+    openlogi_core::locale::activate(invocation.language.as_deref());
+    if cx.update(|cx| ring::show_level(cx, invocation, live_session)) {
+        spawn_display_timeout(cx, invocation.session_id, commands);
+        return;
+    }
+    if invocation.session_id != invocation.opening {
+        // The ring was closed while the agent opened this level of
+        // it. A new window here would bring it back.
+        let _ = commands.send(OverlayCommand::Cancel {
+            session_id: invocation.session_id,
+        });
+        return;
+    }
+    if let Err(error) = cx.update(windowing::connect).await {
+        warn!(%error, "could not connect to the display for the Actions Ring");
+        let _ = commands.send(OverlayCommand::Cancel {
+            session_id: invocation.session_id,
+        });
+        return;
+    }
+    // The next observation waits until this ring is open, so a
+    // dismissal always finds the windows it has to close.
+    present_ring_invocation(cx, invocation, commands, live_session).await;
+}
+
+/// Each level of a ring is a session of its own, so moving between them starts
+/// the time over, and the timer of the level before finds nothing to close.
+fn spawn_display_timeout(
+    cx: &gpui::AsyncApp,
+    session_id: ActionRingSessionId,
+    commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
+) {
+    let commands = commands.clone();
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(DISPLAY_LIFETIME).await;
+        if cx.update(|cx| close_ring_windows(cx, session_id)) {
+            let _ = commands.send(OverlayCommand::Cancel { session_id });
+        }
+    })
+    .detach();
+}
+
 /// Repositions, redraws off screen, and orders front outside `App::update` so
 /// GPUI's native callbacks can borrow `App` cleanly.
 #[cfg(target_os = "macos")]
@@ -177,7 +218,6 @@ async fn present_ring_invocation(
     live_session: &Arc<ClickAwaySession>,
 ) {
     let session_id = invocation.session_id;
-    let timeout_commands = commands.clone();
     let edge = gpui::px(Geometry::of(invocation.size).window);
     let mut placement = match cx.update(|cx| RingPlacement::capture(cx, edge)) {
         Ok(placement) => placement,
@@ -213,13 +253,7 @@ async fn present_ring_invocation(
     if let Some(mac_window) = mac_window {
         mac_window.place_and_show(cocoa_frame);
     }
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(DISPLAY_LIFETIME).await;
-        if cx.update(|cx| close_ring_windows(cx, session_id)) {
-            let _ = timeout_commands.send(OverlayCommand::Cancel { session_id });
-        }
-    })
-    .detach();
+    spawn_display_timeout(cx, session_id, commands);
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -252,7 +286,6 @@ async fn present_ring_invocation(
     else {
         return;
     };
-    let timeout_commands = commands.clone();
     if let Err(error) = primary
         .update(cx, |_, window, cx| {
             // Native placement resizes the window inside this
@@ -265,16 +298,10 @@ async fn present_ring_invocation(
     {
         warn!(%error, "could not position Actions Ring window");
         cx.update(|cx| close_ring_windows(cx, session_id));
-        let _ = timeout_commands.send(OverlayCommand::Cancel { session_id });
+        let _ = commands.send(OverlayCommand::Cancel { session_id });
         return;
     }
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(DISPLAY_LIFETIME).await;
-        if cx.update(|cx| close_ring_windows(cx, session_id)) {
-            let _ = timeout_commands.send(OverlayCommand::Cancel { session_id });
-        }
-    })
-    .detach();
+    spawn_display_timeout(cx, session_id, commands);
 }
 
 #[cfg(test)]

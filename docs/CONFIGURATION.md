@@ -1052,6 +1052,24 @@ Top = { action = { CustomShortcut = "Cmd+Shift+P" }, icon = "Keyboard", label = 
 
 `ShowActionsRing` is rejected inside a ring slot to prevent recursive rings.
 
+A slot can hold a folder instead of an action. A folder has up to eight actions
+of its own, one per direction, and may have an icon and a name:
+
+```toml
+[devices."receiver:aabbccdd:slot:1".action_ring.default.slots.Right]
+icon = "Layers"
+label = "Nodes"
+
+[devices."receiver:aabbccdd:slot:1".action_ring.default.slots.Right.folder]
+Top = { action = "Copy" }
+Right = { action = { CustomShortcut = "Alt+S" }, label = "New node" }
+```
+
+A folder cannot contain another folder. In the desktop app, select a slot and
+choose **Make a Folder**; an action already in the slot becomes the first one in
+the folder. A version of OpenLogi without folders cannot read a configuration
+that contains one.
+
 While a Photoshop profile is open, the ring editor also lists Photoshop's
 functions: tools, brush, layers, selection, image adjustments, and view. The
 profile can be keyed by any path to `Photoshop.exe`, `exe:photoshop.exe`, or an
@@ -1073,6 +1091,12 @@ or a held trigger released there, closes the ring. While the ring is open, aim
 at a slot and click the primary button to run that action, or click the centre
 cancel mark to close it without an action. A right click anywhere on the ring
 also closes it without running the slot it is aimed at.
+
+Choosing a folder shows its actions in place of the ring, around the same point.
+There the centre shows a back arrow: a click on it, a click towards an empty
+direction, or a right click anywhere returns to the ring. A trigger held and
+released over a folder opens the folder and leaves it open for a click. Pressing
+the trigger again closes everything.
 
 On Linux Wayland sessions, the agent starts the Actions Ring overlay helper
 natively by default. Setting `OPENLOGI_OVERLAY_X11=1` in the agent's

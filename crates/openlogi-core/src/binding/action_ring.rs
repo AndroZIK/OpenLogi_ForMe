@@ -5,7 +5,6 @@
 //! they are persisted directly in `config.toml` and shared by the agent and GUI.
 
 use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
 
 use nutype::nutype;
 use serde::{Deserialize, Serialize};
@@ -246,42 +245,296 @@ impl ActionRingEntry {
     }
 }
 
-/// The actions displayed at the eight fixed ring positions.
+/// A named set of actions that takes one slot of the ring and opens a ring of its
+/// own. Its entries are actions only, so folders do not nest.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ActionRingFolder {
+    icon: Option<ActionRingIcon>,
+    label: Option<String>,
+    /// Populated positions inside the folder. An empty folder is allowed: it is
+    /// what a new one looks like before anything is put in it.
+    pub slots: BTreeMap<ActionRingSlot, ActionRingEntry>,
+}
+
+impl ActionRingFolder {
+    /// User-selected icon, or `None` for the folder glyph.
+    #[must_use]
+    pub const fn custom_icon(&self) -> Option<ActionRingIcon> {
+        self.icon
+    }
+
+    /// The icon the folder is drawn with.
+    #[must_use]
+    pub fn icon(&self) -> ActionRingIcon {
+        self.icon.unwrap_or(ActionRingIcon::Folder)
+    }
+
+    /// User-written name, or `None` for the localized word for a folder.
+    #[must_use]
+    pub fn custom_label(&self) -> Option<&str> {
+        self.label.as_deref()
+    }
+}
+
+/// What one slot of the ring holds.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawRingItem", into = "RawRingItem")]
+pub enum ActionRingItem {
+    /// Choosing the slot runs an action.
+    Action(ActionRingEntry),
+    /// Choosing the slot opens a folder.
+    Folder(ActionRingFolder),
+}
+
+impl ActionRingItem {
+    /// The action entry, unless the slot holds a folder.
+    #[must_use]
+    pub const fn as_action(&self) -> Option<&ActionRingEntry> {
+        match self {
+            Self::Action(entry) => Some(entry),
+            Self::Folder(_) => None,
+        }
+    }
+
+    /// The folder, unless the slot holds an action.
+    #[must_use]
+    pub const fn as_folder(&self) -> Option<&ActionRingFolder> {
+        match self {
+            Self::Action(_) => None,
+            Self::Folder(folder) => Some(folder),
+        }
+    }
+}
+
+impl From<ActionRingEntry> for ActionRingItem {
+    fn from(entry: ActionRingEntry) -> Self {
+        Self::Action(entry)
+    }
+}
+
+/// Why a slot of `config.toml` is neither an action nor a folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
+enum RingItemError {
+    #[error("an Actions Ring slot needs an `action` or a `folder`")]
+    Neither,
+    #[error("an Actions Ring slot holds an `action` or a `folder`, not both")]
+    Both,
+}
+
+/// The table a slot is written as. An action keeps the form it had before
+/// folders existed.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRingItem {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    action: Option<RingAction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    icon: Option<ActionRingIcon>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    folder: Option<BTreeMap<ActionRingSlot, ActionRingEntry>>,
+}
+
+impl TryFrom<RawRingItem> for ActionRingItem {
+    type Error = RingItemError;
+
+    fn try_from(raw: RawRingItem) -> Result<Self, Self::Error> {
+        let RawRingItem {
+            action,
+            icon,
+            label,
+            folder,
+        } = raw;
+        match (action, folder) {
+            (Some(action), None) => Ok(Self::Action(ActionRingEntry {
+                action,
+                icon,
+                label,
+            })),
+            (None, Some(slots)) => Ok(Self::Folder(ActionRingFolder { icon, label, slots })),
+            (None, None) => Err(RingItemError::Neither),
+            (Some(_), Some(_)) => Err(RingItemError::Both),
+        }
+    }
+}
+
+impl From<ActionRingItem> for RawRingItem {
+    fn from(item: ActionRingItem) -> Self {
+        match item {
+            ActionRingItem::Action(ActionRingEntry {
+                action,
+                icon,
+                label,
+            }) => Self {
+                action: Some(action),
+                icon,
+                label,
+                folder: None,
+            },
+            ActionRingItem::Folder(ActionRingFolder { icon, label, slots }) => Self {
+                action: None,
+                icon,
+                label,
+                folder: Some(slots),
+            },
+        }
+    }
+}
+
+/// Where an action sits: in the ring itself, or in the folder at one of the
+/// ring's slots.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ActionRingPosition {
+    /// The ring slot of the folder, or `None` for the ring itself.
+    pub folder: Option<ActionRingSlot>,
+    /// The slot within that folder or ring.
+    pub slot: ActionRingSlot,
+}
+
+impl From<ActionRingSlot> for ActionRingPosition {
+    fn from(slot: ActionRingSlot) -> Self {
+        Self { folder: None, slot }
+    }
+}
+
+/// What the eight fixed ring positions hold.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ActionRingLayout {
     /// Populated ring positions. An absent key is an intentionally empty slot.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub slots: BTreeMap<ActionRingSlot, ActionRingEntry>,
+    pub slots: BTreeMap<ActionRingSlot, ActionRingItem>,
 }
 
 impl ActionRingLayout {
-    /// Replace or clear a slot while preserving its custom icon when replaced.
-    pub fn set_action(&mut self, slot: ActionRingSlot, action: Option<RingAction>) {
-        match (self.slots.entry(slot), action) {
-            (Entry::Occupied(mut entry), Some(action)) => entry.get_mut().replace_action(action),
-            (Entry::Vacant(entry), Some(action)) => {
-                entry.insert(ActionRingEntry::new(action));
-            }
-            (Entry::Occupied(entry), None) => {
-                entry.remove();
-            }
-            (Entry::Vacant(_), None) => {}
+    /// The folder at `slot`, if the slot holds one.
+    #[must_use]
+    pub fn folder(&self, slot: ActionRingSlot) -> Option<&ActionRingFolder> {
+        self.slots.get(&slot)?.as_folder()
+    }
+
+    /// The action at `position`, if there is one.
+    #[must_use]
+    pub fn entry(&self, position: impl Into<ActionRingPosition>) -> Option<&ActionRingEntry> {
+        let ActionRingPosition { folder, slot } = position.into();
+        match folder {
+            Some(folder) => self.folder(folder)?.slots.get(&slot),
+            None => self.slots.get(&slot)?.as_action(),
         }
     }
 
-    /// Set a custom icon for a populated slot. Empty slots remain empty.
-    pub fn set_icon(&mut self, slot: ActionRingSlot, icon: Option<ActionRingIcon>) {
-        if let Some(entry) = self.slots.get_mut(&slot) {
+    fn entry_mut(&mut self, position: ActionRingPosition) -> Option<&mut ActionRingEntry> {
+        let ActionRingPosition { folder, slot } = position;
+        match folder {
+            Some(folder) => self.folder_mut(folder)?.slots.get_mut(&slot),
+            None => match self.slots.get_mut(&slot)? {
+                ActionRingItem::Action(entry) => Some(entry),
+                ActionRingItem::Folder(_) => None,
+            },
+        }
+    }
+
+    fn folder_mut(&mut self, slot: ActionRingSlot) -> Option<&mut ActionRingFolder> {
+        match self.slots.get_mut(&slot)? {
+            ActionRingItem::Folder(folder) => Some(folder),
+            ActionRingItem::Action(_) => None,
+        }
+    }
+
+    /// Put a complete entry at `position`, replacing what was there. A position in
+    /// a folder that does not exist is ignored.
+    pub fn place(&mut self, position: impl Into<ActionRingPosition>, entry: ActionRingEntry) {
+        let ActionRingPosition { folder, slot } = position.into();
+        match folder {
+            Some(folder) => {
+                if let Some(folder) = self.folder_mut(folder) {
+                    folder.slots.insert(slot, entry);
+                }
+            }
+            None => {
+                self.slots.insert(slot, entry.into());
+            }
+        }
+    }
+
+    /// Replace or clear a position while preserving its custom icon when replaced.
+    /// Clearing a ring slot that holds a folder removes the folder.
+    pub fn set_action(
+        &mut self,
+        position: impl Into<ActionRingPosition>,
+        action: Option<RingAction>,
+    ) {
+        let position = position.into();
+        match action {
+            Some(action) => {
+                if let Some(entry) = self.entry_mut(position) {
+                    entry.replace_action(action);
+                } else {
+                    self.place(position, ActionRingEntry::new(action));
+                }
+            }
+            None => match position.folder {
+                Some(folder) => {
+                    if let Some(folder) = self.folder_mut(folder) {
+                        folder.slots.remove(&position.slot);
+                    }
+                }
+                None => {
+                    self.slots.remove(&position.slot);
+                }
+            },
+        }
+    }
+
+    /// Set a custom icon for a populated position, folders included. Empty
+    /// positions remain empty.
+    pub fn set_icon(
+        &mut self,
+        position: impl Into<ActionRingPosition>,
+        icon: Option<ActionRingIcon>,
+    ) {
+        let position = position.into();
+        if let Some(entry) = self.entry_mut(position) {
             entry.set_icon(icon);
+        } else if position.folder.is_none()
+            && let Some(folder) = self.folder_mut(position.slot)
+        {
+            folder.icon = icon;
         }
     }
 
-    /// Set a custom label for a populated slot. Empty slots remain empty.
-    pub fn set_label(&mut self, slot: ActionRingSlot, label: Option<String>) {
-        if let Some(entry) = self.slots.get_mut(&slot) {
+    /// Set a custom label for a populated position, folders included. Empty
+    /// positions remain empty.
+    pub fn set_label(&mut self, position: impl Into<ActionRingPosition>, label: Option<String>) {
+        let position = position.into();
+        if let Some(entry) = self.entry_mut(position) {
             entry.set_label(label);
+        } else if position.folder.is_none()
+            && let Some(folder) = self.folder_mut(position.slot)
+        {
+            folder.label = label;
         }
+    }
+
+    /// Turn `slot` into a folder. An action already there becomes the folder's
+    /// first entry, and a folder stays as it is.
+    pub fn make_folder(&mut self, slot: ActionRingSlot) {
+        let slots = match self.slots.remove(&slot) {
+            Some(folder @ ActionRingItem::Folder(_)) => {
+                self.slots.insert(slot, folder);
+                return;
+            }
+            Some(ActionRingItem::Action(entry)) => BTreeMap::from([(ActionRingSlot::Top, entry)]),
+            None => BTreeMap::new(),
+        };
+        self.slots.insert(
+            slot,
+            ActionRingItem::Folder(ActionRingFolder {
+                slots,
+                ..ActionRingFolder::default()
+            }),
+        );
     }
 }
 
@@ -310,7 +563,8 @@ impl Default for ActionRingLayout {
                     slot,
                     ActionRingEntry::new(
                         RingAction::new(action).expect("default ring actions must be valid"),
-                    ),
+                    )
+                    .into(),
                 )
             })
             .collect();
@@ -417,6 +671,127 @@ impl ActionRingConfig {
 mod tests {
     use super::*;
 
+    fn entry(layout: &ActionRingLayout, slot: ActionRingSlot) -> &ActionRingEntry {
+        layout.entry(slot).expect("the slot holds an action")
+    }
+
+    fn ring_action(action: Action) -> RingAction {
+        RingAction::new(action).expect("a valid ring action")
+    }
+
+    const fn in_folder(folder: ActionRingSlot, slot: ActionRingSlot) -> ActionRingPosition {
+        ActionRingPosition {
+            folder: Some(folder),
+            slot,
+        }
+    }
+
+    #[test]
+    fn a_folder_roundtrips_beside_plain_actions() {
+        let mut layout = ActionRingLayout::default();
+        layout.make_folder(ActionRingSlot::Right);
+        layout.set_label(ActionRingSlot::Right, Some("Nodes".to_string()));
+        layout.set_icon(ActionRingSlot::Right, Some(ActionRingIcon::Star));
+        layout.set_action(
+            in_folder(ActionRingSlot::Right, ActionRingSlot::Left),
+            Some(ring_action(Action::CustomShortcut(
+                "Alt+S".parse().expect("a valid chord"),
+            ))),
+        );
+        layout.set_label(
+            in_folder(ActionRingSlot::Right, ActionRingSlot::Left),
+            Some("Serial node".to_string()),
+        );
+        // An empty folder has to survive a save as well.
+        layout.set_action(ActionRingSlot::Left, None);
+        layout.make_folder(ActionRingSlot::Left);
+
+        let encoded = toml::to_string(&layout).expect("could not serialize a folder");
+        let decoded: ActionRingLayout =
+            toml::from_str(&encoded).expect("could not deserialize a folder");
+        assert_eq!(decoded, layout);
+        let folder = decoded.folder(ActionRingSlot::Right).expect("a folder");
+        assert_eq!(folder.custom_label(), Some("Nodes"));
+        assert_eq!(folder.icon(), ActionRingIcon::Star);
+        assert_eq!(
+            folder.slots[&ActionRingSlot::Top].action(),
+            &Action::Paste,
+            "the action the folder replaced is its first entry"
+        );
+        assert_eq!(
+            decoded
+                .entry(in_folder(ActionRingSlot::Right, ActionRingSlot::Left))
+                .and_then(ActionRingEntry::custom_label),
+            Some("Serial node")
+        );
+    }
+
+    #[test]
+    fn a_layout_without_folders_is_written_as_before() {
+        let text = "[slots]\nTop = { action = \"Copy\", icon = \"Keyboard\", label = \"Mine\" }\n";
+        let layout: ActionRingLayout = toml::from_str(text).expect("a plain layout");
+        let encoded = toml::to_string(&layout).expect("could not serialize the layout");
+        assert_eq!(
+            encoded,
+            "[slots.Top]\naction = \"Copy\"\nicon = \"Keyboard\"\nlabel = \"Mine\"\n"
+        );
+    }
+
+    #[test]
+    fn a_slot_is_an_action_or_a_folder_but_not_both_neither_or_nested() {
+        for (slot, reason) in [
+            ("label = \"Mine\"", "needs an `action` or a `folder`"),
+            (
+                "action = \"Copy\"\nfolder = { Top = { action = \"Cut\" } }",
+                "not both",
+            ),
+            ("folder = { Top = { folder = {} } }", "unknown field"),
+            (
+                "folder = { Top = { action = \"ShowActionsRing\" } }",
+                "inside an Actions Ring",
+            ),
+        ] {
+            let error = match toml::from_str::<ActionRingItem>(slot) {
+                Ok(item) => panic!("{slot} must be rejected, got {item:?}"),
+                Err(error) => error.to_string(),
+            };
+            assert!(error.contains(reason), "{slot}: {error}");
+        }
+    }
+
+    #[test]
+    fn edits_reach_only_the_position_they_name() {
+        let mut layout = ActionRingLayout::default();
+        layout.make_folder(ActionRingSlot::Top);
+        let before = layout.clone();
+        layout.make_folder(ActionRingSlot::Top);
+        assert_eq!(layout, before, "a folder is not wrapped in another");
+
+        layout.set_action(
+            in_folder(ActionRingSlot::Top, ActionRingSlot::Bottom),
+            Some(ring_action(Action::NewTab)),
+        );
+        assert_eq!(
+            entry(&layout, ActionRingSlot::Bottom).action(),
+            &Action::PlayPause,
+            "the ring's own bottom slot"
+        );
+        layout.set_action(in_folder(ActionRingSlot::Top, ActionRingSlot::Top), None);
+        let folder = layout.folder(ActionRingSlot::Top).expect("still a folder");
+        assert_eq!(folder.slots.len(), 1);
+
+        // Right holds an action, so there is no folder to put anything in.
+        let before = layout.clone();
+        layout.set_action(
+            in_folder(ActionRingSlot::Right, ActionRingSlot::Top),
+            Some(ring_action(Action::NewTab)),
+        );
+        assert_eq!(layout, before);
+
+        layout.set_action(ActionRingSlot::Top, None);
+        assert!(!layout.slots.contains_key(&ActionRingSlot::Top));
+    }
+
     #[test]
     fn default_layout_populates_every_position() {
         let layout = ActionRingLayout::default();
@@ -494,7 +869,7 @@ mod tests {
         )
         .expect("could not deserialize labelled layout");
         assert_eq!(
-            layout.slots[&ActionRingSlot::Top].custom_label(),
+            entry(&layout, ActionRingSlot::Top).custom_label(),
             Some("Copy Invoice")
         );
 
@@ -508,7 +883,7 @@ mod tests {
             Some(RingAction::new(Action::Paste).expect("paste must be a valid ring action")),
         );
         assert_eq!(
-            layout.slots[&ActionRingSlot::Top].custom_label(),
+            entry(&layout, ActionRingSlot::Top).custom_label(),
             Some("Copy Invoice")
         );
     }
@@ -536,9 +911,9 @@ mod tests {
         let decoded = toml::from_str::<ActionRingLayout>(&encoded)
             .expect("could not deserialize ring layout");
         assert_eq!(decoded, layout);
-        assert_eq!(decoded.slots[&ActionRingSlot::Top].action(), &Action::Cut);
+        assert_eq!(entry(&decoded, ActionRingSlot::Top).action(), &Action::Cut);
         assert_eq!(
-            decoded.slots[&ActionRingSlot::Top].custom_icon(),
+            entry(&decoded, ActionRingSlot::Top).custom_icon(),
             Some(ActionRingIcon::Keyboard)
         );
     }
@@ -553,13 +928,13 @@ Bottom = { action = { CustomShortcut = "Cmd+Shift+P" } }
 "#,
         )
         .expect("documented ring layout failed");
-        assert_eq!(layout.slots[&ActionRingSlot::Top].action(), &Action::Copy);
+        assert_eq!(entry(&layout, ActionRingSlot::Top).action(), &Action::Copy);
         assert_eq!(
-            layout.slots[&ActionRingSlot::Top].custom_icon(),
+            entry(&layout, ActionRingSlot::Top).custom_icon(),
             Some(ActionRingIcon::Keyboard)
         );
         assert!(matches!(
-            layout.slots[&ActionRingSlot::Bottom].action(),
+            entry(&layout, ActionRingSlot::Bottom).action(),
             Action::CustomShortcut(_)
         ));
     }
@@ -569,7 +944,7 @@ Bottom = { action = { CustomShortcut = "Cmd+Shift+P" } }
         // A bare `"ShowActionsRing"` is not a TOML document, so the slot has to
         // be deserialized the way config.toml stores it — otherwise the parse
         // fails on syntax and never reaches the recursion guard.
-        let error = match toml::from_str::<ActionRingEntry>("action = \"ShowActionsRing\"") {
+        let error = match toml::from_str::<ActionRingItem>("action = \"ShowActionsRing\"") {
             Ok(entry) => panic!("a ring slot must not recursively open the ring, got {entry:?}"),
             Err(error) => error,
         };
@@ -589,7 +964,8 @@ Bottom = { action = { CustomShortcut = "Cmd+Shift+P" } }
                 ActionRingSlot::Top,
                 ActionRingEntry::new(
                     RingAction::new(Action::NewTab).expect("new tab must be a valid ring action"),
-                ),
+                )
+                .into(),
             )]),
         };
         config
@@ -620,7 +996,8 @@ Bottom = { action = { CustomShortcut = "Cmd+Shift+P" } }
                 ActionRingSlot::Top,
                 ActionRingEntry::new(
                     RingAction::new(Action::Copy).expect("copy must be a valid ring action"),
-                ),
+                )
+                .into(),
             )]),
         };
         config
@@ -658,7 +1035,7 @@ Bottom = { action = { CustomShortcut = "Cmd+Shift+P" } }
         let top = |action| ActionRingLayout {
             slots: BTreeMap::from([(
                 ActionRingSlot::Top,
-                ActionRingEntry::new(RingAction::new(action).expect("a valid ring action")),
+                ActionRingEntry::new(RingAction::new(action).expect("a valid ring action")).into(),
             )]),
         };
         let (copy, paste) = (top(Action::Copy), top(Action::Paste));

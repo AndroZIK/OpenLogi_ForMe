@@ -191,7 +191,11 @@ fn resetting_profiles_restores_inheritance_without_closing_the_editors() {
     );
     let _ = state.set_editing_action_ring_app(Some(safari.into()));
     assert_eq!(
-        state.current_action_ring_layout().slots[&ActionRingSlot::Top].action(),
+        state
+            .current_action_ring_layout()
+            .entry(ActionRingSlot::Top)
+            .unwrap()
+            .action(),
         &Action::Redo
     );
 
@@ -278,7 +282,10 @@ fn removing_all_app_profiles_only_closes_editors_showing_that_app() {
         let ring = state.current_action_ring();
         assert!(!ring.per_app.contains_key("Safari"));
         assert_eq!(
-            ring.per_app["Chrome"].slots[&ActionRingSlot::Top].action(),
+            ring.per_app["Chrome"]
+                .entry(ActionRingSlot::Top)
+                .unwrap()
+                .action(),
             &Action::Redo
         );
         let _ = state.set_editing_app(Some("Chrome".into()));

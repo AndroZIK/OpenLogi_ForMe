@@ -1,13 +1,31 @@
 use openlogi_core::app::AppProfileKey;
 use openlogi_core::binding::{
-    ActionRingConfig, ActionRingEntry, ActionRingIcon, ActionRingLayout, ActionRingSize,
-    ActionRingSlot, RingAction,
+    ActionRingConfig, ActionRingEntry, ActionRingIcon, ActionRingLayout, ActionRingPosition,
+    ActionRingSize, ActionRingSlot, RingAction,
 };
 
 use super::events::StateEvents;
 use super::{AppState, ConfigKey, DeviceRecord, StateEvent};
 
+/// Which saved layout the Actions Ring editor edits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ActionRingLayoutKey {
+    device: ConfigKey,
+    /// `None` is the device's default layout.
+    app: Option<AppProfileKey>,
+}
+
 impl AppState {
+    /// The layout open in the editor, unless the device keeps no settings.
+    #[must_use]
+    pub fn open_action_ring_layout(&self) -> Option<ActionRingLayoutKey> {
+        let device = self.current_record()?.persistent_config_key()?.clone();
+        Some(ActionRingLayoutKey {
+            device,
+            app: self.editing_action_ring_app().cloned(),
+        })
+    }
+
     /// Actions Ring settings for the active device, including its implicit
     /// default layout when nothing has been persisted yet.
     #[must_use]
@@ -56,25 +74,48 @@ impl AppState {
             .profile_layout(self.editing_action_ring_app())
     }
 
-    /// Replace or clear one slot in the open Actions Ring layout.
+    /// Replace or clear one position in the open Actions Ring layout. Clearing a
+    /// slot that holds a folder removes the folder.
     pub fn commit_action_ring_slot(
         &mut self,
-        slot: ActionRingSlot,
+        position: impl Into<ActionRingPosition>,
         action: Option<RingAction>,
     ) -> StateEvents {
         self.edit_action_ring_layout("Actions Ring slot", |layout| {
-            layout.set_action(slot, action);
+            layout.set_action(position, action);
         })
     }
 
-    /// Fill slots of the open layout, each with its own icon and label. One
-    /// call is one save, however many slots it fills.
-    pub fn commit_action_ring_entries(
+    /// Turn a slot of the open layout into a folder, which keeps the slot's action.
+    pub fn make_action_ring_folder(&mut self, slot: ActionRingSlot) -> StateEvents {
+        self.edit_action_ring_layout("Actions Ring folder", |layout| {
+            layout.make_folder(slot);
+        })
+    }
+
+    /// A blank name restores the word for a folder.
+    pub fn commit_action_ring_folder_name(
         &mut self,
-        entries: impl IntoIterator<Item = (ActionRingSlot, ActionRingEntry)>,
+        slot: ActionRingSlot,
+        name: &str,
+    ) -> StateEvents {
+        let name = name.trim();
+        let name = (!name.is_empty()).then(|| name.to_owned());
+        self.edit_action_ring_layout("Actions Ring folder name", |layout| {
+            layout.set_label(slot, name);
+        })
+    }
+
+    /// Fill positions of the open layout, each with its own icon and label. One
+    /// call is one save, however many slots it fills.
+    pub fn commit_action_ring_entries<P: Into<ActionRingPosition>>(
+        &mut self,
+        entries: impl IntoIterator<Item = (P, ActionRingEntry)>,
     ) -> StateEvents {
         self.edit_action_ring_layout("Actions Ring slots", |layout| {
-            layout.slots.extend(entries);
+            for (position, entry) in entries {
+                layout.place(position, entry);
+            }
         })
     }
 
@@ -89,11 +130,11 @@ impl AppState {
     /// `None` restores the action-derived icon.
     pub fn commit_action_ring_icon(
         &mut self,
-        slot: ActionRingSlot,
+        position: impl Into<ActionRingPosition>,
         icon: Option<ActionRingIcon>,
     ) -> StateEvents {
         self.edit_action_ring_layout("Actions Ring icon", |layout| {
-            layout.set_icon(slot, icon);
+            layout.set_icon(position, icon);
         })
     }
 

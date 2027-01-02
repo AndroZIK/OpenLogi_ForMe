@@ -1054,6 +1054,14 @@ impl Agent for MockAgent {
 
     async fn action_ring_cancel(self, _: Context, _session_id: ActionRingSessionId) {}
 
+    async fn action_ring_back(
+        self,
+        _: Context,
+        _session_id: ActionRingSessionId,
+    ) -> Result<(), ActionRingCommandError> {
+        Err(ActionRingCommandError::SessionNotFound)
+    }
+
     async fn set_dpi(self, _: Context, route: DeviceRoute, dpi: Dpi) -> Result<(), WriteError> {
         let mut state = self.state.lock().await;
         let settings = state.settings_for_mut(&route)?;

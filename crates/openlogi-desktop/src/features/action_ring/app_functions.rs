@@ -13,7 +13,8 @@ use gpui::{
 use gpui_kit::component::{Icon, Selectable as _, button::Button, v_flex};
 use openlogi_core::app::{AppAliases, AppProfileKey};
 use openlogi_core::binding::{
-    Action, ActionRingEntry, ActionRingIcon, ActionRingSlot, ButtonId, KeyCombo, RingAction,
+    Action, ActionRingEntry, ActionRingIcon, ActionRingPosition, ActionRingSlot, ButtonId,
+    KeyCombo, RingAction,
 };
 use openlogi_core::config::AppControls;
 
@@ -120,7 +121,7 @@ impl AppFunctions {
     /// replace.
     pub(super) fn function_sections(
         &self,
-        slot: ActionRingSlot,
+        position: ActionRingPosition,
         current: Option<&ActionRingEntry>,
         profile_is_saved: bool,
         on_picked: &Rc<dyn Fn(&mut gpui::App)>,
@@ -179,7 +180,7 @@ impl AppFunctions {
                     .on_click(move |_, _, cx| {
                         on_picked(cx);
                         AppState::apply(cx, |state| {
-                            state.commit_action_ring_entries([(slot, function.entry())])
+                            state.commit_action_ring_entries([(position, function.entry())])
                         });
                     }),
                 );

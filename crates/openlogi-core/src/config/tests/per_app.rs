@@ -271,7 +271,7 @@ PLATFORM = ["com.example.editor", "com.example.editorbeta"]
     ))
     .expect("alias profiles must load");
     let ring = &config.device(&ConfigKey::legacy_model("mouse")).action_ring;
-    let paste = ActionRingEntry::new(RingAction::new(Action::Paste).expect("ring action"));
+    let paste = ActionRingEntry::new(RingAction::new(Action::Paste).expect("ring action")).into();
     for app in ["com.example.editor", "com.example.editorbeta"] {
         let app: AppId = app.into();
         assert!(

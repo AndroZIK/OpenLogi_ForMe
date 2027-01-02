@@ -177,7 +177,9 @@ fn slots(cx: &mut VisualTestContext) -> BTreeMap<ActionRingSlot, ActionRingEntry
             .get(PHOTOSHOP)
             .expect("the Photoshop profile is saved")
             .slots
-            .clone()
+            .iter()
+            .map(|(slot, item)| (*slot, item.as_action().expect("an action").clone()))
+            .collect()
     })
 }
 
@@ -209,7 +211,7 @@ fn picking_a_function_fills_the_slot_and_another_action_replaces_it(cx: &mut Tes
     cx.update(|_, cx| {
         let ring = AppState::try_read(cx).expect("state").current_action_ring();
         assert_eq!(
-            ring.default.slots[&ActionRingSlot::Top].action(),
+            ring.default.entry(ActionRingSlot::Top).unwrap().action(),
             &Action::Cut,
             "the default ring is untouched"
         );
@@ -266,7 +268,8 @@ fn a_resolve_profile_offers_resolve_functions(cx: &mut TestAppContext) {
     click("ring-resolve.add_outside_node", cx);
     cx.update(|_, cx| {
         let ring = AppState::try_read(cx).expect("state").current_action_ring();
-        let top = &ring.per_app[&AppProfileKey::from(RESOLVE)].slots[&ActionRingSlot::Top];
+        let layout = &ring.per_app[&AppProfileKey::from(RESOLVE)];
+        let top = layout.entry(ActionRingSlot::Top).expect("an action");
         assert_eq!(
             function_of(top).map(|f| f.name_key),
             Some("resolve.add_outside_node")
