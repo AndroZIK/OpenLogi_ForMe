@@ -118,6 +118,9 @@ pub(super) fn execute(action: &Action) {
         Effect::Node(effect) => {
             tracing::debug!(?effect, "node effects are applied on Windows only");
         }
+        Effect::Illustrator(command) => {
+            tracing::debug!(?command, "Illustrator is scripted on Windows only");
+        }
         Effect::Media(MediaKey::MicrophoneMute) => microphone::toggle(),
         Effect::Media(key) => post_media_key(nx_key(key)),
         Effect::Native(native) => dispatch_native(native),

@@ -3,6 +3,7 @@
 mod action_icons;
 pub(crate) mod app_functions;
 mod editor;
+pub(crate) mod illustrator;
 pub(crate) mod photoshop;
 pub(crate) mod resolve;
 

@@ -13,19 +13,19 @@ use gpui::{
 use gpui_kit::component::{Icon, Selectable as _, button::Button, v_flex};
 use openlogi_core::app::{AppAliases, AppProfileKey};
 use openlogi_core::binding::{
-    Action, ActionRingEntry, ActionRingIcon, ActionRingPosition, ActionRingSlot, ButtonId,
-    KeyCombo, RingAction,
+    Action, ActionRingEntry, ActionRingFolder, ActionRingIcon, ActionRingItem, ActionRingPosition,
+    ActionRingSlot, ButtonId, IllustratorCommand, KeyCombo, RingAction,
 };
 use openlogi_core::config::AppControls;
 
-use super::{photoshop, resolve};
+use super::{illustrator, photoshop, resolve};
 use crate::features::binding_editor::editor_section;
 use crate::state::AppState;
 use crate::ui::components::MenuRow;
 use crate::ui::theme::{Palette, Typography as _};
 
 /// Every application with functions of its own.
-pub(crate) const APPS: [&AppFunctions; 2] = [&photoshop::APP, &resolve::APP];
+pub(crate) const APPS: [&AppFunctions; 3] = [&photoshop::APP, &resolve::APP, &illustrator::APP];
 
 /// What OpenLogi knows about one application.
 pub(crate) struct AppFunctions {
@@ -38,7 +38,7 @@ pub(crate) struct AppFunctions {
     pub(super) matches: fn(&str) -> bool,
     pub(super) groups: &'static [Group],
     /// Fills an empty ring.
-    pub(crate) starter_set: fn() -> Vec<(ActionRingSlot, ActionRingEntry)>,
+    pub(crate) starter_set: fn() -> Vec<(ActionRingSlot, ActionRingItem)>,
     /// What the thumb wheel and the side buttons do.
     pub(crate) mouse_controls: fn() -> [(ButtonId, Action); 4],
     /// Records that a mouse was given the controls.
@@ -63,6 +63,8 @@ pub(super) enum Command {
     Chord(&'static str),
     /// [`Action::ApplyColorSpaceTransform`].
     ColorSpaceTransform,
+    /// [`Action::RunIllustratorCommand`].
+    Illustrator(IllustratorCommand),
 }
 
 pub(super) struct Group {
@@ -80,6 +82,23 @@ pub(super) const fn function(
         command: Command::Chord(chord),
         icon,
     }
+}
+
+/// A folder of a starter set, named in the language in use as its functions are.
+pub(super) fn folder(
+    name_key: &str,
+    icon: ActionRingIcon,
+    functions: impl IntoIterator<Item = (ActionRingSlot, Function)>,
+) -> ActionRingItem {
+    ActionRingFolder::presented(
+        Some(icon),
+        Some(rust_i18n::t!(name_key).into_owned()),
+        functions
+            .into_iter()
+            .map(|(slot, function)| (slot, function.entry()))
+            .collect(),
+    )
+    .into()
 }
 
 /// Redo where it is Shift+Undo: on Windows [`Action::Redo`] presses Ctrl+Y.
@@ -159,7 +178,7 @@ impl AppFunctions {
                         .on_click(move |_, _, cx| {
                             on_picked(cx);
                             AppState::apply(cx, |state| {
-                                state.commit_action_ring_entries(starter_set())
+                                state.commit_action_ring_items(starter_set())
                             });
                         }),
                 ),
@@ -214,6 +233,7 @@ impl Function {
                 Action::CustomShortcut(chord.parse::<KeyCombo>().expect("a valid chord"))
             }
             Command::ColorSpaceTransform => Action::ApplyColorSpaceTransform,
+            Command::Illustrator(command) => Action::RunIllustratorCommand(command),
         }
     }
 

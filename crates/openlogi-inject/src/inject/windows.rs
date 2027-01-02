@@ -4,6 +4,7 @@
     reason = "SendInput and the low-level keyboard hook are the Win32 APIs for synthetic input and for watching it"
 )]
 
+mod illustrator;
 mod microphone;
 mod photoshop;
 mod text;
@@ -45,6 +46,7 @@ mod node_effect;
 pub(super) use node_effect::{mark_ring_origin, return_to_ring_origin};
 
 use keyboard_layout::ForegroundLayout;
+use photoshop::BrushReader;
 
 const WHEEL_DELTA: i32 = 120;
 const WHEEL_DELTA_F64: f64 = 120.0;
@@ -178,6 +180,7 @@ pub(super) fn execute(action: &Action) {
         Effect::ValueOrScroll(step, scroll) => step_value_or_scroll(step, scroll),
         Effect::Playhead(step) => press_combo(&step.frame_key()),
         Effect::Node(effect) => node_effect::apply(effect),
+        Effect::Illustrator(command) => illustrator::run(command),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(native),
         Effect::Script(script) => super::dispatch_script(script),
@@ -494,20 +497,29 @@ fn step_value(step: ValueStep) {
 pub(super) fn value_target() -> StepTarget {
     if focused_field::is_focused() {
         StepTarget::Present
-    } else if photoshop::is_foreground() {
-        photoshop::brush_target()
     } else {
-        StepTarget::Absent
+        brush_reader().map_or(StepTarget::Absent, BrushReader::target)
+    }
+}
+
+/// Of the app in front, when it is one that can name its tool.
+fn brush_reader() -> Option<&'static BrushReader> {
+    if photoshop::is_foreground() {
+        Some(&photoshop::BRUSH)
+    } else if illustrator::is_foreground() {
+        Some(&illustrator::BRUSH)
+    } else {
+        None
     }
 }
 
 fn step_value_or_scroll(step: ValueStep, scroll: ScrollDirection) {
     if focused_field::is_focused() {
         press_combo(&step.field_key());
-    } else if photoshop::is_foreground()
-        && photoshop::brush_target_now() == StepTarget::Present
+    } else if let Some(reader) = brush_reader()
+        && reader.target_now() == StepTarget::Present
         // Another app may have come to the front during the question.
-        && photoshop::is_foreground()
+        && brush_reader().is_some_and(|now| std::ptr::eq(now, reader))
     {
         press_combo(&step.brush_key());
     } else {
