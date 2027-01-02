@@ -52,6 +52,7 @@ use crate::windows::{self, AuxWindow};
 mod about;
 mod appearance;
 mod assets;
+mod backup;
 // Event-tap enumeration is a macOS (`CGEventTap`) concept; the Diagnostics page
 // that surfaces it is macOS-only.
 #[cfg(target_os = "macos")]
@@ -88,6 +89,7 @@ pub enum SettingsPage {
     /// Where Linux shows input-device access, which the agent needs to run.
     #[cfg(target_os = "linux")]
     Permissions,
+    Backup,
     About,
 }
 
@@ -101,13 +103,14 @@ impl SettingsPage {
             Self::Permissions => 2,
             // One lower on Windows: the Permissions page isn't registered
             // there (see the `mod permissions` cfg).
-            Self::About => {
+            Self::Backup => {
                 if cfg!(any(target_os = "macos", target_os = "linux")) {
                     6
                 } else {
                     5
                 }
             }
+            Self::About => Self::Backup.index() + 1,
         }
     }
 }
@@ -138,6 +141,9 @@ pub struct SettingsView {
     thumbwheel_sensitivity: CommitSlider<ThumbwheelSensitivity>,
     vertical_scroll_sensitivity: CommitSlider<VerticalScrollSensitivity>,
     momentum_panel: Entity<MomentumPanel>,
+    /// Lives here rather than in the page so its last outcome survives a page
+    /// switch.
+    backup: Entity<backup::BackupPanel>,
     updater: Entity<Updater>,
     #[expect(
         dead_code,
@@ -245,6 +251,7 @@ impl SettingsView {
             thumbwheel_sensitivity,
             vertical_scroll_sensitivity,
             momentum_panel,
+            backup: cx.new(|_| backup::BackupPanel::default()),
             updater,
             updater_obs,
             copied: false,
@@ -301,6 +308,7 @@ impl SettingsView {
                     // registration ensure, so re-read the status snapshot.
                     if matches!(event, StateEvent::SettingsChanged) {
                         this.refresh_registration_status(cx);
+                        this.sync_selects(window, cx);
                     }
                     cx.notify();
                 }
@@ -351,6 +359,30 @@ impl SettingsView {
                 });
             },
         )
+    }
+
+    /// The selects keep their own selection, so a value that changed without
+    /// them, such as by restoring a settings backup, is seated here.
+    fn sync_selects(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((language, source)) = AppState::try_read(cx).map(|state| {
+            let settings = state.app_settings();
+            (settings.language.clone(), settings.asset_source)
+        }) else {
+            return;
+        };
+        let language =
+            language::selected_language_index(language.as_deref(), &language::language_options());
+        self.language_select.update(cx, |select, cx| {
+            if select.selected_index(cx) != Some(language) {
+                select.set_selected_index(Some(language), window, cx);
+            }
+        });
+        let source = assets::selected_source_index(source, &assets::asset_source_options());
+        self.asset_source_select.update(cx, |select, cx| {
+            if select.selected_index(cx) != Some(source) {
+                select.set_selected_index(Some(source), window, cx);
+            }
+        });
     }
 
     fn on_language_select(
@@ -492,6 +524,7 @@ impl Render for SettingsView {
                 self.asset_cache_desc.clone(),
             ))
             .page(receivers::receivers_page(&receivers))
+            .page(backup::backup_page(&self.backup, cx))
             .page(about::about_page(view, self.copied));
         // Appended after About so it shifts no [`SettingsPage::index`].
         #[cfg(target_os = "macos")]

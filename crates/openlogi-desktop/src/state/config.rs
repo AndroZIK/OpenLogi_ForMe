@@ -1,4 +1,5 @@
 use std::ops::Deref;
+use std::path::Path;
 
 use openlogi_core::config::{Config, ConfigError, ConfigFile, ConfigRevision};
 use tracing::warn;
@@ -20,7 +21,7 @@ pub enum ConfigPersistence {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub(super) enum ConfigStateError {
+pub(crate) enum ConfigStateError {
     #[error(transparent)]
     File(#[from] ConfigError),
     #[error("{0}")]
@@ -162,6 +163,25 @@ impl ConfigState {
                 Ok(())
             }
         }
+    }
+
+    /// Replace the config file at `path` with `config`, also when the file there
+    /// could not be loaded, which makes the config writable again. The live
+    /// config follows with [`Self::refresh_feature`].
+    pub(super) fn restore_file(
+        &mut self,
+        path: &Path,
+        config: Config,
+    ) -> Result<(), ConfigStateError> {
+        match &mut self.persistence {
+            ConfigPersistence::UserFile(_) | ConfigPersistence::ReadOnly(_) => {
+                self.persistence = ConfigPersistence::UserFile(ConfigFile::replace(path, &config)?);
+            }
+            ConfigPersistence::MemoryOnly => self.persisted = config,
+        }
+        // Whatever was wrong, it was wrong with the file that is now gone.
+        self.issue = None;
+        Ok(())
     }
 
     pub(super) fn apply_reload_result(
