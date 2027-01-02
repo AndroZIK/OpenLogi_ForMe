@@ -185,6 +185,7 @@ fn needs_focus(action: &Action) -> bool {
         | Effect::Click(_)
         | Effect::Scroll { .. }
         | Effect::Media(_)
+        | Effect::AudioOutput(_)
         | Effect::Native(_) => false,
     }
 }

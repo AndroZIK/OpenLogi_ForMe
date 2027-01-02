@@ -35,6 +35,7 @@ access devices directly.
 | `crates/openlogi-cli` | CLI dispatch: agent-backed inventory when available, plus direct hardware diagnostics |
 | `crates/openlogi-flow` | Flow peer protocol: protobuf messages, framing, pairing, identity, and QUIC transport |
 | `crates/openlogi-clipboard` | Plain-text OS clipboard access for Flow clipboard sync |
+| `crates/openlogi-audio` | Sound output devices of the computer: listing them and switching the default one (Windows) |
 | `crates/openlogi-hook` | OS input capture: CGEventTap / evdev+uinput / WH_MOUSE_LL |
 | `crates/openlogi-inject` | OS input synthesis: CGEvent + virtual HID keyboard / uinput+MPRIS / SendInput |
 | `crates/openlogi-agent-core` | Shared agent orchestration: hook runtime, HID++ writes, DPI cycle, Actions Ring session state |
