@@ -13,19 +13,19 @@ use gpui::{
 use gpui_kit::component::{Icon, Selectable as _, button::Button, v_flex};
 use openlogi_core::app::{AppAliases, AppProfileKey};
 use openlogi_core::binding::{
-    Action, ActionRingEntry, ActionRingIcon, ActionRingPosition, ActionRingSlot, ButtonId,
-    KeyCombo, RingAction,
+    Action, ActionRingEntry, ActionRingFolder, ActionRingIcon, ActionRingItem, ActionRingPosition,
+    ActionRingSlot, ButtonId, KeyCombo, RingAction,
 };
 use openlogi_core::config::AppControls;
 
-use super::{photoshop, resolve};
+use super::{figma, photoshop, resolve};
 use crate::features::binding_editor::editor_section;
 use crate::state::AppState;
 use crate::ui::components::MenuRow;
 use crate::ui::theme::{Palette, Typography as _};
 
 /// Every application with functions of its own.
-pub(crate) const APPS: [&AppFunctions; 2] = [&photoshop::APP, &resolve::APP];
+pub(crate) const APPS: [&AppFunctions; 3] = [&photoshop::APP, &resolve::APP, &figma::APP];
 
 /// What OpenLogi knows about one application.
 pub(crate) struct AppFunctions {
@@ -38,7 +38,7 @@ pub(crate) struct AppFunctions {
     pub(super) matches: fn(&str) -> bool,
     pub(super) groups: &'static [Group],
     /// Fills an empty ring.
-    pub(crate) starter_set: fn() -> Vec<(ActionRingSlot, ActionRingEntry)>,
+    pub(crate) starter_set: fn() -> Vec<(ActionRingSlot, ActionRingItem)>,
     /// What the thumb wheel and the side buttons do.
     pub(crate) mouse_controls: fn() -> [(ButtonId, Action); 4],
     /// Records that a mouse was given the controls.
@@ -80,6 +80,23 @@ pub(super) const fn function(
         command: Command::Chord(chord),
         icon,
     }
+}
+
+/// A folder of a starter set, named in the language in use as its functions are.
+pub(super) fn folder(
+    name_key: &str,
+    icon: ActionRingIcon,
+    functions: impl IntoIterator<Item = (ActionRingSlot, Function)>,
+) -> ActionRingItem {
+    ActionRingFolder::presented(
+        Some(icon),
+        Some(rust_i18n::t!(name_key).into_owned()),
+        functions
+            .into_iter()
+            .map(|(slot, function)| (slot, function.entry()))
+            .collect(),
+    )
+    .into()
 }
 
 /// Redo where it is Shift+Undo: on Windows [`Action::Redo`] presses Ctrl+Y.
@@ -124,6 +141,14 @@ impl AppFunctions {
             .flat_map(|group| group.functions.iter().copied())
     }
 
+    /// The function `entry` was filled from. A shortcut someone typed or named
+    /// themselves is not one, even when it is the same chord.
+    pub(super) fn function_of(&self, entry: &ActionRingEntry) -> Option<Function> {
+        let label = entry.custom_label()?;
+        self.functions()
+            .find(|function| &function.action() == entry.action() && function.is_named(label))
+    }
+
     /// Every function, for the slot editor of the application's profile. The
     /// starter set is offered only while nothing has been saved that it would
     /// replace.
@@ -135,7 +160,7 @@ impl AppFunctions {
         on_picked: &Rc<dyn Fn(&mut gpui::App)>,
         pal: Palette,
     ) -> gpui::Div {
-        let current = current.and_then(function_of);
+        let current = current.and_then(|entry| self.function_of(entry));
         let mut row = 0usize;
         let mut library = v_flex()
             .child(editor_section(
@@ -159,7 +184,7 @@ impl AppFunctions {
                         .on_click(move |_, _, cx| {
                             on_picked(cx);
                             AppState::apply(cx, |state| {
-                                state.commit_action_ring_entries(starter_set())
+                                state.commit_action_ring_items(starter_set())
                             });
                         }),
                 ),
@@ -238,26 +263,21 @@ impl Function {
     }
 }
 
-/// The function `entry` was filled from. A shortcut someone typed or named
-/// themselves is not one, even when it is the same chord.
-pub(super) fn function_of(entry: &ActionRingEntry) -> Option<Function> {
-    let label = entry.custom_label()?;
-    APPS.into_iter()
-        .flat_map(AppFunctions::functions)
-        .find(|function| &function.action() == entry.action() && function.is_named(label))
-}
-
 /// What a slot holds once `action` replaces its content. A function's name and
 /// icon describe that function only, so they go with it, while an icon the
-/// user chose stays.
+/// user chose stays. Applications share some shortcuts and names, such as a move
+/// tool on V, but not always the icon.
 pub(super) fn replacement(current: &ActionRingEntry, action: RingAction) -> ActionRingEntry {
-    let function = function_of(current);
+    let functions: Vec<Function> = APPS
+        .into_iter()
+        .filter_map(|app| app.function_of(current))
+        .collect();
     let icon = current
         .custom_icon()
-        .filter(|icon| function.is_none_or(|function| function.icon != *icon));
+        .filter(|icon| functions.iter().all(|function| function.icon != *icon));
     let label = current
         .custom_label()
-        .filter(|_| function.is_none())
+        .filter(|_| functions.is_empty())
         .map(str::to_owned);
     ActionRingEntry::presented(action, icon, label)
 }

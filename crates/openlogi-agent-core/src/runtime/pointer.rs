@@ -180,6 +180,8 @@ fn needs_focus(action: &Action) -> bool {
         | Effect::Node(_)
         | Effect::Script(_)
         | Effect::Native(NativeAction::AppExpose) => true,
+        // Windows zooms with the wheel, which goes to the window under the pointer.
+        Effect::Zoom(_) => !cfg!(target_os = "windows"),
         Effect::AgentSide => action.held_modifier().is_some(),
         Effect::None
         | Effect::Click(_)

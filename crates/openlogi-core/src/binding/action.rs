@@ -288,6 +288,14 @@ pub enum Action {
     /// Windows only. Resolve has no command for it, so the effect is dragged
     /// from Resolve's effects panel, which is opened first if need be.
     ApplyColorSpaceTransform,
+    /// Zoom in at the pointer with one Ctrl+wheel step, as in Figma and in
+    /// browsers.
+    ///
+    /// Only Windows does it with the wheel; macOS and Linux press the shortcut
+    /// that zooms in. Bound to the thumb wheel, it repeats as the wheel turns.
+    ZoomIn,
+    /// The opposite of [`Action::ZoomIn`].
+    ZoomOut,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -358,6 +366,8 @@ macro_rules! for_each_unit_action {
             PlayheadBack "Playhead Back" "actions.playhead_back" Editing ScrollLeft,
             PlayheadForward "Playhead Forward" "actions.playhead_forward" Editing ScrollRight,
             ApplyColorSpaceTransform "Color Space Transform on Node" "actions.apply_color_space_transform" Editing Palette only_on_windows,
+            ZoomIn "Zoom In" "actions.zoom_in" Editing ZoomIn,
+            ZoomOut "Zoom Out" "actions.zoom_out" Editing Minus,
             Find "Find" "actions.find" Editing Search,
             Save "Save" "common.save" Editing Save,
             BrowserBack "Browser Back" "actions.browser_back" Browser ArrowLeft,

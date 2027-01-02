@@ -406,11 +406,15 @@ fn is_repeatable(action: &Action) -> bool {
 fn is_fine_step(action: &Action) -> bool {
     matches!(
         action.effect(),
-        Effect::Value(_) | Effect::Caret(_) | Effect::ValueOrScroll(..) | Effect::Playhead(_)
+        Effect::Value(_)
+            | Effect::Caret(_)
+            | Effect::ValueOrScroll(..)
+            | Effect::Playhead(_)
+            | Effect::Zoom(_)
     )
 }
 
-/// A value is dialled in, and a line of text or a clip's frames crossed, over
+/// A value is dialled in, a document zoomed, and a line of text or a clip's frames crossed, over
 /// dozens of steps, so each takes half the rotation of any other action. At the default sensitivity
 /// that is about one native ratchet of an MX Master 4.
 fn action_threshold(action: &Action, sensitivity: ThumbwheelSensitivity) -> i32 {

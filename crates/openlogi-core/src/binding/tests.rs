@@ -491,6 +491,8 @@ fn persisted_action_variant_names_are_stable() {
         "VolumeDown",
         "VolumeUp",
         "Workflow",
+        "ZoomIn",
+        "ZoomOut",
     ];
     expected.sort_unstable();
     assert_eq!(actual, expected);
@@ -1180,4 +1182,15 @@ fn color_space_transform_is_offered_where_it_works() {
         panic!("{action:?} acts on a node");
     };
     assert_eq!(effect.library_name(), "Color Space Transform");
+}
+
+#[test]
+fn zooming_has_a_step_each_way_and_never_scrolls() {
+    for (action, step) in [
+        (Action::ZoomIn, ValueStep::Increase),
+        (Action::ZoomOut, ValueStep::Decrease),
+    ] {
+        assert_eq!(action.effect(), Effect::Zoom(step));
+        assert_eq!(action.effect().scroll_fallback(), None);
+    }
 }

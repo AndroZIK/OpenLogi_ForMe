@@ -115,6 +115,7 @@ pub(super) fn execute(action: &Action) {
         // keyboard virtual-key events. Posting kVK_Volume* through
         // CGEventCreateKeyboardEvent is ignored by macOS' volume handler.
         Effect::Playhead(step) => press_combo(&step.frame_key()),
+        Effect::Zoom(step) => press_combo(&step.zoom_key()),
         Effect::Node(effect) => {
             tracing::debug!(?effect, "node effects are applied on Windows only");
         }

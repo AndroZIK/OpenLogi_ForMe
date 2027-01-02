@@ -1,7 +1,7 @@
 use openlogi_core::app::AppProfileKey;
 use openlogi_core::binding::{
-    ActionRingConfig, ActionRingEntry, ActionRingIcon, ActionRingLayout, ActionRingPosition,
-    ActionRingSize, ActionRingSlot, RingAction,
+    ActionRingConfig, ActionRingEntry, ActionRingIcon, ActionRingItem, ActionRingLayout,
+    ActionRingPosition, ActionRingSize, ActionRingSlot, RingAction,
 };
 
 use super::events::StateEvents;
@@ -116,6 +116,17 @@ impl AppState {
             for (position, entry) in entries {
                 layout.place(position, entry);
             }
+        })
+    }
+
+    /// Fill slots of the open layout with complete items, replacing what they
+    /// held. One call is one save.
+    pub fn commit_action_ring_items(
+        &mut self,
+        items: impl IntoIterator<Item = (ActionRingSlot, ActionRingItem)>,
+    ) -> StateEvents {
+        self.edit_action_ring_layout("Actions Ring slots", |layout| {
+            layout.slots.extend(items);
         })
     }
 
