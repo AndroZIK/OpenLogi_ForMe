@@ -275,7 +275,9 @@ Common device fields are:
   `DecreaseValue` there has been switched to the scrolling pair. `"resolve"`
   stands for the DaVinci Resolve controls, added the same way: the wheel moves the
   playhead, Back splits the clip, Forward deletes the selected clip and leaves the
-  gap, and the ring adds and toggles color nodes
+  gap, and the ring adds and toggles color nodes and puts Color Space Transform on
+  one. `"resolve_color_space"` joins it once the controls an earlier version had
+  set up there have that effect, and a split shortcut every keyboard can type
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -737,6 +739,15 @@ of a video editor by one frame. Bound to the thumb wheel, they repeat for as lon
 as it turns, and a fast turn presses Shift+Left and Shift+Right instead, one second
 each in DaVinci Resolve. The keys go to the panel that has the keyboard focus, so
 in Resolve click the timeline first if the Media Pool has it.
+
+`ApplyColorSpaceTransform` puts DaVinci Resolve's Color Space Transform on the
+color node under the pointer. On the Actions Ring, that is the node the ring was
+opened over. Resolve has no command for it, so OpenLogi opens Resolve's effects
+panel if it is closed, searches it for the effect, and drags the effect to the
+node, which takes about a second; leave the mouse still meanwhile. The search stays
+filled in afterwards. It works on Windows, on the Color page, with Resolve's
+interface in English. Anywhere else it does nothing and leaves a warning in the
+log.
 
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the

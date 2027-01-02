@@ -46,6 +46,8 @@ pub enum Effect<'a> {
     ValueOrScroll(ValueStep, ScrollDirection),
     /// Move a video editor's playhead.
     Playhead(PlayheadStep),
+    /// Put an effect on the color node under the pointer.
+    Node(NodeEffect),
     /// Fire a media/volume key.
     Media(MediaKey),
     /// A window-manager or power action with no shared cross-platform chord.
@@ -223,6 +225,23 @@ impl PlayheadStep {
     }
 }
 
+/// An effect of DaVinci Resolve's library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NodeEffect {
+    /// Resolve FX Color's Color Space Transform.
+    ColorSpaceTransform,
+}
+
+impl NodeEffect {
+    /// Its full name in the library, which finds it alone.
+    #[must_use]
+    pub const fn library_name(self) -> &'static str {
+        match self {
+            Self::ColorSpaceTransform => "Color Space Transform",
+        }
+    }
+}
+
 #[expect(
     clippy::expect_used,
     reason = "every name is a literal of this file, and a test parses them all"
@@ -397,6 +416,7 @@ impl Action {
             }
             Action::PlayheadBack => Effect::Playhead(PlayheadStep::Back),
             Action::PlayheadForward => Effect::Playhead(PlayheadStep::Forward),
+            Action::ApplyColorSpaceTransform => Effect::Node(NodeEffect::ColorSpaceTransform),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 

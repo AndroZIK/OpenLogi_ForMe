@@ -202,6 +202,10 @@ pub enum AppControls {
     PhotoshopWheelScroll,
     /// DaVinci Resolve.
     Resolve,
+    /// Color Space Transform on the Actions Ring, and a split shortcut that
+    /// every keyboard layout can type, in place of what [`Self::Resolve`] first
+    /// stood for.
+    ResolveColorSpace,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

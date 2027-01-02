@@ -1542,6 +1542,12 @@ fn playhead_actions() {
     assert_wire(&Action::PlayheadForward, "4f");
 }
 
+#[test]
+fn node_effect_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::ApplyColorSpaceTransform, "50");
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {

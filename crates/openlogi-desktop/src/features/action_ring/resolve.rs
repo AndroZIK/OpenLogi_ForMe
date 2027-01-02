@@ -1,14 +1,17 @@
 //! DaVinci Resolve's functions and mouse controls.
 //!
-//! The chords are those of Resolve's own keyboard preset. Resolve has no
-//! command that adds a given effect, such as Color Space Transform.
+//! The chords are those of Resolve's own keyboard preset that every keyboard
+//! layout can type. On a Norwegian keyboard, Resolve 21 takes neither `Ctrl+\`,
+//! its other shortcut to split a clip, nor `Shift+[` and `Shift+]`, which trim
+//! one.
 
+use openlogi_core::app::AppAliases;
 use openlogi_core::binding::{
     Action, ActionRingEntry, ActionRingIcon, ActionRingSlot, ButtonId, RingAction,
 };
-use openlogi_core::config::AppControls;
+use openlogi_core::config::{AppControls, DeviceConfig};
 
-use super::app_functions::{AppFunctions, Function, Group, REDO, function};
+use super::app_functions::{AppFunctions, Command, Function, Group, REDO, function};
 use crate::features::mouse::thumbwheel::ThumbwheelPreset;
 
 pub(crate) const APP: AppFunctions = AppFunctions {
@@ -49,10 +52,23 @@ const ADD_CIRCULAR: Function = function(
     "Alt+C",
     ActionRingIcon::Aperture,
 );
+const COLOR_SPACE_TRANSFORM: Function = Function {
+    name_key: "resolve.color_space_transform",
+    command: Command::ColorSpaceTransform,
+    icon: ActionRingIcon::Palette,
+};
+/// Only Windows can put an effect on a node.
+const BOTTOM_RIGHT: Function = if cfg!(target_os = "macos") {
+    ADD_OUTSIDE
+} else {
+    COLOR_SPACE_TRANSFORM
+};
 const TOGGLE_NODE: Function = function("resolve.toggle_node", "Cmd+D", ActionRingIcon::Ban);
 const BYPASS_GRADES: Function =
     function("resolve.bypass_grades", "Shift+D", ActionRingIcon::Monitor);
-const SPLIT_CLIP: Function = function("resolve.split_clip", "Cmd+\\", ActionRingIcon::Cut);
+/// Razor. On the Color page, where there is nothing to cut, the same chord
+/// selects the previous grade version.
+const SPLIT_CLIP: Function = function("resolve.split_clip", "Cmd+B", ActionRingIcon::Cut);
 /// Backspace lifts the clip out, where Delete would also close the gap.
 const DELETE_CLIP: Function = function("resolve.delete_clip", "Backspace", ActionRingIcon::Eraser);
 
@@ -70,6 +86,7 @@ const GROUPS: &[Group] = &[
             ADD_LAYER,
             ADD_OUTSIDE,
             ADD_CIRCULAR,
+            COLOR_SPACE_TRANSFORM,
             TOGGLE_NODE,
             function("resolve.toggle_all_nodes", "Alt+D", ActionRingIcon::Group),
             BYPASS_GRADES,
@@ -81,8 +98,6 @@ const GROUPS: &[Group] = &[
             SPLIT_CLIP,
             DELETE_CLIP,
             function("resolve.ripple_delete", "Delete", ActionRingIcon::Merge),
-            function("resolve.trim_start", "Shift+[", ActionRingIcon::ScrollLeft),
-            function("resolve.trim_end", "Shift+]", ActionRingIcon::ScrollRight),
             function("resolve.add_marker", "M", ActionRingIcon::Star),
             REDO,
         ],
@@ -98,7 +113,7 @@ fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
                 (ActionRingSlot::Top, ADD_SERIAL),
                 (ActionRingSlot::TopRight, ADD_PARALLEL),
                 (ActionRingSlot::Right, ADD_LAYER),
-                (ActionRingSlot::BottomRight, ADD_OUTSIDE),
+                (ActionRingSlot::BottomRight, BOTTOM_RIGHT),
                 (ActionRingSlot::Bottom, ADD_CIRCULAR),
                 (ActionRingSlot::BottomLeft, TOGGLE_NODE),
                 (ActionRingSlot::Left, BYPASS_GRADES),
@@ -118,4 +133,38 @@ fn mouse_controls() -> [(ButtonId, Action); 4] {
         (ButtonId::Back, SPLIT_CLIP.action()),
         (ButtonId::Forward, DELETE_CLIP.action()),
     ]
+}
+
+/// Brings a profile that the first version of these controls set up to this
+/// one. Only what is still as that version left it is changed.
+pub(crate) fn update_first_controls(device: &mut DeviceConfig, aliases: &AppAliases) {
+    let first_split = function("resolve.split_clip", "Cmd+\\", ActionRingIcon::Cut);
+    for (key, buttons) in &mut device.per_app_bindings {
+        if APP.applies_to_profile(key, aliases)
+            && buttons.get(&ButtonId::Back) == Some(&first_split.action())
+        {
+            buttons.insert(ButtonId::Back, SPLIT_CLIP.action());
+        }
+    }
+    for (key, layout) in &mut device.action_ring.per_app {
+        if !APP.applies_to_profile(key, aliases) {
+            continue;
+        }
+        let slots = [
+            (ActionRingSlot::Top, ADD_SERIAL),
+            (ActionRingSlot::BottomRight, ADD_OUTSIDE),
+            (ActionRingSlot::BottomLeft, TOGGLE_NODE),
+        ];
+        let is_first = slots.into_iter().all(|(slot, function)| {
+            layout
+                .slots
+                .get(&slot)
+                .is_some_and(|entry| *entry.action() == function.action())
+        });
+        if is_first {
+            layout
+                .slots
+                .insert(ActionRingSlot::BottomRight, BOTTOM_RIGHT.entry());
+        }
+    }
 }

@@ -4,7 +4,7 @@ mod action_icons;
 pub(crate) mod app_functions;
 mod editor;
 pub(crate) mod photoshop;
-mod resolve;
+pub(crate) mod resolve;
 
 use crate::ui::theme::FocusRingStyle as _;
 use gpui::{

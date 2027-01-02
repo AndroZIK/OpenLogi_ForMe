@@ -849,6 +849,18 @@ impl ActionDispatcher {
         self.executor.dispatch(action, device_key);
     }
 
+    /// The Actions Ring opens where the pointer is now.
+    pub fn ring_opened(&self) {
+        openlogi_inject::mark_ring_origin();
+    }
+
+    /// As [`Self::dispatch`], for an action chosen on the Actions Ring, which
+    /// takes the pointer off what the ring was opened over.
+    pub fn dispatch_from_ring(&self, action: &Action, device_key: Option<&ConfigKey>) {
+        openlogi_inject::return_to_ring_origin(action);
+        self.dispatch(action, device_key);
+    }
+
     pub(crate) fn dispatch_pointer_action(
         &self,
         action: &Action,
