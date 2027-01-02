@@ -72,6 +72,11 @@ fn activation_takes_priority_over_queued_hover_updates() {
         coalesce_command(activation, hover),
         OverlayCommand::Activate { .. }
     ));
+    let back = OverlayCommand::Back {
+        session_id: ActionRingSessionId::new(1),
+    };
+    assert_eq!(coalesce_command(hover, back), back);
+    assert_eq!(coalesce_command(back, hover), back);
 }
 
 /// Swallowing the new ring's first hover would lose it entirely for as long as

@@ -5,9 +5,12 @@
 )]
 
 mod microphone;
+mod photoshop;
 mod text;
+mod text_focus;
 
 pub(super) use text::type_text;
+pub(super) use text_focus::text_focus;
 
 use std::mem::size_of;
 use std::os::windows::process::CommandExt;
@@ -28,14 +31,18 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{XBUTTON1, XBUTTON2};
 
 use openlogi_core::binding::{
-    Action, Effect, KeyCombo, KeyboardUsage, MediaKey, MouseButton, NativeAction, ScrollDirection,
-    Shortcut,
+    Action, CaretStep, Effect, KeyCombo, KeyboardUsage, MediaKey, MouseButton, NativeAction,
+    ScrollDirection, Shortcut, ValueStep,
 };
 use openlogi_core::scroll::ScrollDelta;
 
-use super::{HeldKey, HeldOutput, KeyPhase, QuantizedScroll, ScrollQuantizer};
+use super::{HeldKey, HeldOutput, KeyPhase, QuantizedScroll, ScrollQuantizer, StepTarget};
 
+mod focused_field;
 mod keyboard_layout;
+mod node_effect;
+
+pub(super) use node_effect::{mark_ring_origin, return_to_ring_origin};
 
 use keyboard_layout::ForegroundLayout;
 
@@ -166,6 +173,11 @@ pub(super) fn execute(action: &Action) {
         Effect::Shortcut(shortcut) => press_shortcut(shortcut),
         Effect::Key(combo) | Effect::HeldKey(combo) => press_combo(combo),
         Effect::Scroll(direction) => dispatch_scroll(direction),
+        Effect::Value(step) => step_value(step),
+        Effect::Caret(step) => step_caret(step),
+        Effect::ValueOrScroll(step, scroll) => step_value_or_scroll(step, scroll),
+        Effect::Playhead(step) => press_combo(&step.frame_key()),
+        Effect::Node(effect) => node_effect::apply(effect),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(native),
         Effect::Script(script) => super::dispatch_script(script),
@@ -470,6 +482,47 @@ fn send_scroll(delta: QuantizedScroll) {
     }
 }
 
+fn step_value(step: ValueStep) {
+    if focused_field::is_focused() {
+        press_combo(&step.field_key());
+    } else if !(photoshop::is_foreground() && photoshop::queue(step)) {
+        press_combo(&step.brush_key());
+    }
+}
+
+/// What a [`Effect::ValueOrScroll`] finds to step, without waiting for it.
+pub(super) fn value_target() -> StepTarget {
+    if focused_field::is_focused() {
+        StepTarget::Present
+    } else if photoshop::is_foreground() {
+        photoshop::brush_target()
+    } else {
+        StepTarget::Absent
+    }
+}
+
+fn step_value_or_scroll(step: ValueStep, scroll: ScrollDirection) {
+    if focused_field::is_focused() {
+        press_combo(&step.field_key());
+    } else if photoshop::is_foreground()
+        && photoshop::brush_target_now() == StepTarget::Present
+        // Another app may have come to the front during the question.
+        && photoshop::is_foreground()
+    {
+        press_combo(&step.brush_key());
+    } else {
+        dispatch_scroll(scroll);
+    }
+}
+
+fn step_caret(step: CaretStep) {
+    if text_focus::text_focus_now() == StepTarget::Present {
+        press_combo(&step.key());
+    } else {
+        dispatch_scroll(step.scroll());
+    }
+}
+
 pub(super) fn press_combo(combo: &KeyCombo) {
     let layout = ForegroundLayout::current();
     let sent = super::with_held_output(|held| {
@@ -766,6 +819,12 @@ mod tests {
             ("Space", 0x39),
             ("Backspace", 0x0E),
             ("F5", 0x3F),
+            // F13 to F23 are one run; F24 stands apart from it.
+            ("F13", 0x64),
+            ("F20", 0x6B),
+            ("F21", 0x6C),
+            ("F23", 0x6E),
+            ("F24", 0x76),
         ] {
             let key = Key::for_usage(usage(label), layout)
                 .expect("fixed keys have a Windows virtual key");

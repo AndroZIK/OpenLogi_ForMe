@@ -24,7 +24,7 @@ fn preview_names_a_slot_by_its_custom_label() {
     let layout = shortcut_layout(Some("Kitty"));
 
     assert_eq!(
-        entry_caption(&layout.slots[&ActionRingSlot::Top]).as_ref(),
+        entry_caption(layout.entry(ActionRingSlot::Top).unwrap()).as_ref(),
         "Kitty"
     );
 }
@@ -34,7 +34,7 @@ fn preview_names_an_unlabelled_slot_by_its_action() {
     let layout = shortcut_layout(None);
 
     assert_eq!(
-        entry_caption(&layout.slots[&ActionRingSlot::Top]).as_ref(),
+        entry_caption(layout.entry(ActionRingSlot::Top).unwrap()).as_ref(),
         "Super+K"
     );
 }
@@ -146,7 +146,8 @@ fn blank_ring_commands_show_an_error_and_valid_commands_clear_it(cx: &mut TestAp
                 .unwrap()
                 .current_action_ring()
                 .default
-                .slots[&ActionRingSlot::Top]
+                .entry(ActionRingSlot::Top)
+                .unwrap()
                 .action(),
             &Action::Cut
         );
@@ -156,7 +157,7 @@ fn blank_ring_commands_show_an_error_and_valid_commands_clear_it(cx: &mut TestAp
     cx.update(|_, cx| {
         let ring = AppState::try_read(cx).unwrap().current_action_ring();
         assert_eq!(
-            ring.default.slots[&ActionRingSlot::Top].action(),
+            ring.default.entry(ActionRingSlot::Top).unwrap().action(),
             &Action::RunShellCommand("echo hello".into())
         );
     });
@@ -185,5 +186,122 @@ fn the_ring_size_segment_sits_under_its_caption(cx: &mut TestAppContext) {
     assert!(
         segment.right() <= row.right(),
         "the segment {segment:?} stays inside the row {row:?}"
+    );
+}
+
+fn draw(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+/// Scrolls the slot editor to `selector` if it is in there, then clicks it.
+fn click(selector: &'static str, cx: &mut VisualTestContext) {
+    let editor = cx.debug_bounds("ring-slot-editor").expect("the editor");
+    let bounds = |cx: &mut VisualTestContext| {
+        cx.debug_bounds(selector)
+            .unwrap_or_else(|| panic!("{selector} is offered"))
+    };
+    let target = bounds(cx).center();
+    if target.x >= editor.left() {
+        cx.simulate_event(gpui::ScrollEvent {
+            position: editor.center(),
+            delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), editor.center().y - target.y)),
+            ..Default::default()
+        });
+        draw(cx);
+    }
+    let target = bounds(cx).center();
+    cx.simulate_click(target, gpui::Modifiers::none());
+    draw(cx);
+}
+
+fn open_panel(cx: &mut TestAppContext) -> &mut VisualTestContext {
+    cx.update(gpui_kit::init);
+    cx.update(|cx| {
+        let state = cx.new(|_| {
+            crate::state::tests::state_with_inventory(
+                Config::default(),
+                &[crate::state::tests::direct_inventory(
+                    [0xa3, 0x93, 0xca, 0xe0].into(),
+                )],
+            )
+            .0
+        });
+        AppState::set_global(state, cx);
+    });
+    let (_, cx) = cx.add_window_view(|_, cx| ActionRingPanel::new(cx));
+    cx.simulate_resize(size(px(1200.), px(1000.)));
+    draw(cx);
+    cx
+}
+
+fn default_layout(cx: &mut VisualTestContext) -> ActionRingLayout {
+    cx.update(|_, cx| {
+        let state = AppState::try_read(cx).expect("state");
+        state.current_action_ring().default
+    })
+}
+
+#[gpui::test]
+fn a_slot_becomes_a_folder_that_is_filled_from_the_same_library(cx: &mut TestAppContext) {
+    let _locale = crate::services::i18n::LOCALE_LOCK.lock().unwrap();
+    let cx = open_panel(cx);
+
+    click("ring-make-folder", cx);
+    assert!(
+        cx.debug_bounds("ring-action-Copy").is_none(),
+        "no action is offered that would replace the folder"
+    );
+    click("ring-open-folder", cx);
+    assert!(
+        cx.debug_bounds("ring-make-folder").is_none(),
+        "folders do not nest"
+    );
+    click("action-ring-slot-2", cx);
+    click("ring-action-NewTab", cx);
+
+    let layout = default_layout(cx);
+    let folder = layout.folder(ActionRingSlot::Top).expect("a folder");
+    assert_eq!(folder.slots.len(), 2);
+    assert_eq!(
+        folder.slots[&ActionRingSlot::Top].action(),
+        &Action::Cut,
+        "the slot's action moved into the folder"
+    );
+    assert_eq!(
+        folder.slots[&ActionRingSlot::Right].action(),
+        &Action::NewTab
+    );
+    assert_eq!(
+        layout.entry(ActionRingSlot::Right).unwrap().action(),
+        &Action::Paste,
+        "the ring's own slot is untouched"
+    );
+
+    click("action-ring-back", cx);
+    assert!(cx.debug_bounds("ring-open-folder").is_some());
+    click("action-ring-slot-0", cx);
+    assert!(
+        cx.debug_bounds("action-ring-back").is_some(),
+        "clicking the selected folder goes into it"
+    );
+}
+
+#[gpui::test]
+fn another_profile_does_not_show_the_folder_that_was_open(cx: &mut TestAppContext) {
+    let _locale = crate::services::i18n::LOCALE_LOCK.lock().unwrap();
+    let cx = open_panel(cx);
+    click("ring-make-folder", cx);
+    click("ring-open-folder", cx);
+    cx.update(|_, cx| {
+        AppState::apply(cx, |state| {
+            state.set_editing_action_ring_app(Some("exe:other.exe".into()))
+        });
+    });
+    draw(cx);
+    assert!(cx.debug_bounds("action-ring-back").is_none());
+    assert!(
+        cx.debug_bounds("ring-open-folder").is_some(),
+        "the new profile starts from the default layout, folder included"
     );
 }

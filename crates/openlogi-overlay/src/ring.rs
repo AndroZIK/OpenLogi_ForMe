@@ -7,15 +7,15 @@
 //! the same panel is drawn at the pointer, in the one window that heard it last.
 
 use gpui::{
-    AppContext as _, AsyncApp, Bounds, BoxShadow, ClickEvent, Context, Div, Entity, Hsla,
+    App, AppContext as _, AsyncApp, Bounds, BoxShadow, ClickEvent, Context, Div, Entity, Hsla,
     InteractiveElement, IntoElement, MouseMoveEvent, ParentElement, PathBuilder, Pixels, Point,
     Render, SharedString, Size, StatefulInteractiveElement as _, Styled, Subscription, Window,
     WindowAppearance, WindowHandle, WindowId, WindowOptions, canvas, div, linear_color_stop,
     linear_gradient, point, prelude::FluentBuilder as _, px, svg,
 };
-use openlogi_core::binding::{Action, ActionRingSize, ActionRingSlot};
+use openlogi_core::binding::{Action, ActionRingIcon, ActionRingSize, ActionRingSlot};
 use openlogi_ipc::{ActionRingInvocation, ActionRingSessionId};
-use openlogi_ui::action_icons::RING_CANCEL_ICON;
+use openlogi_ui::action_icons::{RING_BACK_ICON, RING_CANCEL_ICON};
 use openlogi_ui::color::{self, neutral};
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -450,6 +450,10 @@ impl ActiveRing {
                     }
                 })
                 .child(svg().path(icon_path).size(px(glyph_size)).text_color(glyph))
+                .when(
+                    presentation.folder && presentation.icon != ActionRingIcon::Folder,
+                    |slot| slot.child(folder_badge(geometry, colors)),
+                )
                 .into_any_element(),
         )
     }
@@ -465,6 +469,8 @@ impl ActiveRing {
             // collide with a known key ("Copy" → "Copier" under fr).
             let label = if presentation.literal {
                 presentation.label.clone()
+            } else if presentation.folder {
+                rust_i18n::t!("action_ring.folder").into_owned()
             } else if let Some(key) = Action::translation_key_for_label(&presentation.label) {
                 rust_i18n::t!(key).into_owned()
             } else {
@@ -512,7 +518,11 @@ impl ActiveRing {
                     // does not reach it.
                     .child(
                         svg()
-                            .path(RING_CANCEL_ICON)
+                            .path(if self.invocation.in_folder {
+                                RING_BACK_ICON
+                            } else {
+                                RING_CANCEL_ICON
+                            })
                             .size(px(geometry.cancel_glyph))
                             .flex_none()
                             .text_color(colors.cancel_glyph),
@@ -526,6 +536,31 @@ impl ActiveRing {
                 ))
             })
     }
+}
+
+/// Marks a folder that carries an icon of its own, which would otherwise look
+/// like an action.
+fn folder_badge(geometry: Geometry, colors: RingColors) -> impl IntoElement {
+    let badge = geometry.slot * 0.4;
+    div()
+        .absolute()
+        .right(px(-badge / 6.0))
+        .bottom(px(-badge / 6.0))
+        .size(px(badge))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .border_1()
+        .border_color(colors.cancel_border)
+        .bg(colors.cancel)
+        .child(
+            svg()
+                .path(ActionRingIcon::Folder.asset_path())
+                .size(px(badge * 0.62))
+                .flex_none()
+                .text_color(colors.cancel_glyph),
+        )
 }
 
 enum RingState {
@@ -655,6 +690,47 @@ impl RingView {
         });
         window.set_window_title(&window_title());
         cx.notify();
+    }
+
+    /// Show another level of the ring this view already shows, where it stands.
+    /// Answers whether it shows that ring.
+    fn show_level(
+        &mut self,
+        invocation: &ActionRingInvocation,
+        live: &Arc<ClickAwaySession>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let RingState::Active(active) = &mut self.state else {
+            return false;
+        };
+        if active.invocation.opening != invocation.opening {
+            return false;
+        }
+        if active.invocation.session_id == invocation.session_id {
+            return true;
+        }
+        // Published before the previous guard drops, as in `present`.
+        *active = ActiveRing {
+            _showing: live.showing(invocation.session_id),
+            invocation: invocation.clone(),
+            commands: active.commands.clone(),
+            hovered: None,
+        };
+        // The pointer already points somewhere, and may not move before the
+        // next click or release.
+        let geometry = active.geometry();
+        let aimed = offset_from_centre(
+            self.placement,
+            geometry,
+            self.pointer.read(cx),
+            window,
+            window.mouse_position(),
+        )
+        .and_then(|(x, y)| aimed_slot(active.invocation.slots.keys().copied(), geometry, x, y));
+        active.hover(aimed);
+        cx.notify();
+        true
     }
 
     /// Reports whether a session was active.
@@ -839,6 +915,39 @@ fn label_tail(horizontal: Grow, points_up: bool) -> impl IntoElement {
     })
 }
 
+/// What a click on the ring does, held by the click handlers, which outlive the
+/// borrow of the view.
+#[derive(Clone)]
+struct Choice {
+    invocation: ActionRingInvocation,
+    commands: mpsc::UnboundedSender<OverlayCommand>,
+    view: Entity<RingView>,
+}
+
+impl Choice {
+    /// Activates `slot`, or without one takes a step out: from a folder to the
+    /// ring, from the ring to nothing.
+    fn choose(&self, slot: Option<ActionRingSlot>, window: &mut Window, cx: &mut App) {
+        let session_id = self.invocation.session_id;
+        let (command, changes_level) = match slot {
+            Some(slot) => (
+                OverlayCommand::Activate { session_id, slot },
+                self.invocation
+                    .slots
+                    .get(&slot)
+                    .is_some_and(|shown| shown.folder),
+            ),
+            None if self.invocation.in_folder => (OverlayCommand::Back { session_id }, true),
+            None => (OverlayCommand::Cancel { session_id }, false),
+        };
+        let _ = self.commands.send(command);
+        // The agent answers a change of level with the one to show in this window.
+        if !changes_level {
+            session::dismiss_from_window(cx, window, &self.view, session_id);
+        }
+    }
+}
+
 impl Render for RingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let active = match &self.state {
@@ -852,8 +961,6 @@ impl Render for RingView {
                     .child(svg().path(RING_CANCEL_ICON).size(px(14.0)));
             }
         };
-        let session_id = active.invocation.session_id;
-        let root_commands = active.commands.clone();
         let placement = self.placement;
         let center = self
             .pointer
@@ -870,10 +977,12 @@ impl Render for RingView {
                     .child(active.panel(colors))
             });
         let click_pointer = self.pointer.clone();
-        let filled: Vec<_> = active.invocation.slots.keys().copied().collect();
-        let cancel_commands = active.commands.clone();
-        let click_view = cx.entity();
-        let cancel_view = click_view.clone();
+        let chosen = Choice {
+            invocation: active.invocation.clone(),
+            commands: active.commands.clone(),
+            view: cx.entity(),
+        };
+        let stepped_out = chosen.clone();
 
         div()
             .id("ring-root")
@@ -910,6 +1019,12 @@ impl Render for RingView {
             // The view is not borrowed here, so the dismissal can reach every
             // ring window; the click is aimed from where it landed.
             .on_click(move |event: &ClickEvent, window, cx| {
+                // The second half of a double click that opened this level would
+                // run whatever is now under the pointer.
+                let level = &chosen.invocation;
+                if level.session_id != level.opening && event.click_count() > 1 {
+                    return;
+                }
                 let aimed = offset_from_centre(
                     placement,
                     geometry,
@@ -917,23 +1032,17 @@ impl Render for RingView {
                     window,
                     event.position(),
                 )
-                .and_then(|(x, y)| aimed_slot(filled.iter().copied(), geometry, x, y));
-                let command = match aimed {
-                    Some(slot) => OverlayCommand::Activate { session_id, slot },
-                    None => OverlayCommand::Cancel { session_id },
-                };
-                let _ = root_commands.send(command);
-                session::dismiss_from_window(cx, window, &click_view, session_id);
+                .and_then(|(x, y)| aimed_slot(level.slots.keys().copied(), geometry, x, y));
+                chosen.choose(aimed, window, cx);
             })
             // A right click anywhere on the ring closes it without an action,
             // whichever slot it is aimed at: the way out a hand on the mouse
-            // reaches without moving to the centre.
+            // reaches without moving to the centre. In a folder that is one step
+            // out, back to the ring.
             .on_aux_click(move |event: &ClickEvent, window, cx| {
-                if !event.is_right_click() {
-                    return;
+                if event.is_right_click() {
+                    stepped_out.choose(None, window, cx);
                 }
-                let _ = cancel_commands.send(OverlayCommand::Cancel { session_id });
-                session::dismiss_from_window(cx, window, &cancel_view, session_id);
             })
     }
 }
@@ -953,6 +1062,26 @@ fn offset_from_centre(
         (position.x - origin.x - half).as_f32(),
         (position.y - origin.y - half).as_f32(),
     ))
+}
+
+/// Show `invocation` in the windows that already show another level of the same
+/// ring. Answers whether there were any.
+pub(crate) fn show_level(
+    cx: &mut gpui::App,
+    invocation: &ActionRingInvocation,
+    live: &Arc<ClickAwaySession>,
+) -> bool {
+    let mut shown = false;
+    for handle in cx.windows() {
+        if let Some(ring) = handle.downcast::<RingView>() {
+            shown |= ring
+                .update(cx, |view, window, cx| {
+                    view.show_level(invocation, live, window, cx)
+                })
+                .unwrap_or(false);
+        }
+    }
+    shown
 }
 
 pub(crate) fn ring_window_options() -> WindowOptions {
@@ -1228,11 +1357,14 @@ mod tests {
                     label: "Copy".to_string(),
                     literal: true,
                     icon: ActionRingIcon::Copy,
+                    folder: false,
                 },
             )]
             .into(),
             language: None,
             size,
+            opening: ActionRingSessionId::new(7),
+            in_folder: false,
         }
     }
 
@@ -1391,6 +1523,154 @@ mod tests {
         }
     }
 
+    fn presentation(label: &str, folder: bool) -> ActionRingPresentation {
+        ActionRingPresentation {
+            label: label.to_string(),
+            literal: true,
+            icon: ActionRingIcon::Copy,
+            folder,
+        }
+    }
+
+    /// A ring whose top slot is a folder, session 7, and the folder's level,
+    /// session 8, which holds an action at the top.
+    fn folder_levels() -> (ActionRingInvocation, ActionRingInvocation) {
+        let ring = ActionRingInvocation {
+            slots: [
+                (ActionRingSlot::Top, presentation("Nodes", true)),
+                (ActionRingSlot::Right, presentation("Copy", false)),
+            ]
+            .into(),
+            ..invocation()
+        };
+        let folder = ActionRingInvocation {
+            session_id: ActionRingSessionId::new(8),
+            slots: [(ActionRingSlot::Top, presentation("Serial node", false))].into(),
+            in_folder: true,
+            ..ring.clone()
+        };
+        (ring, folder)
+    }
+
+    fn drain(sent: &mut mpsc::UnboundedReceiver<OverlayCommand>) -> Vec<OverlayCommand> {
+        std::iter::from_fn(|| sent.try_recv().ok()).collect()
+    }
+
+    fn click(cx: &mut VisualTestContext, at: Point<Pixels>, button: MouseButton, count: usize) {
+        cx.simulate_event(gpui::MouseDownEvent {
+            position: at,
+            button,
+            modifiers: Modifiers::default(),
+            click_count: count,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            position: at,
+            button,
+            modifiers: Modifiers::default(),
+            click_count: count,
+        });
+    }
+
+    #[gpui::test]
+    fn a_folder_opens_in_the_same_window_and_each_way_out_returns_to_the_ring(
+        cx: &mut TestAppContext,
+    ) {
+        let (ring, folder) = folder_levels();
+        let live = Arc::new(ClickAwaySession::new());
+        let (commands, mut sent) = mpsc::unbounded_channel();
+        let pointer = cx.new(|_| RingPointer::default());
+        let window = cx.add_window({
+            let (ring, live) = (ring.clone(), Arc::clone(&live));
+            move |window, cx| {
+                RingView::new(
+                    ring,
+                    commands,
+                    &live,
+                    Placement::Window,
+                    pointer,
+                    window,
+                    cx,
+                )
+            }
+        });
+        let mut ring_cx = VisualTestContext::from_window(window.into(), cx);
+        let centre = point(px(MEDIUM.window / 2.0), px(MEDIUM.window / 2.0));
+        let top = point(centre.x, centre.y - px(MEDIUM.radius));
+        let (at_ring, at_folder) = (ActionRingSessionId::new(7), ActionRingSessionId::new(8));
+        let hover = |session_id, slot| OverlayCommand::Hover { session_id, slot };
+        let show = |cx: &mut VisualTestContext, level: &ActionRingInvocation| {
+            // The window must not be borrowed while the level changes.
+            assert!((**cx).update(|cx| show_level(cx, level, &live)));
+            cx.run_until_parked();
+        };
+
+        ring_cx.simulate_mouse_move(top, None, Modifiers::default());
+        click(&mut ring_cx, top, MouseButton::Left, 1);
+        assert_eq!(
+            drain(&mut sent),
+            [
+                hover(at_ring, Some(ActionRingSlot::Top)),
+                OverlayCommand::Activate {
+                    session_id: at_ring,
+                    slot: ActionRingSlot::Top
+                }
+            ]
+        );
+        assert_eq!(ring_cx.windows().len(), 1, "the window waits for the level");
+
+        show(&mut ring_cx, &folder);
+        assert_eq!(live.observe(), Some(at_folder));
+        assert_eq!(
+            drain(&mut sent),
+            [hover(at_folder, Some(ActionRingSlot::Top))],
+            "the resting pointer aims in the new level"
+        );
+        click(&mut ring_cx, top, MouseButton::Left, 2);
+        assert_eq!(
+            drain(&mut sent),
+            [],
+            "the rest of a double click runs nothing"
+        );
+
+        for button in [MouseButton::Left, MouseButton::Right] {
+            ring_cx.simulate_mouse_move(centre, None, Modifiers::default());
+            drain(&mut sent);
+            click(&mut ring_cx, centre, button, 1);
+            assert_eq!(
+                drain(&mut sent),
+                [OverlayCommand::Back {
+                    session_id: at_folder
+                }],
+                "{button:?}"
+            );
+        }
+        let ring_again = ActionRingInvocation {
+            session_id: ActionRingSessionId::new(9),
+            ..ring
+        };
+        show(&mut ring_cx, &ring_again);
+        drain(&mut sent);
+
+        show(&mut ring_cx, &folder);
+        ring_cx.simulate_mouse_move(top, None, Modifiers::default());
+        drain(&mut sent);
+        click(&mut ring_cx, top, MouseButton::Left, 1);
+        assert_eq!(
+            drain(&mut sent),
+            [OverlayCommand::Activate {
+                session_id: at_folder,
+                slot: ActionRingSlot::Top
+            }]
+        );
+        cx.run_until_parked();
+        assert_eq!(live.observe(), None, "an action closes the ring");
+        assert!(
+            !cx.update(|cx| show_level(cx, &folder, &live)),
+            "a closed ring has no window for a late level"
+        );
+    }
+
     #[gpui::test]
     fn a_right_click_cancels_the_ring_over_any_slot(cx: &mut TestAppContext) {
         let live = Arc::new(ClickAwaySession::new());
@@ -1541,6 +1821,7 @@ mod tests {
 
         let first_invocation = ActionRingInvocation {
             session_id: ActionRingSessionId::new(11),
+            opening: ActionRingSessionId::new(11),
             ..sized_invocation(ActionRingSize::Medium)
         };
         let show = |cx: &mut TestAppContext, invocation: &ActionRingInvocation| {
@@ -1569,6 +1850,7 @@ mod tests {
         rust_i18n::set_locale("zh-CN");
         let second_invocation = ActionRingInvocation {
             session_id: ActionRingSessionId::new(12),
+            opening: ActionRingSessionId::new(12),
             ..sized_invocation(ActionRingSize::Large)
         };
         let second = show(cx, &second_invocation)

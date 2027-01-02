@@ -35,6 +35,19 @@ pub enum Effect<'a> {
     HeldKey(&'a KeyCombo),
     /// Synthesise one scroll tick; each backend applies its own tick magnitude.
     Scroll(ScrollDirection),
+    /// Step the focused value field, or the brush when none is focused. In
+    /// Photoshop on Windows, a tool without a brush zooms instead, and text
+    /// being edited gets its cursor moved.
+    Value(ValueStep),
+    /// Move the text cursor, or scroll when no text is being edited.
+    Caret(CaretStep),
+    /// Step the focused value field or the brush, or scroll when there is
+    /// neither.
+    ValueOrScroll(ValueStep, ScrollDirection),
+    /// Move a video editor's playhead.
+    Playhead(PlayheadStep),
+    /// Put an effect on the color node under the pointer.
+    Node(NodeEffect),
     /// Fire a media/volume key.
     Media(MediaKey),
     /// A window-manager or power action with no shared cross-platform chord.
@@ -54,6 +67,18 @@ pub enum Effect<'a> {
     /// for the lifetime of the press (`openlogi_inject::press_hold_modifier`),
     /// so a one-shot dispatch has nothing to post.
     AgentSide,
+}
+
+impl Effect<'_> {
+    /// The scrolling that replaces the effect where it has nothing to step.
+    #[must_use]
+    pub const fn scroll_fallback(&self) -> Option<ScrollDirection> {
+        match self {
+            Self::Caret(step) => Some(step.scroll()),
+            Self::ValueOrScroll(_, scroll) => Some(*scroll),
+            _ => None,
+        }
+    }
 }
 
 /// One of the four axis-aligned scroll actions.
@@ -80,6 +105,149 @@ impl ScrollDirection {
             Self::Right => (distance, 0),
         }
     }
+
+    /// The action that scrolls this way.
+    #[must_use]
+    pub const fn action(self) -> Action {
+        match self {
+            Self::Up => Action::ScrollUp,
+            Self::Down => Action::ScrollDown,
+            Self::Left => Action::HorizontalScrollLeft,
+            Self::Right => Action::HorizontalScrollRight,
+        }
+    }
+}
+
+/// Which way an [`Effect::Value`] steps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ValueStep {
+    /// Towards a larger value.
+    Increase,
+    /// Towards a smaller value.
+    Decrease,
+}
+
+impl ValueStep {
+    /// The key that steps a focused value field.
+    #[must_use]
+    pub fn field_key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Increase => "Up",
+            Self::Decrease => "Down",
+        })
+    }
+
+    /// The key that steps the brush size.
+    #[must_use]
+    pub fn brush_key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Increase => "]",
+            Self::Decrease => "[",
+        })
+    }
+
+    /// The step that moves the text cursor of a text layer being edited. It
+    /// goes the way the thumb wheel scrolls by default: up is left.
+    #[must_use]
+    pub const fn caret_step(self) -> CaretStep {
+        match self {
+            Self::Increase => CaretStep::Left,
+            Self::Decrease => CaretStep::Right,
+        }
+    }
+
+    /// The chord that zooms the document in or out.
+    #[must_use]
+    pub fn zoom_key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Increase => "Cmd+=",
+            Self::Decrease => "Cmd+-",
+        })
+    }
+}
+
+/// Which way an [`Effect::Caret`] goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaretStep {
+    /// Towards the start of the line.
+    Left,
+    /// Towards the end of the line.
+    Right,
+}
+
+impl CaretStep {
+    /// The key that moves the text cursor.
+    #[must_use]
+    pub fn key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Left => "Left",
+            Self::Right => "Right",
+        })
+    }
+
+    /// The scrolling done where no text is being edited.
+    #[must_use]
+    pub const fn scroll(self) -> ScrollDirection {
+        match self {
+            Self::Left => ScrollDirection::Left,
+            Self::Right => ScrollDirection::Right,
+        }
+    }
+}
+
+/// Which way an [`Effect::Playhead`] goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayheadStep {
+    /// Towards the start of the timeline.
+    Back,
+    /// Towards the end of the timeline.
+    Forward,
+}
+
+impl PlayheadStep {
+    /// The key that moves the playhead by one frame.
+    #[must_use]
+    pub fn frame_key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Back => "Left",
+            Self::Forward => "Right",
+        })
+    }
+
+    /// The chord that moves the playhead by a longer step, one second in
+    /// DaVinci Resolve.
+    #[must_use]
+    pub fn long_key(self) -> KeyCombo {
+        named_key(match self {
+            Self::Back => "Shift+Left",
+            Self::Forward => "Shift+Right",
+        })
+    }
+}
+
+/// An effect of DaVinci Resolve's library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NodeEffect {
+    /// Resolve FX Color's Color Space Transform.
+    ColorSpaceTransform,
+}
+
+impl NodeEffect {
+    /// Its full name in the library, which finds it alone.
+    #[must_use]
+    pub const fn library_name(self) -> &'static str {
+        match self {
+            Self::ColorSpaceTransform => "Color Space Transform",
+        }
+    }
+}
+
+#[expect(
+    clippy::expect_used,
+    reason = "every name is a literal of this file, and a test parses them all"
+)]
+fn named_key(name: &str) -> KeyCombo {
+    name.parse().expect("a supported key")
 }
 
 /// A physical mouse button an [`Effect::Click`] should press.
@@ -230,6 +398,25 @@ impl Action {
             Action::Undo => Effect::Shortcut(Shortcut::Undo),
             Action::Redo => Effect::Shortcut(Shortcut::Redo),
             Action::SelectAll => Effect::Shortcut(Shortcut::SelectAll),
+            Action::IncreaseValue => Effect::Value(ValueStep::Increase),
+            Action::DecreaseValue => Effect::Value(ValueStep::Decrease),
+            Action::TextCursorLeft => Effect::Caret(CaretStep::Left),
+            Action::TextCursorRight => Effect::Caret(CaretStep::Right),
+            Action::IncreaseBrushOrScrollLeft => {
+                Effect::ValueOrScroll(ValueStep::Increase, ScrollDirection::Left)
+            }
+            Action::DecreaseBrushOrScrollRight => {
+                Effect::ValueOrScroll(ValueStep::Decrease, ScrollDirection::Right)
+            }
+            Action::IncreaseBrushOrScrollRight => {
+                Effect::ValueOrScroll(ValueStep::Increase, ScrollDirection::Right)
+            }
+            Action::DecreaseBrushOrScrollLeft => {
+                Effect::ValueOrScroll(ValueStep::Decrease, ScrollDirection::Left)
+            }
+            Action::PlayheadBack => Effect::Playhead(PlayheadStep::Back),
+            Action::PlayheadForward => Effect::Playhead(PlayheadStep::Forward),
+            Action::ApplyColorSpaceTransform => Effect::Node(NodeEffect::ColorSpaceTransform),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 

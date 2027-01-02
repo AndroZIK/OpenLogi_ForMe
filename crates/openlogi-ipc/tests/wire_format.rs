@@ -121,7 +121,7 @@ fn representative_smartshift_status() -> SmartShiftStatus {
 /// unreleased version and leave this pin alone (`crates/openlogi-ipc/AGENTS.md`).
 #[test]
 fn protocol_version_is_pinned() {
-    assert_eq!(PROTOCOL_VERSION, 49);
+    assert_eq!(PROTOCOL_VERSION, 50);
 }
 
 #[test]
@@ -555,6 +555,8 @@ fn easy_switch_channel_icons() {
     assert_wire(&ActionRingIcon::Channel1, "36");
     assert_wire(&ActionRingIcon::Channel2, "37");
     assert_wire(&ActionRingIcon::Channel3, "38");
+    assert_wire(&ActionRingIcon::Move, "39");
+    assert_wire(&ActionRingIcon::Ruler, "5e");
 }
 
 /// The agent identity is frozen: a helper from any build has to be able to
@@ -578,22 +580,28 @@ fn action_ring_types() {
                     label: "Cut".to_string(),
                     literal: false,
                     icon: ActionRingIcon::Keyboard,
+                    folder: true,
                 },
             )]),
             language: Some("fr".to_string()),
             size: ActionRingSize::Large,
+            opening: ActionRingSessionId::new(41),
+            in_folder: true,
         },
-        // The size is one trailing byte after the locale.
-        "2a01000343757400070102667202",
+        // After the locale come the size, the opening session, and the folder
+        // flag, one byte each here.
+        "2a01000343757400070101026672022901",
     );
-    // The literal flag is one byte between label and icon.
+    // The literal flag is one byte between label and icon, and the folder flag
+    // follows the icon.
     assert_wire(
         &ActionRingPresentation {
             label: "Cut".to_string(),
             literal: true,
             icon: ActionRingIcon::Keyboard,
+            folder: false,
         },
-        "034375740107",
+        "03437574010700",
     );
     assert_wire(&ActionRingSize::Small, "00");
     assert_wire(&ActionRingSize::Large, "02");
@@ -1510,6 +1518,42 @@ fn extra_mouse_button_actions() {
     assert_wire(&Action::MouseButton9, "45");
 }
 
+#[test]
+fn value_step_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::IncreaseValue, "46");
+    assert_wire(&Action::DecreaseValue, "47");
+}
+
+#[test]
+fn text_cursor_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::TextCursorLeft, "48");
+    assert_wire(&Action::TextCursorRight, "49");
+}
+
+#[test]
+fn brush_or_scroll_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::IncreaseBrushOrScrollLeft, "4a");
+    assert_wire(&Action::DecreaseBrushOrScrollRight, "4b");
+    assert_wire(&Action::IncreaseBrushOrScrollRight, "4c");
+    assert_wire(&Action::DecreaseBrushOrScrollLeft, "4d");
+}
+
+#[test]
+fn playhead_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::PlayheadBack, "4e");
+    assert_wire(&Action::PlayheadForward, "4f");
+}
+
+#[test]
+fn node_effect_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::ApplyColorSpaceTransform, "50");
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {
@@ -1569,6 +1613,17 @@ fn disable_keys_requests_are_appended() {
             desired: DisableKeysMask::CAPS_LOCK,
         },
         "2d000846303044434146450101",
+    );
+}
+
+/// Leaving a folder follows the indicator query in the service.
+#[test]
+fn action_ring_back_request() {
+    assert_wire(
+        &AgentRequest::ActionRingBack {
+            session_id: ActionRingSessionId::new(42),
+        },
+        "3b2a",
     );
 }
 

@@ -119,6 +119,8 @@ haptics = true
 Top = { action = "Copy", icon = "Keyboard" }
 Right = { action = { OpenApplication = { path = "/Applications/Safari.app", display_name = "Safari" } }, icon = "Applications" }
 Bottom = { action = "ShowDesktop", label = "Desktop" }
+# A folder of up to eight more actions; folders cannot be nested.
+Left = { label = "Edit", icon = "Folder", folder = { Top = { action = "Copy" }, Bottom = { action = "Paste" } } }
 
 [devices."receiver:aabbccdd:slot:1".lighting]
 enabled = true

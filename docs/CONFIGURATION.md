@@ -265,6 +265,19 @@ Common device fields are:
   To undo an older GUI's Native selection that saved `None`, select Native again;
   existing `None` entries are not migrated because they may be intentional.
   Naming one control under both spellings in the same table is an error, not a merge
+- `app_controls_added`: holds `"photoshop"` once the desktop app has given this
+  mouse its Photoshop controls. On Windows and macOS it does so once for every mouse
+  with a thumb wheel: in a Photoshop profile the wheel changes the brush size or
+  the selected value, or scrolls sideways when there is neither, Back undoes, Forward redoes, and the Actions Ring holds
+  eight common functions. A control the profile already sets is kept. Remove the
+  field to have the missing ones added again. `"photoshop_wheel_scroll"` joins it
+  once a wheel that an earlier version had set to `IncreaseValue` and
+  `DecreaseValue` there has been switched to the scrolling pair. `"resolve"`
+  stands for the DaVinci Resolve controls, added the same way: the wheel moves the
+  playhead, Back splits the clip, Forward deletes the selected clip and leaves the
+  gap, and the ring adds and toggles color nodes and puts Color Space Transform on
+  one. `"resolve_color_space"` joins it once the controls an earlier version had
+  set up there have that effect, and a split shortcut every keyboard can type
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -696,6 +709,46 @@ one, such as CAD programs, Blender, and games. The desktop app lists them as
 Windows cannot synthesize a button past 5. The desktop app leaves these actions
 out there, and one written into the file by hand does nothing when pressed.
 
+`IncreaseValue` and `DecreaseValue` step a number. On Windows, when a value
+field has the keyboard focus, such as an opacity or a slider's number in
+Photoshop, they press Up and Down in it; otherwise, and always on macOS and
+Linux, they press `]` and `[`, which change the brush size in Photoshop and most
+painting apps. Holding Shift on the keyboard applies to both. Bound to the thumb
+wheel, they repeat for as long as it turns. In Photoshop on Windows they follow
+the active tool: one without a brush size, such as Move or Hand, zooms with
+Ctrl+= and Ctrl+- instead, and while a text layer is being edited they move its
+cursor left and right.
+
+`IncreaseBrushOrScrollLeft` and `DecreaseBrushOrScrollRight` are like them, but
+where there is neither a focused value field nor, in Photoshop on Windows, an
+active tool with a brush size, they scroll sideways. They never zoom or move a
+text cursor. `IncreaseBrushOrScrollRight` and `DecreaseBrushOrScrollLeft` scroll
+the other way, for a Photoshop that reverses horizontal scrolling. macOS and
+Linux cannot tell the tool, so there they always press `]` and `[`.
+
+`TextCursorLeft` and `TextCursorRight` move the text cursor with the Left and
+Right keys while text is being edited, and scroll sideways the rest of the time.
+Shift held on the keyboard selects, and Ctrl goes by words. Only Windows can tell
+whether text is being edited, by the system's text cursor or by asking the app
+with the focus through UI Automation; macOS and Linux always scroll. An app that
+answers neither is scrolled too. Browsers turn their accessibility support on
+when they are asked. Bound to the thumb wheel, they repeat as it turns.
+
+`PlayheadBack` and `PlayheadForward` press Left and Right, which move the playhead
+of a video editor by one frame. Bound to the thumb wheel, they repeat for as long
+as it turns, and a fast turn presses Shift+Left and Shift+Right instead, one second
+each in DaVinci Resolve. The keys go to the panel that has the keyboard focus, so
+in Resolve click the timeline first if the Media Pool has it.
+
+`ApplyColorSpaceTransform` puts DaVinci Resolve's Color Space Transform on the
+color node under the pointer. On the Actions Ring, that is the node the ring was
+opened over. Resolve has no command for it, so OpenLogi opens Resolve's effects
+panel if it is closed, searches it for the effect, and drags the effect to the
+node, which takes about a second; leave the mouse still meanwhile. The search stays
+filled in afterwards. It works on Windows, on the Color page, with Resolve's
+interface in English. Anywhere else it does nothing and leaves a warning in the
+log.
+
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the
 only player on the bus. When several players are paused or stopped, the bus
@@ -844,13 +897,18 @@ last layout it reported counts. A chord that needs a layout before the first
 answer is not sent.
 
 A chord has exactly one other key, and it may stand alone (`PageUp` with no
-modifier): a letter, a digit, `` - = [ ] \ ; ' ` , . / ``, `F1` to `F20`,
+modifier): a letter, a digit, `` - = [ ] \ ; ' ` , . / ``, `F1` to `F24`,
 `Enter`, `Escape` (`Esc`), `Backspace`, `Tab`, `Space`, the arrows `Left`,
 `Right`, `Up`, `Down`, the editing keys `Insert` (`Ins`), `Delete` (`Del`),
 `Home`, `End`, `PageUp` (`PgUp`), and `PageDown` (`PgDn`), or `PrintScreen`
 (`Print`, `PrtSc`, `PrtScn`, `PrtScr`). Names are case-insensitive. On macOS,
 `Insert` presses the Help key and `PrintScreen` presses F13, the key macOS
-reads a PC keyboard's Print Screen as.
+reads a PC keyboard's Print Screen as. macOS has no `F21` to `F24`, so a chord
+with one of them does nothing there.
+
+`F13` to `F24` are on few keyboards, so they rarely clash with an application's
+own shortcuts. A mouse button's action list has a button for each of them under
+**Custom Shortcut**; one click binds the key, as a tap or a hold.
 
 `PrintScreen` presses the key itself, so a screenshot tool that listens for
 Print Screen, such as ShareX or Greenshot, receives it. On Windows and macOS,
@@ -1005,12 +1063,51 @@ Top = { action = { CustomShortcut = "Cmd+Shift+P" }, icon = "Keyboard", label = 
 
 `ShowActionsRing` is rejected inside a ring slot to prevent recursive rings.
 
+A slot can hold a folder instead of an action. A folder has up to eight actions
+of its own, one per direction, and may have an icon and a name:
+
+```toml
+[devices."receiver:aabbccdd:slot:1".action_ring.default.slots.Right]
+icon = "Layers"
+label = "Nodes"
+
+[devices."receiver:aabbccdd:slot:1".action_ring.default.slots.Right.folder]
+Top = { action = "Copy" }
+Right = { action = { CustomShortcut = "Alt+S" }, label = "New node" }
+```
+
+A folder cannot contain another folder. In the desktop app, select a slot and
+choose **Make a Folder**; an action already in the slot becomes the first one in
+the folder. A version of OpenLogi without folders cannot read a configuration
+that contains one.
+
+While a Photoshop profile is open, the ring editor also lists Photoshop's
+functions: tools, brush, layers, selection, image adjustments, and view. The
+profile can be keyed by any path to `Photoshop.exe`, `exe:photoshop.exe`, or an
+`app:` alias that lists one. Each function is stored in the form above, as
+Photoshop's default shortcut with an icon and a label, so OpenLogi neither
+installs a plug-in nor knows whether Photoshop ran the command. After you change
+a shortcut in Photoshop, record the new one with **Custom shortcut**. A tool's
+single-letter shortcut types that letter while a text layer is being edited.
+Photoshop's Redo is listed there because the ordinary Redo action sends `Ctrl+Y`
+on Windows, which Photoshop uses for Proof Colors.
+
+A DaVinci Resolve profile, keyed by any path to `Resolve.exe` or by
+`exe:resolve.exe`, lists color node and editing functions in the same way. Resolve
+has no shortcut that adds one particular effect to a node.
+
 The ring chooses a slot by direction. A slot lights up as soon as the pointer
 leaves the centre circle. Inside the circle nothing is chosen: a click there,
 or a held trigger released there, closes the ring. While the ring is open, aim
 at a slot and click the primary button to run that action, or click the centre
 cancel mark to close it without an action. A right click anywhere on the ring
 also closes it without running the slot it is aimed at.
+
+Choosing a folder shows its actions in place of the ring, around the same point.
+There the centre shows a back arrow: a click on it, a click towards an empty
+direction, or a right click anywhere returns to the ring. A trigger held and
+released over a folder opens the folder and leaves it open for a click. Pressing
+the trigger again closes everything.
 
 On Linux Wayland sessions, the agent starts the Actions Ring overlay helper
 natively by default. Setting `OPENLOGI_OVERLAY_X11=1` in the agent's

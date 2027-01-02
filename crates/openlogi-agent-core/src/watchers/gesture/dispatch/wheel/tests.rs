@@ -617,3 +617,187 @@ fn a_roll_crossing_the_dead_zone_scrolls_its_full_distance() {
         WheelOutput::Scroll(ScrollDelta::wheel_ticks(-1.0, 0.0))
     );
 }
+
+/// Turned steadily, the wheel dials a value in instead of stepping it once per
+/// flick, one step per native ratchet at the default sensitivity.
+#[test]
+fn a_value_step_repeats_about_once_per_ratchet() {
+    let scale = ScrollScale::new(TRACED, ThumbwheelSensitivity::DEFAULT);
+    let now = Instant::now();
+    let mut direction = WheelDirection::default();
+    let steps: u32 = (0..120)
+        .map(
+            |_| match direction.advance(&Action::IncreaseValue, 1, scale, now) {
+                WheelOutput::FireAction(repeats) => repeats,
+                _ => 0,
+            },
+        )
+        .sum();
+    assert_eq!(steps, 17);
+
+    let fastest = ScrollScale::new(TRACED, ThumbwheelSensitivity::MAX);
+    assert_eq!(
+        direction.advance(&Action::DecreaseValue, 1, fastest, now),
+        WheelOutput::FireAction(1)
+    );
+}
+
+#[test]
+fn a_step_without_a_target_scrolls() {
+    let now = Instant::now();
+    let rotation = WheelRotation::from_increments(4).expect("a rotation");
+    let mut wheels = WheelAccumulators::default();
+    for (bound, scroll) in [
+        (Action::TextCursorLeft, Action::HorizontalScrollLeft),
+        (
+            Action::IncreaseBrushOrScrollLeft,
+            Action::HorizontalScrollLeft,
+        ),
+        (
+            Action::IncreaseBrushOrScrollRight,
+            Action::HorizontalScrollRight,
+        ),
+    ] {
+        for (target, action) in [
+            (StepTarget::Present, bound.clone()),
+            (StepTarget::Absent, scroll),
+        ] {
+            assert_eq!(
+                wheels.settle(rotation, &bound, |_| target, now),
+                Some((rotation, action))
+            );
+        }
+    }
+    assert_eq!(
+        wheels.settle(
+            rotation,
+            &Action::VolumeUp,
+            |_| panic!("the target does not matter to the volume"),
+            now
+        ),
+        Some((rotation, Action::VolumeUp))
+    );
+}
+
+#[test]
+fn rotation_before_the_target_is_known_counts_once_it_is() {
+    let start = Instant::now();
+    let action = Action::TextCursorLeft;
+    let turn = |increments| WheelRotation::from_increments(increments).expect("a rotation");
+    let pending = |_: &Action| StepTarget::Pending;
+    let present = |_: &Action| StepTarget::Present;
+    let mut wheels = WheelAccumulators::default();
+
+    assert_eq!(wheels.settle(turn(2), &action, pending, start), None);
+    assert_eq!(wheels.settle(turn(3), &action, pending, start), None);
+    assert_eq!(
+        wheels.settle(turn(1), &action, present, start),
+        Some((turn(6), action.clone()))
+    );
+    assert_eq!(
+        wheels.settle(turn(1), &action, present, start),
+        Some((turn(1), action.clone())),
+        "rotation counts once"
+    );
+
+    // Neither the other direction nor a later roll gets it.
+    assert_eq!(wheels.settle(turn(2), &action, pending, start), None);
+    assert_eq!(
+        wheels.settle(turn(-1), &Action::TextCursorRight, present, start),
+        Some((turn(-1), Action::TextCursorRight))
+    );
+    assert_eq!(wheels.settle(turn(2), &action, pending, start), None);
+    let later = start + ACTION_DECAY + Duration::from_millis(1);
+    assert_eq!(
+        wheels.settle(turn(1), &action, present, later),
+        Some((turn(1), action.clone()))
+    );
+}
+
+/// Reports `increments` every 10 ms and returns what each step does then.
+fn strides(wheels: &mut WheelAccumulators, start: Instant, increments: &[i16]) -> Vec<Action> {
+    increments
+        .iter()
+        .zip(0u64..)
+        .map(|(&increments, report)| {
+            let now = start + Duration::from_millis(10 * report);
+            let rotation = WheelRotation::from_increments(increments).expect("a rotation");
+            let action = if increments > 0 {
+                Action::PlayheadBack
+            } else {
+                Action::PlayheadForward
+            };
+            wheels.stride(rotation, &action, TRACED, now)
+        })
+        .collect()
+}
+
+#[test]
+fn a_slow_roll_moves_the_playhead_by_frames_and_a_fast_one_by_long_steps() {
+    let start = Instant::now();
+    let long_back = Action::CustomShortcut("Shift+Left".parse().expect("a chord"));
+    let long_forward = Action::CustomShortcut("Shift+Right".parse().expect("a chord"));
+
+    // Under one revolution per second.
+    let slow = strides(&mut WheelAccumulators::default(), start, &[1; 8]);
+    assert!(slow.iter().all(|action| *action == Action::PlayheadBack));
+
+    // Three revolutions per second.
+    let mut wheels = WheelAccumulators::default();
+    let fast = strides(&mut wheels, start, &[4; 10]);
+    assert_eq!(fast[0], Action::PlayheadBack);
+    assert_eq!(fast[9], long_back);
+
+    // Turning back at once starts over by frames, in its own direction.
+    let turned = strides(&mut wheels, start + Duration::from_millis(100), &[-4; 10]);
+    assert_eq!(turned[0], Action::PlayheadForward);
+    assert_eq!(turned[9], long_forward);
+
+    // So does a pause.
+    let paused = strides(&mut wheels, start + Duration::from_secs(1), &[-4]);
+    assert_eq!(paused, [Action::PlayheadForward]);
+}
+
+#[test]
+fn a_roll_has_to_slow_down_clearly_before_frames_return() {
+    let start = Instant::now();
+    let mut wheels = WheelAccumulators::default();
+    let long = Action::CustomShortcut("Shift+Left".parse().expect("a chord"));
+    // 20 increments in the window, then 12 and 6: the limits are 18 and 9.6.
+    let reports = [vec![2; 10], vec![1; 10]].concat();
+    assert_eq!(strides(&mut wheels, start, &reports).last(), Some(&long));
+    let later = start + Duration::from_millis(200);
+    let rotation = WheelRotation::from_increments(1).expect("a rotation");
+    for at in [50, 90] {
+        let now = later + Duration::from_millis(at);
+        let _ = wheels.stride(rotation, &Action::PlayheadBack, TRACED, now);
+    }
+    assert_eq!(
+        wheels.stride(
+            rotation,
+            &Action::PlayheadBack,
+            TRACED,
+            later + Duration::from_millis(120)
+        ),
+        Action::PlayheadBack
+    );
+}
+
+#[test]
+fn a_playhead_step_repeats_about_once_per_ratchet_and_others_keep_their_action() {
+    let now = Instant::now();
+    let mut wheels = WheelAccumulators::default();
+    let threshold = action_threshold(&Action::PlayheadBack, ThumbwheelSensitivity::DEFAULT);
+    assert_eq!(threshold, 7);
+    let scale = ScrollScale::new(TRACED, ThumbwheelSensitivity::DEFAULT);
+    let turn = WheelRotation::from_increments(14).expect("a rotation");
+    assert_eq!(
+        wheels.advance(turn, &Action::PlayheadBack, scale, now),
+        WheelOutput::FireAction(2)
+    );
+    let turn = WheelRotation::from_increments(100).expect("a rotation");
+    assert_eq!(
+        wheels.stride(turn, &Action::VolumeUp, TRACED, now),
+        Action::VolumeUp
+    );
+}

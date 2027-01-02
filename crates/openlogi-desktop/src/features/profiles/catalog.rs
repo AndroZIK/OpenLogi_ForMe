@@ -13,6 +13,7 @@ use gpui::{
 use gpui_kit::component::input::{InputEvent, InputState};
 use openlogi_core::app::AppId;
 
+use super::browse::BrowseError;
 use super::{CatalogPresentation, ProfileChoice};
 
 /// Installed application icons are immutable for a GUI session. The store
@@ -55,6 +56,8 @@ enum CatalogLoad {
 pub(crate) struct AppCatalogPicker {
     search: Entity<InputState>,
     expanded: bool,
+    /// Why the last file the user browsed for was not added.
+    browse_error: Option<BrowseError>,
     load: CatalogLoad,
     preferred_identity: IdentityKind,
     icons: ProfileIconCache,
@@ -110,6 +113,7 @@ impl AppCatalogPicker {
         Self {
             search,
             expanded: false,
+            browse_error: None,
             load: CatalogLoad::Loading,
             preferred_identity: preferred_identity_kind(None),
             icons,
@@ -137,7 +141,24 @@ impl AppCatalogPicker {
         self.list_scroll.clone()
     }
 
-    pub(super) fn clear_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) const fn browse_error(&self) -> Option<BrowseError> {
+        self.browse_error
+    }
+
+    pub(super) fn set_browse_error(&mut self, error: BrowseError, cx: &mut Context<Self>) {
+        self.browse_error = Some(error);
+        cx.notify();
+    }
+
+    pub(super) fn clear_browse_error(&mut self, cx: &mut Context<Self>) {
+        if self.browse_error.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// Forgets what the last opening of the picker left behind.
+    pub(super) fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.clear_browse_error(cx);
         self.search
             .update(cx, |search, cx| search.set_value("", window, cx));
     }

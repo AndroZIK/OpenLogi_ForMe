@@ -41,14 +41,22 @@ pub(crate) enum OverlayCommand {
         session_id: ActionRingSessionId,
         slot: ActionRingSlot,
     },
+    /// Out of the folder `session_id` shows.
+    Back {
+        session_id: ActionRingSessionId,
+    },
     Cancel {
         session_id: ActionRingSessionId,
     },
 }
 
 impl OverlayCommand {
+    /// Ends its session: the ring closes, or another level's session replaces it.
     pub(crate) const fn is_terminal(self) -> bool {
-        matches!(self, Self::Activate { .. } | Self::Cancel { .. })
+        matches!(
+            self,
+            Self::Activate { .. } | Self::Back { .. } | Self::Cancel { .. }
+        )
     }
 }
 
@@ -437,6 +445,9 @@ fn coalesce_command(current: OverlayCommand, next: OverlayCommand) -> OverlayCom
                 session_id: closing,
                 ..
             }
+            | OverlayCommand::Back {
+                session_id: closing,
+            }
             | OverlayCommand::Cancel {
                 session_id: closing,
             },
@@ -465,6 +476,9 @@ async fn send_command(client: &AgentClient, command: OverlayCommand) -> bool {
             .action_ring_activate(ctx, session_id, slot)
             .await
             .is_ok(),
+        OverlayCommand::Back { session_id } => {
+            client.action_ring_back(ctx, session_id).await.is_ok()
+        }
         OverlayCommand::Cancel { session_id } => {
             client.action_ring_cancel(ctx, session_id).await.is_ok()
         }

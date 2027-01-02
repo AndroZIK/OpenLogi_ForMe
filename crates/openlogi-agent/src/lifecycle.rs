@@ -625,6 +625,7 @@ impl Running {
             .await
             .action_ring_session(device_key)
         {
+            self.inputs.dispatcher.ring_opened();
             let haptic_route = session.haptic_route.clone();
             let invocation = self.inputs.ring.begin(session);
             // Re-arm the firmware haptic engine before the first buzz: power
@@ -651,6 +652,9 @@ impl Running {
                 session_id,
                 activation,
             ),
+            ActionRingRelease::Moved(moved) => {
+                server::follow_ring_move(&self.ring_haptics, moved);
+            }
         }
     }
 

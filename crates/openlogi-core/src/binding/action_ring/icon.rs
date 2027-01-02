@@ -120,6 +120,82 @@ pub enum ActionRingIcon {
     Channel2,
     /// Easy-Switch channel 3 glyph.
     Channel3,
+    /// Four-way move glyph.
+    Move,
+    /// Paint brush glyph.
+    Brush,
+    /// Eraser glyph.
+    Eraser,
+    /// Rubber stamp glyph.
+    Stamp,
+    /// Adhesive bandage glyph.
+    Bandage,
+    /// Lasso glyph.
+    Lasso,
+    /// Magic wand glyph.
+    Wand,
+    /// Crop frame glyph.
+    Crop,
+    /// Eyedropper glyph.
+    Pipette,
+    /// Letter T glyph.
+    Text,
+    /// Vector pen glyph.
+    Pen,
+    /// Two blended circles glyph.
+    Gradient,
+    /// Circled plus glyph.
+    Plus,
+    /// Circled minus glyph.
+    Minus,
+    /// Opposed arrows glyph.
+    Swap,
+    /// Paint bucket glyph.
+    PaintBucket,
+    /// Droplet glyph.
+    Droplet,
+    /// Scan frame glyph.
+    Scan,
+    /// Layer stack with a plus glyph.
+    NewLayer,
+    /// Two-layer stack glyph.
+    TwoLayers,
+    /// Grouped objects glyph.
+    Group,
+    /// Ungrouped objects glyph.
+    Ungroup,
+    /// Merging lines glyph.
+    Merge,
+    /// Raised object glyph.
+    BringForward,
+    /// Lowered object glyph.
+    SendBackward,
+    /// Dashed square glyph.
+    Deselect,
+    /// Feather glyph.
+    Feather,
+    /// Half-filled circle glyph.
+    Contrast,
+    /// Scaling corner glyph.
+    Transform,
+    /// Column chart glyph.
+    Levels,
+    /// Curve chart glyph.
+    Curves,
+    /// Sliders glyph.
+    Sliders,
+    /// Image resize glyph.
+    ImageSize,
+    /// Expanding corners glyph.
+    Expand,
+    /// Camera aperture glyph.
+    Aperture,
+    /// Waves glyph.
+    Waves,
+    /// Magnifier with a plus glyph.
+    ZoomIn,
+    /// Ruler glyph.
+    Ruler,
 }
 
 impl ActionRingIcon {
@@ -186,6 +262,44 @@ impl ActionRingIcon {
             Self::Channel1 => "action-icons/square-1.svg",
             Self::Channel2 => "action-icons/square-2.svg",
             Self::Channel3 => "action-icons/square-3.svg",
+            Self::Move => "action-icons/move.svg",
+            Self::Brush => "action-icons/brush.svg",
+            Self::Eraser => "action-icons/eraser.svg",
+            Self::Stamp => "action-icons/stamp.svg",
+            Self::Bandage => "action-icons/bandage.svg",
+            Self::Lasso => "action-icons/lasso.svg",
+            Self::Wand => "action-icons/wand-sparkles.svg",
+            Self::Crop => "action-icons/crop.svg",
+            Self::Pipette => "action-icons/pipette.svg",
+            Self::Text => "action-icons/type.svg",
+            Self::Pen => "action-icons/pen-tool.svg",
+            Self::Gradient => "action-icons/blend.svg",
+            Self::Plus => "action-icons/circle-plus.svg",
+            Self::Minus => "action-icons/circle-minus.svg",
+            Self::Swap => "action-icons/arrow-left-right.svg",
+            Self::PaintBucket => "action-icons/paint-bucket.svg",
+            Self::Droplet => "action-icons/droplet.svg",
+            Self::Scan => "action-icons/scan.svg",
+            Self::NewLayer => "action-icons/layers-plus.svg",
+            Self::TwoLayers => "action-icons/layers-2.svg",
+            Self::Group => "action-icons/group.svg",
+            Self::Ungroup => "action-icons/ungroup.svg",
+            Self::Merge => "action-icons/merge.svg",
+            Self::BringForward => "action-icons/bring-to-front.svg",
+            Self::SendBackward => "action-icons/send-to-back.svg",
+            Self::Deselect => "action-icons/square-dashed.svg",
+            Self::Feather => "action-icons/feather.svg",
+            Self::Contrast => "action-icons/contrast.svg",
+            Self::Transform => "action-icons/scaling.svg",
+            Self::Levels => "action-icons/chart-column-big.svg",
+            Self::Curves => "action-icons/chart-spline.svg",
+            Self::Sliders => "action-icons/sliders-horizontal.svg",
+            Self::ImageSize => "action-icons/image-upscale.svg",
+            Self::Expand => "action-icons/maximize.svg",
+            Self::Aperture => "action-icons/aperture.svg",
+            Self::Waves => "action-icons/waves.svg",
+            Self::ZoomIn => "action-icons/zoom-in.svg",
+            Self::Ruler => "action-icons/ruler.svg",
         }
     }
 
@@ -251,6 +365,44 @@ impl ActionRingIcon {
             Self::Channel1 => "actions.easy_switch_channel_1",
             Self::Channel2 => "actions.easy_switch_channel_2",
             Self::Channel3 => "actions.easy_switch_channel_3",
+            Self::Move => "photoshop.move_tool",
+            Self::Brush => "photoshop.brush_tool",
+            Self::Eraser => "photoshop.eraser_tool",
+            Self::Stamp => "photoshop.clone_stamp_tool",
+            Self::Bandage => "photoshop.healing_tool",
+            Self::Lasso => "photoshop.lasso_tool",
+            Self::Wand => "photoshop.quick_selection_tool",
+            Self::Crop => "photoshop.crop_tool",
+            Self::Pipette => "photoshop.eyedropper_tool",
+            Self::Text => "photoshop.type_tool",
+            Self::Pen => "photoshop.pen_tool",
+            Self::Gradient => "photoshop.gradient_tool",
+            Self::Plus => "photoshop.brush_larger",
+            Self::Minus => "photoshop.brush_smaller",
+            Self::Swap => "photoshop.swap_colors",
+            Self::PaintBucket => "photoshop.fill_foreground",
+            Self::Droplet => "photoshop.desaturate",
+            Self::Scan => "photoshop.quick_mask",
+            Self::NewLayer => "photoshop.new_layer",
+            Self::TwoLayers => "photoshop.clipping_mask",
+            Self::Group => "photoshop.group_layers",
+            Self::Ungroup => "photoshop.ungroup_layers",
+            Self::Merge => "photoshop.merge_down",
+            Self::BringForward => "photoshop.layer_up",
+            Self::SendBackward => "photoshop.layer_down",
+            Self::Deselect => "photoshop.deselect",
+            Self::Feather => "photoshop.feather",
+            Self::Contrast => "photoshop.invert_colors",
+            Self::Transform => "photoshop.free_transform",
+            Self::Levels => "photoshop.levels",
+            Self::Curves => "photoshop.curves",
+            Self::Sliders => "photoshop.hue_saturation",
+            Self::ImageSize => "photoshop.image_size",
+            Self::Expand => "photoshop.canvas_size",
+            Self::Aperture => "photoshop.camera_raw",
+            Self::Waves => "photoshop.liquify",
+            Self::ZoomIn => "photoshop.actual_size",
+            Self::Ruler => "photoshop.rulers",
         }
     }
 }

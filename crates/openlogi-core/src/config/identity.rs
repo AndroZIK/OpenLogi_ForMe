@@ -267,6 +267,7 @@ pub(super) fn fold(device: &mut DeviceConfig, legacy: DeviceConfig, route_key: &
         bindings,
         disabled_gestures,
         per_app_bindings,
+        app_controls_added,
         action_ring,
         dpi_presets,
         dpi,
@@ -354,6 +355,8 @@ pub(super) fn fold(device: &mut DeviceConfig, legacy: DeviceConfig, route_key: &
     // `smooth_wheel` is a bare opt-in with no per-link slot: for the same
     // reason only a legacy `true` is evidence of a choice, so it carries over.
     device.smooth_wheel |= smooth_wheel;
+    // The controls came along with the profiles, or were removed from them.
+    device.app_controls_added.extend(app_controls_added);
     // Handing the G-keys to OpenLogi is the same kind of bare opt-in.
     if g_key_owner == GKeyOwner::OpenLogi {
         device.g_key_owner = GKeyOwner::OpenLogi;

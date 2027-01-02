@@ -62,12 +62,14 @@ tokio = { workspace = true }
 bitflags = "2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { workspace = true, features = ["Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
+windows = { workspace = true, features = ["Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Ole", "Win32_System_Variant", "Win32_UI_Accessibility"] }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     # `CREATE_NO_WINDOW`, so the `cmd /C` behind `RunShellCommand` opens no
     # console window.
     "Win32_System_Threading",
+    # Positions in physical pixels, whatever the process is aware of.
+    "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     # The foreground window's thread, whose keyboard layout translates the
     # keys `SendInput` posts.

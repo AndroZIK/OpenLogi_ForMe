@@ -30,8 +30,9 @@ mod tests;
 
 pub use action::{Action, HeldKeys, WorkflowStep};
 pub use action_ring::{
-    ActionRingConfig, ActionRingEntry, ActionRingIcon, ActionRingLayout, ActionRingSize,
-    ActionRingSlot, RingAction, RingActionError,
+    ActionRingConfig, ActionRingEntry, ActionRingFolder, ActionRingIcon, ActionRingItem,
+    ActionRingLayout, ActionRingPosition, ActionRingSize, ActionRingSlot, RingAction,
+    RingActionError,
 };
 pub use application_target::{ApplicationTarget, ApplicationTargetError};
 pub use button::{ButtonId, GridKey, GridSlot, KeypadPage, ParseButtonIdError};
@@ -42,7 +43,10 @@ pub(crate) use defaults::default_gesture_map;
 pub use defaults::{
     default_binding, default_binding_for, default_binding_on, default_gesture_binding,
 };
-pub use effect::{Effect, MediaKey, MouseButton, NativeAction, Script, ScrollDirection, Shortcut};
+pub use effect::{
+    CaretStep, Effect, MediaKey, MouseButton, NativeAction, NodeEffect, PlayheadStep, Script,
+    ScrollDirection, Shortcut, ValueStep,
+};
 pub use g_keys::{GKey, GKeyProfile, GKeySlot, ModeKey};
 pub use gaming::{
     G502_LIGHTSPEED, G903_LIGHTSPEED, GamingButtons, GamingLayout, STANDARD_BUTTONS, Slot,

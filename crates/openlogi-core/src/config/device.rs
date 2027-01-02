@@ -191,6 +191,23 @@ pub enum LinkSetting {
     SmartShift(Option<SmartShift>),
 }
 
+/// An application the desktop app has ready-made controls for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AppControls {
+    /// Adobe Photoshop.
+    Photoshop,
+    /// The thumb wheel that scrolls with tools without a brush size, in place
+    /// of the one [`Self::Photoshop`] first stood for, which zooms.
+    PhotoshopWheelScroll,
+    /// DaVinci Resolve.
+    Resolve,
+    /// Color Space Transform on the Actions Ring, and a split shortcut that
+    /// every keyboard layout can type, in place of what [`Self::Resolve`] first
+    /// stood for.
+    ResolveColorSpace,
+}
+
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2
 /// files — which split bindings across `button_bindings` + `gesture_bindings` —
 /// fold into the unified [`Self::bindings`] map. Only `bindings` is ever
@@ -241,6 +258,10 @@ pub struct DeviceConfig {
     /// button with one action, never a per-direction gesture overlay.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub per_app_bindings: BTreeMap<AppProfileKey, BTreeMap<ButtonId, Action>>,
+    /// Applications whose ready-made controls this device has been given. Each
+    /// is added once, so that removing or changing the controls lasts.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub app_controls_added: BTreeSet<AppControls>,
     /// Host-rendered Actions Ring settings and complete per-application layouts.
     #[serde(skip_serializing_if = "ActionRingConfig::is_default")]
     pub action_ring: ActionRingConfig,
@@ -453,6 +474,7 @@ impl Default for DeviceConfig {
             bindings: BTreeMap::new(),
             disabled_gestures: BTreeMap::new(),
             per_app_bindings: BTreeMap::new(),
+            app_controls_added: BTreeSet::new(),
             action_ring: ActionRingConfig::default(),
             dpi_presets: Vec::new(),
             dpi: None,
@@ -577,6 +599,8 @@ struct RawDeviceConfig {
     #[serde(default, deserialize_with = "deserialize_button_maps_by_app")]
     per_app_bindings: BTreeMap<AppProfileKey, BTreeMap<ButtonId, Action>>,
     #[serde(default)]
+    app_controls_added: BTreeSet<AppControls>,
+    #[serde(default)]
     action_ring: ActionRingConfig,
     #[serde(default, deserialize_with = "deserialize_dpi_presets")]
     dpi_presets: Vec<Dpi>,
@@ -676,6 +700,7 @@ impl From<RawDeviceConfig> for DeviceConfig {
             bindings,
             disabled_gestures: raw.disabled_gestures,
             per_app_bindings: raw.per_app_bindings,
+            app_controls_added: raw.app_controls_added,
             action_ring: raw.action_ring,
             dpi_presets: raw.dpi_presets,
             dpi: raw.dpi,

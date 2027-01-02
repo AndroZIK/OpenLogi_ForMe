@@ -17,7 +17,7 @@ use openlogi_core::app::ProcessId;
 use openlogi_core::binding::KeyboardUsage;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use openlogi_core::binding::Modifiers;
-use openlogi_core::binding::{Action, BareModifiers, HeldKeys, KeyCombo, MouseButton};
+use openlogi_core::binding::{Action, BareModifiers, Effect, HeldKeys, KeyCombo, MouseButton};
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use openlogi_core::binding::{Script, WorkflowStep};
 use openlogi_core::scroll::ScrollDelta;
@@ -33,6 +33,15 @@ pub(crate) use macos::{microphone_changed, microphone_muted};
 mod flick;
 #[cfg(any(target_os = "macos", test))]
 mod space_switch;
+
+#[cfg(any(target_os = "windows", test))]
+mod node_effect;
+#[cfg(any(target_os = "windows", test))]
+mod photoshop;
+#[cfg(any(target_os = "windows", test))]
+mod question;
+#[cfg(any(target_os = "windows", test))]
+mod step_target;
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -73,6 +82,53 @@ trait MicrophoneEndpoint {
         let muted = self.read_mute(&endpoint)?;
         self.write_mute(&endpoint, !muted)
     }
+}
+
+/// Whether an action that scrolls in place of its own step has something to
+/// step now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepTarget {
+    /// The action takes its own step.
+    Present,
+    /// It scrolls: there is nothing to step, or nobody can tell.
+    Absent,
+    /// The app in front has been asked and has not answered yet. This lasts
+    /// for a fraction of a second at most.
+    Pending,
+}
+
+/// Asks without waiting, so a caller with a stream of input asks again at its
+/// next event. Only Windows can tell; elsewhere no text is ever edited, and
+/// there is always a brush.
+#[must_use]
+pub fn step_target(action: &Action) -> StepTarget {
+    match action.effect() {
+        #[cfg(target_os = "windows")]
+        Effect::Caret(_) => windows::text_focus(),
+        #[cfg(target_os = "windows")]
+        Effect::ValueOrScroll(..) => windows::value_target(),
+        #[cfg(not(target_os = "windows"))]
+        Effect::Caret(_) => StepTarget::Absent,
+        _ => StepTarget::Present,
+    }
+}
+
+/// Remember where the Actions Ring opens, which is where the pointer is now.
+pub fn mark_ring_origin() {
+    #[cfg(target_os = "windows")]
+    windows::mark_ring_origin();
+}
+
+/// Before an action chosen on the Actions Ring that acts on what is under the
+/// pointer: put the pointer back where the ring was opened. Any other action
+/// leaves it.
+pub fn return_to_ring_origin(action: &Action) {
+    #[cfg(target_os = "windows")]
+    if matches!(action.effect(), Effect::Node(_)) {
+        windows::return_to_ring_origin();
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = action;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1161,7 +1217,7 @@ fn hid_usage_to_windows(usage: u8) -> Option<u16> {
         0x1e..=0x26 => Some(u16::from(b'1' + usage - 0x1e)),
         0x27 => Some(u16::from(b'0')),
         0x3a..=0x45 => Some(0x70 + u16::from(usage - 0x3a)),
-        0x68..=0x6f => Some(0x7c + u16::from(usage - 0x68)),
+        0x68..=0x73 => Some(0x7c + u16::from(usage - 0x68)),
         // windows::Key::for_usage preserves keypad Enter's extended prefix;
         // VK_RETURN alone cannot distinguish it from the main Enter.
         0x28 | 0x58 => Some(0x0d),
@@ -1852,7 +1908,9 @@ mod tests {
         assert_eq!(hid_usage_to_windows(0x04), Some(0x41)); // A
         assert_eq!(hid_usage_to_windows(0x1e), Some(0x31)); // 1
         assert_eq!(hid_usage_to_windows(0x3a), Some(0x70)); // F1
+        assert_eq!(hid_usage_to_windows(0x68), Some(0x7c)); // F13
         assert_eq!(hid_usage_to_windows(0x6f), Some(0x83)); // F20
+        assert_eq!(hid_usage_to_windows(0x73), Some(0x87)); // F24
         assert_eq!(hid_usage_to_windows(0x50), Some(0x25)); // Left
         assert_eq!(hid_usage_to_windows(0x2c), Some(0x20)); // Space
         assert_eq!(hid_usage_to_windows(0x33), Some(0xba)); // Semicolon

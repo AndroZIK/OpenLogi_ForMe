@@ -111,6 +111,13 @@ impl std::ops::Deref for AppId {
 pub struct AppProfileKey(String);
 
 impl AppProfileKey {
+    /// The `exe:<filename>` selector that matches `app` wherever it is installed.
+    /// `None` when `app` is not the path of a Windows executable.
+    #[must_use]
+    pub fn for_executable(app: &AppId) -> Option<Self> {
+        executable_selector(app).map(Self::new)
+    }
+
     /// Borrow the exact selector stored in the configuration.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -355,6 +362,21 @@ mod tests {
                 overlay_for(&map, &no_aliases(), AppContext::Foreground(&path.into())),
                 Some(&"overlay"),
                 "{path}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_executable_key_applies_to_the_path_it_was_made_from() {
+        let app = AppId::from(r"D:\Games\Ведьмак 3\Witcher3.EXE");
+        let key = AppProfileKey::for_executable(&app).unwrap();
+        assert_eq!(key.as_str(), "exe:witcher3.exe");
+        assert!(profile_applies_to(&key, &no_aliases(), &app));
+        for other in [r"d:\games\readme.txt", "witcher3.exe", r"d:\games\"] {
+            assert_eq!(
+                AppProfileKey::for_executable(&other.into()),
+                None,
+                "{other}"
             );
         }
     }

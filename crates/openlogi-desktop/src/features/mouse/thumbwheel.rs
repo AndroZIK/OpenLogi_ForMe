@@ -44,6 +44,9 @@ pub(crate) struct ThumbwheelPair {
 pub(crate) enum ThumbwheelPreset {
     BackForward,
     UndoRedo,
+    BrushSizeOrValue,
+    BrushSizeOrScroll,
+    BrushSizeOrScrollReversed,
     BrowserHistory,
     Tabs,
     Desktops,
@@ -56,12 +59,19 @@ pub(crate) enum ThumbwheelPreset {
     VerticalScrollReversed,
     HorizontalScroll,
     HorizontalScrollReversed,
+    TextCursor,
+    TextCursorReversed,
+    Playhead,
+    PlayheadReversed,
 }
 
 impl ThumbwheelPreset {
-    pub(crate) const ALL: [Self; 14] = [
+    pub(crate) const ALL: [Self; 21] = [
         Self::BackForward,
         Self::UndoRedo,
+        Self::BrushSizeOrValue,
+        Self::BrushSizeOrScroll,
+        Self::BrushSizeOrScrollReversed,
         Self::BrowserHistory,
         Self::Tabs,
         Self::Desktops,
@@ -74,6 +84,10 @@ impl ThumbwheelPreset {
         Self::VerticalScrollReversed,
         Self::HorizontalScroll,
         Self::HorizontalScrollReversed,
+        Self::TextCursor,
+        Self::TextCursorReversed,
+        Self::Playhead,
+        Self::PlayheadReversed,
     ];
 
     #[must_use]
@@ -81,6 +95,16 @@ impl ThumbwheelPreset {
         let (backward, forward) = match self {
             Self::BackForward => (Action::MouseBack, Action::MouseForward),
             Self::UndoRedo => (Action::Undo, Action::Redo),
+            Self::BrushSizeOrValue => (Action::DecreaseValue, Action::IncreaseValue),
+            Self::BrushSizeOrScroll => (
+                Action::DecreaseBrushOrScrollRight,
+                Action::IncreaseBrushOrScrollLeft,
+            ),
+            // Only the scrolling is reversed: up still makes the brush larger.
+            Self::BrushSizeOrScrollReversed => (
+                Action::DecreaseBrushOrScrollLeft,
+                Action::IncreaseBrushOrScrollRight,
+            ),
             Self::BrowserHistory => (Action::BrowserBack, Action::BrowserForward),
             Self::Tabs => (Action::PrevTab, Action::NextTab),
             Self::Desktops => (Action::PreviousDesktop, Action::NextDesktop),
@@ -98,6 +122,12 @@ impl ThumbwheelPreset {
             Self::HorizontalScrollReversed => {
                 (Action::HorizontalScrollLeft, Action::HorizontalScrollRight)
             }
+            // The same directions as the scrolling it falls back to.
+            Self::TextCursor => (Action::TextCursorRight, Action::TextCursorLeft),
+            Self::TextCursorReversed => (Action::TextCursorLeft, Action::TextCursorRight),
+            // As the scrolling does: up goes left, towards the start.
+            Self::Playhead => (Action::PlayheadForward, Action::PlayheadBack),
+            Self::PlayheadReversed => (Action::PlayheadBack, Action::PlayheadForward),
         };
         ThumbwheelPair { backward, forward }
     }
@@ -115,6 +145,9 @@ impl ThumbwheelPreset {
         match self {
             Self::BackForward => "pointer.back_forward",
             Self::UndoRedo => "pointer.undo_redo",
+            Self::BrushSizeOrValue => "pointer.brush_size_or_value",
+            Self::BrushSizeOrScroll => "pointer.brush_size_or_scroll",
+            Self::BrushSizeOrScrollReversed => "pointer.brush_size_or_scroll_reversed",
             Self::BrowserHistory => "pointer.browser_back_forward",
             Self::Tabs => "pointer.previous_next_tab",
             Self::Desktops => "pointer.previous_next_desktop",
@@ -129,6 +162,10 @@ impl ThumbwheelPreset {
             Self::VerticalScrollReversed => "pointer.vertical_scroll_reversed",
             Self::HorizontalScroll => "pointer.horizontal_scroll",
             Self::HorizontalScrollReversed => "pointer.horizontal_scroll_reversed",
+            Self::TextCursor => "pointer.text_cursor",
+            Self::TextCursorReversed => "pointer.text_cursor_reversed",
+            Self::Playhead => "pointer.playhead",
+            Self::PlayheadReversed => "pointer.playhead_reversed",
         }
     }
 
@@ -137,6 +174,9 @@ impl ThumbwheelPreset {
         match self {
             Self::BackForward => "action-icons/circle-arrow-right.svg",
             Self::UndoRedo => "action-icons/redo-2.svg",
+            Self::BrushSizeOrValue | Self::BrushSizeOrScroll | Self::BrushSizeOrScrollReversed => {
+                "action-icons/brush.svg"
+            }
             Self::BrowserHistory => "action-icons/arrow-right.svg",
             Self::Tabs => "action-icons/chevron-right.svg",
             Self::Desktops | Self::DesktopsReversed => "action-icons/square-arrow-right.svg",
@@ -147,6 +187,8 @@ impl ThumbwheelPreset {
             Self::HorizontalScroll | Self::HorizontalScrollReversed => {
                 "action-icons/chevrons-right.svg"
             }
+            Self::TextCursor | Self::TextCursorReversed => "action-icons/type.svg",
+            Self::Playhead | Self::PlayheadReversed => "action-icons/play.svg",
         }
     }
 }
@@ -171,6 +213,15 @@ mod tests {
         let expected = [
             (Action::MouseBack, Action::MouseForward),
             (Action::Undo, Action::Redo),
+            (Action::DecreaseValue, Action::IncreaseValue),
+            (
+                Action::DecreaseBrushOrScrollRight,
+                Action::IncreaseBrushOrScrollLeft,
+            ),
+            (
+                Action::DecreaseBrushOrScrollLeft,
+                Action::IncreaseBrushOrScrollRight,
+            ),
             (Action::BrowserBack, Action::BrowserForward),
             (Action::PrevTab, Action::NextTab),
             (Action::PreviousDesktop, Action::NextDesktop),
@@ -183,6 +234,10 @@ mod tests {
             (Action::ScrollUp, Action::ScrollDown),
             (Action::HorizontalScrollRight, Action::HorizontalScrollLeft),
             (Action::HorizontalScrollLeft, Action::HorizontalScrollRight),
+            (Action::TextCursorRight, Action::TextCursorLeft),
+            (Action::TextCursorLeft, Action::TextCursorRight),
+            (Action::PlayheadForward, Action::PlayheadBack),
+            (Action::PlayheadBack, Action::PlayheadForward),
         ];
 
         assert_eq!(expected.len(), ThumbwheelPreset::ALL.len());

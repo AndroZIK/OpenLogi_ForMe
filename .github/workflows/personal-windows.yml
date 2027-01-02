@@ -1,0 +1,186 @@
+name: Windows build (fork)
+
+# This fork's own unsigned Windows build. Upstream's build.yml and ci.yml need
+# Namespace runners and release secrets that the fork does not have, so they are
+# left as they are and this file uses GitHub-hosted runners instead.
+#
+# The installer and the portable zip are attached to each run as artifacts.
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths-ignore: ["**/*.md"]
+  pull_request:
+    paths-ignore: ["**/*.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: windows-2022
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows tests
+            key: tests
+            run: cargo test --locked --workspace --exclude openlogi-desktop
+          - name: Windows clippy
+            key: clippy
+            run: cargo clippy --locked --workspace --all-targets -- -D warnings
+    env:
+      RUSTFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: personal-windows
+          shared-key: ${{ matrix.key }}
+      - run: ${{ matrix.run }}
+
+  build:
+    name: Windows installer
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      TARGET: x86_64-pc-windows-msvc
+      # Static CRT, as upstream ships: the exe must not need the VC++ runtime.
+      RUSTFLAGS: -C target-feature=+crt-static
+      # Upstream's fat LTO with one codegen unit is sized for larger runners.
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: personal-windows
+          shared-key: release
+
+      - name: Build the executables
+        run: cargo build --locked --release -p openlogi-desktop -p openlogi-overlay -p openlogi-agent -p openlogi --target $env:TARGET
+
+      # Same layout as upstream's zip. The CLI goes in bin\ because Windows would
+      # treat openlogi.exe and OpenLogi.exe as one file.
+      - name: Package the portable zip
+        run: |
+          New-Item -ItemType Directory -Force dist, stage\bin | Out-Null
+          $release = "target\$env:TARGET\release"
+          Copy-Item $release\openlogi-desktop.exe stage\OpenLogi.exe
+          Copy-Item $release\openlogi-overlay.exe stage\
+          Copy-Item $release\openlogi-agent.exe stage\
+          Copy-Item $release\openlogi.exe stage\bin\
+          Copy-Item packaging\windows\openlogi-installation.json stage\
+          Compress-Archive -Path stage\* -DestinationPath dist\OpenLogi-windows-x86_64-portable.zip
+
+      - name: Install the WiX toolset
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tools = Join-Path $env:RUNNER_TEMP wix
+          dotnet tool install wix --version 6.0.2 --tool-path $tools
+          Add-Content $env:GITHUB_PATH $tools
+          & $tools\wix.exe extension add --global WixToolset.UI.wixext/6.0.2
+          & $tools\wix.exe extension add --global WixToolset.Util.wixext/6.0.2
+
+      # The MSI carries the workspace version, not upstream's 0.0.0 for unsigned
+      # builds, which refuses to install over any released version. A second MSI
+      # with altered executables exists only for the upgrade check below.
+      - name: Package the installer
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $metadata = cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+          $version = ($metadata.packages | Where-Object name -eq openlogi-desktop).version -replace '-.*'
+          Copy-Item stage previous -Recurse
+          Get-ChildItem previous -Recurse -Filter *.exe | ForEach-Object {
+            $file = [IO.File]::Open($_.FullName, 'Append')
+            $file.WriteByte(0)
+            $file.Dispose()
+          }
+          New-Item -ItemType Directory -Force check | Out-Null
+          foreach ($msi in @(
+              @{ From = 'previous'; To = 'check\previous.msi' },
+              @{ From = 'stage'; To = 'dist\OpenLogi-windows-x86_64.msi' })) {
+            $from = Resolve-Path $msi.From
+            wix build packaging\windows\OpenLogi.wxs `
+              -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext -arch x64 `
+              -d Version=$version `
+              -d ExeFile="$from\OpenLogi.exe" `
+              -d AgentExeFile="$from\openlogi-agent.exe" `
+              -d OverlayExeFile="$from\openlogi-overlay.exe" `
+              -d CliExeFile="$from\bin\openlogi.exe" `
+              -o $msi.To
+          }
+
+      # Successive builds share a version number, so this proves that a new build
+      # really replaces the files of the one installed before it.
+      - name: Check install, upgrade and uninstall
+        timeout-minutes: 10
+        run: |
+          function Invoke-Msi([string]$action, [string]$path) {
+            # Not Start-Process -Wait: it would also wait for the agent that the
+            # upgrade starts.
+            $msi = Resolve-Path $path
+            $log = "check\$([IO.Path]::GetFileName($msi))$($action.Replace('/', '-')).log"
+            $p = Start-Process msiexec -PassThru -ArgumentList "$action `"$msi`" /qn /norestart /l*v $log"
+            $null = $p.Handle
+            $p.WaitForExit()
+            if ($p.ExitCode -ne 0) { throw "msiexec $action $path exited with $($p.ExitCode)" }
+          }
+          function Assert-Installed([string]$from) {
+            foreach ($exe in 'OpenLogi.exe', 'openlogi-agent.exe', 'openlogi-overlay.exe', 'bin\openlogi.exe') {
+              $want = (Get-FileHash "$from\$exe").Hash
+              $got = (Get-FileHash "$env:LOCALAPPDATA\Programs\OpenLogi\$exe").Hash
+              if ($want -ne $got) { throw "$exe does not match $from" }
+            }
+          }
+          Invoke-Msi /i check\previous.msi
+          Assert-Installed previous
+          Invoke-Msi /i dist\OpenLogi-windows-x86_64.msi
+          Assert-Installed stage
+          & "$env:LOCALAPPDATA\Programs\OpenLogi\bin\openlogi.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'the installed CLI does not run' }
+          Invoke-Msi /x dist\OpenLogi-windows-x86_64.msi
+          if (Test-Path "$env:LOCALAPPDATA\Programs\OpenLogi\OpenLogi.exe") { throw 'uninstall left the app behind' }
+
+      - name: Upload installer logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-logs
+          path: check/*.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OpenLogi-windows-installer
+          path: dist/*.msi
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OpenLogi-windows-portable
+          path: dist/*.zip
+          if-no-files-found: error

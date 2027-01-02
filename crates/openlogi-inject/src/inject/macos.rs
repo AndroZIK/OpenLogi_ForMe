@@ -109,9 +109,15 @@ pub(super) fn execute(action: &Action) {
         Effect::Shortcut(shortcut) => press_combo(&combo(shortcut)),
         Effect::Key(combo) | Effect::HeldKey(combo) => press_combo(combo),
         Effect::Scroll(direction) => dispatch_scroll(direction),
+        Effect::Value(step) | Effect::ValueOrScroll(step, _) => press_combo(&step.brush_key()),
+        Effect::Caret(step) => dispatch_scroll(step.scroll()),
         // Media/volume controls are NX system-defined keys, not ordinary
         // keyboard virtual-key events. Posting kVK_Volume* through
         // CGEventCreateKeyboardEvent is ignored by macOS' volume handler.
+        Effect::Playhead(step) => press_combo(&step.frame_key()),
+        Effect::Node(effect) => {
+            tracing::debug!(?effect, "node effects are applied on Windows only");
+        }
         Effect::Media(MediaKey::MicrophoneMute) => microphone::toggle(),
         Effect::Media(key) => post_media_key(nx_key(key)),
         Effect::Native(native) => dispatch_native(native),

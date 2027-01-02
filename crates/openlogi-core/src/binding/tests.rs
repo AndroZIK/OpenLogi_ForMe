@@ -380,6 +380,7 @@ fn persisted_name(action: Action) -> String {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "one line for every persisted name")]
 fn persisted_action_variant_names_are_stable() {
     let mut actions = Action::catalog();
     actions.extend([
@@ -411,6 +412,8 @@ fn persisted_action_variant_names_are_stable() {
     let mut actual: Vec<String> = actions.into_iter().map(persisted_name).collect();
     // Absent from the Windows catalog; pinned in their own test instead.
     actual.retain(|name| !name.starts_with("MouseButton"));
+    // In the Windows catalog alone; pinned in its own test too.
+    actual.retain(|name| name != "ApplyColorSpaceTransform");
     actual.sort();
     let mut expected = [
         "AppExpose",
@@ -422,6 +425,9 @@ fn persisted_action_variant_names_are_stable() {
         "CustomShortcut",
         "Cut",
         "CycleDpiPresets",
+        "DecreaseBrushOrScrollLeft",
+        "DecreaseBrushOrScrollRight",
+        "DecreaseValue",
         "DpiShift",
         "EasySwitchChannel1",
         "EasySwitchChannel2",
@@ -431,6 +437,9 @@ fn persisted_action_variant_names_are_stable() {
         "HorizontalScrollRight",
         "HoldModifier",
         "HoldShortcut",
+        "IncreaseBrushOrScrollLeft",
+        "IncreaseBrushOrScrollRight",
+        "IncreaseValue",
         "LaunchpadShow",
         "LeftClick",
         "LockScreen",
@@ -450,6 +459,8 @@ fn persisted_action_variant_names_are_stable() {
         "OpenApplication",
         "Paste",
         "PlayPause",
+        "PlayheadBack",
+        "PlayheadForward",
         "PrevTab",
         "PrevTrack",
         "PreviousDesktop",
@@ -473,6 +484,8 @@ fn persisted_action_variant_names_are_stable() {
         "TapKeyHoldingModifiers",
         "TogglePrecisionMode",
         "ToggleSmartShift",
+        "TextCursorLeft",
+        "TextCursorRight",
         "TypeText",
         "Undo",
         "VolumeDown",
@@ -1058,4 +1071,113 @@ fn microphone_mute_is_pickable_and_dispatches_as_a_media_action() {
         toml::from_str::<std::collections::BTreeMap<String, Action>>(&encoded).unwrap()["action"],
         action
     );
+}
+
+#[test]
+fn a_value_step_has_a_key_for_a_field_and_one_for_the_brush() {
+    use crate::binding::ValueStep;
+
+    for (action, step, field, brush) in [
+        (Action::IncreaseValue, ValueStep::Increase, "Up", "]"),
+        (Action::DecreaseValue, ValueStep::Decrease, "Down", "["),
+    ] {
+        assert_eq!(action.effect(), Effect::Value(step));
+        assert_eq!(step.field_key().rendered_label(), field);
+        assert_eq!(step.brush_key().rendered_label(), brush);
+        assert!(step.zoom_key().has_command());
+    }
+}
+
+/// The fallback must be the scrolling the thumb wheel does by default, so that
+/// binding the cursor to it changes nothing outside text.
+#[test]
+fn a_text_cursor_step_falls_back_to_scrolling_the_same_way() {
+    for (action, key, scroll) in [
+        (Action::TextCursorLeft, "Left", Action::HorizontalScrollLeft),
+        (
+            Action::TextCursorRight,
+            "Right",
+            Action::HorizontalScrollRight,
+        ),
+    ] {
+        let Effect::Caret(step) = action.effect() else {
+            panic!("{action:?} moves the text cursor");
+        };
+        assert_eq!(step.key(), key.parse().expect("a key"));
+        assert_eq!(step.scroll().action(), scroll);
+        assert_eq!(action.effect().scroll_fallback(), Some(step.scroll()));
+    }
+}
+
+#[test]
+fn a_brush_step_falls_back_to_scrolling_either_way() {
+    for (action, brush, scroll) in [
+        (
+            Action::IncreaseBrushOrScrollLeft,
+            Action::IncreaseValue,
+            Action::HorizontalScrollLeft,
+        ),
+        (
+            Action::DecreaseBrushOrScrollRight,
+            Action::DecreaseValue,
+            Action::HorizontalScrollRight,
+        ),
+        (
+            Action::IncreaseBrushOrScrollRight,
+            Action::IncreaseValue,
+            Action::HorizontalScrollRight,
+        ),
+        (
+            Action::DecreaseBrushOrScrollLeft,
+            Action::DecreaseValue,
+            Action::HorizontalScrollLeft,
+        ),
+    ] {
+        let Effect::ValueOrScroll(step, direction) = action.effect() else {
+            panic!("{action:?} changes the brush size");
+        };
+        assert_eq!(brush.effect(), Effect::Value(step));
+        assert_eq!(brush.effect().scroll_fallback(), None);
+        assert_eq!(scroll.effect(), Effect::Scroll(direction));
+        assert_eq!(direction.action(), scroll);
+    }
+}
+
+#[test]
+fn a_playhead_step_has_a_frame_key_and_a_longer_one() {
+    use crate::binding::PlayheadStep;
+
+    for (action, step, frame, long) in [
+        (
+            Action::PlayheadBack,
+            PlayheadStep::Back,
+            "Left",
+            "Shift+Left",
+        ),
+        (
+            Action::PlayheadForward,
+            PlayheadStep::Forward,
+            "Right",
+            "Shift+Right",
+        ),
+    ] {
+        assert_eq!(action.effect(), Effect::Playhead(step));
+        assert_eq!(step.frame_key(), frame.parse().expect("a key"));
+        assert_eq!(step.long_key(), long.parse().expect("a chord"));
+        assert_eq!(action.effect().scroll_fallback(), None);
+    }
+}
+
+#[test]
+fn color_space_transform_is_offered_where_it_works() {
+    let action = Action::ApplyColorSpaceTransform;
+    assert_eq!(persisted_name(action.clone()), "ApplyColorSpaceTransform");
+    assert_eq!(
+        Action::catalog().contains(&action),
+        cfg!(target_os = "windows")
+    );
+    let Effect::Node(effect) = action.effect() else {
+        panic!("{action:?} acts on a node");
+    };
+    assert_eq!(effect.library_name(), "Color Space Transform");
 }

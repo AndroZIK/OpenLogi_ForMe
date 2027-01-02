@@ -13,7 +13,9 @@ use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 use futures::StreamExt as _;
-use openlogi_agent_core::action_ring::{ActionRingActivation, ActionRingManager};
+use openlogi_agent_core::action_ring::{
+    ActionRingActivation, ActionRingChoice, ActionRingManager, ActionRingMove,
+};
 use openlogi_agent_core::backlight_overlay::BacklightOverlayManager;
 use openlogi_agent_core::event_monitor::SharedEventMonitor;
 use openlogi_agent_core::observable::ObservableState;
@@ -627,8 +629,12 @@ impl Agent for AgentServer {
         session_id: ActionRingSessionId,
         slot: ActionRingSlot,
     ) -> Result<(), ActionRingCommandError> {
-        let activation = self.action_ring.activate(session_id, slot)?;
-        run_ring_activation(&self.dispatcher, &self.ring_haptics, session_id, activation);
+        match self.action_ring.activate(session_id, slot)? {
+            ActionRingChoice::Run(activation) => {
+                run_ring_activation(&self.dispatcher, &self.ring_haptics, session_id, activation);
+            }
+            ActionRingChoice::Moved(moved) => follow_ring_move(&self.ring_haptics, moved),
+        }
         Ok(())
     }
 
@@ -672,6 +678,15 @@ impl Agent for AgentServer {
     ) -> Result<(), ActionRingCommandError> {
         self.action_ring.unhover(session_id)
     }
+
+    async fn action_ring_back(
+        self,
+        _: Context,
+        session_id: ActionRingSessionId,
+    ) -> Result<(), ActionRingCommandError> {
+        follow_ring_move(&self.ring_haptics, self.action_ring.back(session_id)?);
+        Ok(())
+    }
 }
 
 pub(crate) fn run_ring_activation(
@@ -680,11 +695,18 @@ pub(crate) fn run_ring_activation(
     session_id: ActionRingSessionId,
     activation: ActionRingActivation,
 ) {
-    dispatcher.dispatch(&activation.action, Some(&activation.device_key));
+    dispatcher.dispatch_from_ring(&activation.action, Some(&activation.device_key));
     haptics.play(activation.haptic_route, RingFeedback::Activation);
     // After the confirmation buzz, so it plays before the engine is handed
     // back.
     haptics.end_session(session_id);
+}
+
+/// The level showing now takes over the haptic engine from the one before, which
+/// reports no close of its own.
+pub(crate) fn follow_ring_move(haptics: &RingHapticPlayer, moved: ActionRingMove) {
+    haptics.begin_session(moved.session_id, moved.haptic_route.clone());
+    haptics.play(moved.haptic_route, RingFeedback::Activation);
 }
 
 /// Spawning one task per hover let a fast pointer queue HID++ plays faster than

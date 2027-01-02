@@ -30,5 +30,10 @@ runner = ".cargo/run-macos.sh"
 [env]
 CLIPPY_CONF_DIR = { value = ".cargo", relative = true }
 
+# rust-i18n registers every locale string from one generated function. Without
+# optimization its stack frame grows with the number of strings and has reached
+# 2 MB, the default size of a test thread's stack.
+RUST_MIN_STACK = "4194304"
+
 [alias]
 xtask = "run -p xtask --"

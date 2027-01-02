@@ -1,0 +1,325 @@
+//! Photoshop's active tool, read through its COM automation interface.
+//!
+//! The running Photoshop is only looked up, never started, and never held
+//! between two questions, which could keep it from closing.
+#![expect(
+    unsafe_code,
+    reason = "COM automation and process queries are Win32 APIs"
+)]
+
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{LazyLock, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use openlogi_core::binding::ValueStep;
+use windows::Win32::System::Com::{
+    CLSIDFromProgID, COINIT_MULTITHREADED, CoInitializeEx, DISPATCH_PROPERTYGET, DISPPARAMS,
+    GetRunningObjectTable, IDispatch,
+};
+use windows::Win32::System::Ole::GetActiveObject;
+use windows::Win32::System::Variant::VARIANT;
+use windows::core::{BSTR, Error, GUID, HSTRING, Interface as _, PCWSTR, Result, w};
+use windows_sys::Win32::Foundation::{
+    CloseHandle, RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER,
+};
+use windows_sys::Win32::System::Threading::{
+    OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_LBUTTON;
+use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+
+use super::super::StepTarget;
+use super::super::photoshop::{BrushWatch, Steps, ToolAnswer, ToolReader};
+use super::super::question::Question;
+use super::super::step_target::TargetReader;
+use super::{async_key_down, press_combo};
+
+/// A step that waited longer, behind a Photoshop that did not answer, would
+/// arrive after the hand has stopped.
+const STEP_LIFETIME: Duration = Duration::from_millis(400);
+
+/// How often the tool is looked up while the wheel rests and Photoshop is in
+/// front.
+const WATCH_INTERVAL: Duration = Duration::from_millis(500);
+
+const LOCALE_USER_DEFAULT: u32 = 0x0400;
+
+static STEPS: LazyLock<Option<Sender<(ValueStep, Instant)>>> = LazyLock::new(|| {
+    start()
+        .inspect_err(|error| tracing::warn!(%error, "could not start the Photoshop wheel thread"))
+        .ok()
+});
+
+/// `false` when nothing will handle the step. Does not block the caller, which
+/// delivers the mouse's other input too.
+pub(super) fn queue(step: ValueStep) -> bool {
+    STEPS
+        .as_ref()
+        .is_some_and(|steps| steps.send((step, Instant::now())).is_ok())
+}
+
+static BRUSH: LazyLock<Option<Mutex<TargetReader>>> = LazyLock::new(|| {
+    Question::spawn("photoshop-brush", || {
+        let mut ask = tool_question();
+        let mut watch = BrushWatch::default();
+        move || watch.has_brush(&ask(), Instant::now())
+    })
+    .inspect_err(|error| tracing::warn!(%error, "could not start the Photoshop brush thread"))
+    .ok()
+    .map(|question| Mutex::new(TargetReader::new(question)))
+});
+
+/// Whether the active tool has a brush size. Does not block: the answer may
+/// still be on its way.
+pub(super) fn brush_target() -> StepTarget {
+    read_brush(TargetReader::read)
+}
+
+/// Waits a moment for the answer.
+pub(super) fn brush_target_now() -> StepTarget {
+    read_brush(TargetReader::read_now)
+}
+
+fn read_brush(read: impl FnOnce(&mut TargetReader) -> StepTarget) -> StepTarget {
+    BRUSH.as_ref().map_or(StepTarget::Absent, |reader| {
+        read(&mut reader.lock().unwrap_or_else(PoisonError::into_inner))
+    })
+}
+
+/// Call it on the thread that asks, whose COM apartment it enters.
+fn tool_question() -> impl FnMut() -> ToolAnswer {
+    // SAFETY: the thread belongs to the question and lives as long as the
+    // process, so its apartment is never left.
+    let apartment = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok();
+    if let Err(error) = &apartment {
+        tracing::warn!(%error, "no COM apartment to ask Photoshop from");
+    }
+    let mut last = None;
+    move || {
+        let tool = if apartment.is_ok() {
+            active_tool()
+        } else {
+            ToolAnswer::Unavailable
+        };
+        if last.as_ref() != Some(&tool) {
+            tracing::debug!(?tool, "Photoshop's active tool");
+            last = Some(tool.clone());
+        }
+        tool
+    }
+}
+
+fn start() -> std::io::Result<Sender<(ValueStep, Instant)>> {
+    let question = Question::spawn("photoshop-tool", tool_question)?;
+    let (sender, queued) = channel();
+    std::thread::Builder::new()
+        .name("photoshop-wheel".into())
+        .spawn(move || run(Steps::new(ToolReader::new(question)), &queued))?;
+    Ok(sender)
+}
+
+fn run(mut steps: Steps, queued: &Receiver<(ValueStep, Instant)>) {
+    loop {
+        let (step, at) = match queued.recv_timeout(WATCH_INTERVAL) {
+            Ok(step) => step,
+            Err(RecvTimeoutError::Timeout) => {
+                // Not in the middle of a brush stroke or a drag.
+                if is_foreground() && !async_key_down(VK_LBUTTON) {
+                    steps.watch();
+                }
+                continue;
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        };
+        if at.elapsed() > STEP_LIFETIME {
+            continue;
+        }
+        let chord = steps.chord(step);
+        // Another app may have come to the front during the question.
+        if let Some(chord) = chord.filter(|_| is_foreground()) {
+            press_combo(&chord);
+        }
+    }
+}
+
+pub(super) fn is_foreground() -> bool {
+    foreground_is("photoshop.exe")
+}
+
+/// Whether the app in front runs the executable `file`.
+pub(super) fn foreground_is(file: &str) -> bool {
+    foreground_executable().is_some_and(|path| {
+        path.rsplit('\\')
+            .next()
+            .is_some_and(|name| name.eq_ignore_ascii_case(file))
+    })
+}
+
+fn foreground_executable() -> Option<String> {
+    let mut process_id = 0;
+    // SAFETY: GetForegroundWindow takes no arguments, and a null or stale window
+    // leaves `process_id` at 0.
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &raw mut process_id) };
+    if process_id == 0 {
+        return None;
+    }
+    // SAFETY: opening a process by id touches no caller memory.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id) };
+    if process.is_null() {
+        return None;
+    }
+    let mut path = [0u16; 1024];
+    let mut length = u32::try_from(path.len()).ok()?;
+    // SAFETY: the buffer holds `length` characters, and the handle is open.
+    let read =
+        unsafe { QueryFullProcessImageNameW(process, 0, path.as_mut_ptr(), &raw mut length) };
+    // SAFETY: closes the handle opened above, once.
+    unsafe { CloseHandle(process) };
+    if read == 0 {
+        return None;
+    }
+    path.get(..usize::try_from(length).ok()?)
+        .map(String::from_utf16_lossy)
+}
+
+fn active_tool() -> ToolAnswer {
+    match registered_instance().and_then(|photoshop| current_tool(&photoshop)) {
+        Ok(tool) => ToolAnswer::Tool(tool),
+        Err(error) if is_refusal(&error) => ToolAnswer::Refused,
+        Err(_) => running_instance_tool(),
+    }
+}
+
+fn current_tool(photoshop: &IDispatch) -> Result<String> {
+    text_property(photoshop, "CurrentTool")
+}
+
+/// Photoshop answers this way to every question while text is being edited.
+fn is_refusal(error: &Error) -> bool {
+    [
+        RPC_E_CALL_REJECTED,
+        RPC_E_SERVERCALL_REJECTED,
+        RPC_E_SERVERCALL_RETRYLATER,
+    ]
+    .contains(&error.code().0)
+}
+
+fn registered_instance() -> Result<IDispatch> {
+    let mut object = None;
+    // SAFETY: the class id outlives the call, and `object` is writable.
+    unsafe {
+        let class = CLSIDFromProgID(w!("Photoshop.Application"))?;
+        GetActiveObject(&raw const class, None, &raw mut object)?;
+    }
+    object.ok_or_else(Error::empty)?.cast()
+}
+
+/// Photoshop 28 was reported to run under another class than the registered one
+/// (Adobe is investigating), so its object is searched for by name.
+fn running_instance_tool() -> ToolAnswer {
+    // One that refuses cannot give its name either. Photoshop is in front when
+    // this is asked, so if it is not among the others, it is taken for it.
+    let mut refused = false;
+    for object in running_objects().unwrap_or_default() {
+        let tool = text_property(&object, "Name").and_then(|name| {
+            name.starts_with("Adobe Photoshop")
+                .then(|| current_tool(&object))
+                .transpose()
+        });
+        match tool {
+            Ok(Some(tool)) => return ToolAnswer::Tool(tool),
+            Ok(None) => {}
+            Err(error) => refused |= is_refusal(&error),
+        }
+    }
+    if refused {
+        ToolAnswer::Refused
+    } else {
+        ToolAnswer::Unavailable
+    }
+}
+
+fn running_objects() -> Result<Vec<IDispatch>> {
+    let mut running = Vec::new();
+    // SAFETY: every interface is owned here and used on the thread that got it.
+    unsafe {
+        let table = GetRunningObjectTable(0)?;
+        let monikers = table.EnumRunning()?;
+        loop {
+            let mut moniker = [None];
+            if monikers.Next(&mut moniker, None).is_err() {
+                break;
+            }
+            let [Some(moniker)] = moniker else {
+                break;
+            };
+            running.extend(
+                table
+                    .GetObject(&moniker)
+                    .and_then(|object| object.cast::<IDispatch>()),
+            );
+        }
+    }
+    Ok(running)
+}
+
+fn text_property(object: &IDispatch, name: &str) -> Result<String> {
+    let name = HSTRING::from(name);
+    let names = PCWSTR(name.as_ptr());
+    let mut id = 0;
+    let arguments = DISPPARAMS::default();
+    let mut value = VARIANT::default();
+    // SAFETY: the name, the empty argument list and the two results outlive the
+    // calls that use them.
+    unsafe {
+        object.GetIDsOfNames(
+            &GUID::zeroed(),
+            &raw const names,
+            1,
+            LOCALE_USER_DEFAULT,
+            &raw mut id,
+        )?;
+        object.Invoke(
+            id,
+            &GUID::zeroed(),
+            LOCALE_USER_DEFAULT,
+            DISPATCH_PROPERTYGET,
+            &raw const arguments,
+            Some(&raw mut value),
+            None,
+            None,
+        )?;
+    }
+    BSTR::try_from(&value).map(|text| text.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoUninitialize};
+
+    use super::*;
+
+    /// Windows Script Host stands in for Photoshop: both answer to
+    /// `IDispatch`, and it ships with Windows.
+    #[test]
+    fn a_text_property_is_read_by_name_and_no_photoshop_is_found_here() {
+        // SAFETY: this test's thread enters and leaves its own apartment, and
+        // every interface is dropped in between.
+        unsafe {
+            CoInitializeEx(None, COINIT_MULTITHREADED)
+                .ok()
+                .expect("an apartment");
+            {
+                let class = CLSIDFromProgID(w!("WScript.Shell")).expect("the script host");
+                let shell: IDispatch =
+                    CoCreateInstance(&raw const class, None, CLSCTX_ALL).expect("a shell");
+                let directory = text_property(&shell, "CurrentDirectory").expect("a directory");
+                assert!(std::path::Path::new(&directory).is_dir(), "{directory}");
+                let missing = text_property(&shell, "CurrentTool").expect_err("no such property");
+                assert!(!is_refusal(&missing), "{missing}");
+            }
+            assert_eq!(active_tool(), ToolAnswer::Unavailable);
+            CoUninitialize();
+        }
+    }
+}

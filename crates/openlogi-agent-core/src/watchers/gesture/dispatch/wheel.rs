@@ -6,12 +6,14 @@
 //! binding or sensitivity discards progress and cooldown from the previous
 //! configuration.
 
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use openlogi_core::binding::{Action, ButtonId};
+use openlogi_core::binding::{Action, ButtonId, Effect};
 use openlogi_core::config::ThumbwheelSensitivity;
 use openlogi_core::scroll::ScrollDelta;
 use openlogi_hid::thumbwheel::WheelResolution;
+use openlogi_inject::StepTarget;
 
 /// Idle gap after which a partly accumulated discrete action or scroll dead
 /// zone is forgotten, so slow intermittent nudges do not eventually cross it.
@@ -29,15 +31,140 @@ const ACTION_COOLDOWN: Duration = Duration::from_millis(200);
 /// Bound synchronous action dispatch for one captured event.
 const MAX_REPEATS_PER_EVENT: i32 = 20;
 
+/// How far back a roll's speed is measured.
+const SPEED_WINDOW: Duration = Duration::from_millis(100);
+
+/// Rotation within [`SPEED_WINDOW`], in revolutions, from which a playhead
+/// takes long steps: 1.5 revolutions per second. Placing a cut by single frames
+/// stays well below it.
+const FAST_ROLL: f64 = 0.15;
+
+/// Rotation within [`SPEED_WINDOW`] below which it takes single frames again.
+/// Lower than [`FAST_ROLL`], so a roll near that speed does not switch to and
+/// fro.
+const SLOW_ROLL: f64 = 0.08;
+
+/// Increments per revolution of a wheel that does not report it, as on an MX
+/// Master 4.
+const USUAL_INCREMENTS: u16 = 120;
+
 /// Reversing the physical wheel must not cancel progress already earned in the
 /// other direction.
 #[derive(Default)]
 pub(super) struct WheelAccumulators {
     up: WheelDirection,
     down: WheelDirection,
+    undecided: Option<Undecided>,
+    roll: Roll,
+}
+
+/// The rotation of the last [`SPEED_WINDOW`], all in one direction.
+#[derive(Default)]
+struct Roll {
+    direction: Option<PhysicalDirection>,
+    reports: VecDeque<(Instant, i32)>,
+    fast: bool,
+}
+
+impl Roll {
+    fn is_fast(&mut self, rotation: WheelRotation, per_revolution: u16, now: Instant) -> bool {
+        if self.direction != Some(rotation.direction) {
+            *self = Self {
+                direction: Some(rotation.direction),
+                ..Self::default()
+            };
+        }
+        self.reports
+            .retain(|(at, _)| now.saturating_duration_since(*at) < SPEED_WINDOW);
+        self.reports.push_back((now, rotation.magnitude));
+        let increments: f64 = self
+            .reports
+            .iter()
+            .map(|(_, magnitude)| f64::from(*magnitude))
+            .sum();
+        let limit = if self.fast { SLOW_ROLL } else { FAST_ROLL };
+        self.fast = increments >= limit * f64::from(per_revolution);
+        self.fast
+    }
+}
+
+/// Rotation that arrived before it was known what it should do.
+struct Undecided {
+    direction: PhysicalDirection,
+    magnitude: i32,
+    last_event: Instant,
 }
 
 impl WheelAccumulators {
+    /// What an action with a scroll fallback does now, and the rotation it
+    /// does it with: its own step while there is something to step, or the
+    /// scrolling that stands in for it. `None` while that is not known yet; the
+    /// rotation is then added to the next one.
+    ///
+    /// `target` is only consulted for such an action. Any other passes through.
+    pub(super) fn settle(
+        &mut self,
+        rotation: WheelRotation,
+        action: &Action,
+        target: impl FnOnce(&Action) -> StepTarget,
+        now: Instant,
+    ) -> Option<(WheelRotation, Action)> {
+        let held = self.undecided.take();
+        let Some(scroll) = action.effect().scroll_fallback() else {
+            return Some((rotation, action.clone()));
+        };
+        let held = held
+            .filter(|held| {
+                held.direction == rotation.direction
+                    && now.saturating_duration_since(held.last_event) <= ACTION_DECAY
+            })
+            .map_or(0, |held| held.magnitude);
+        let rotation = WheelRotation {
+            magnitude: rotation.magnitude.saturating_add(held),
+            ..rotation
+        };
+        match target(action) {
+            StepTarget::Present => Some((rotation, action.clone())),
+            StepTarget::Absent => Some((rotation, scroll.action())),
+            StepTarget::Pending => {
+                self.undecided = Some(Undecided {
+                    direction: rotation.direction,
+                    magnitude: rotation.magnitude,
+                    last_event: now,
+                });
+                None
+            }
+        }
+    }
+
+    /// The action each step of `action` performs at the speed the wheel turns
+    /// now. A playhead goes by single frames, and by longer steps in a fast
+    /// roll, which keeps the app from falling behind a long run of frames.
+    ///
+    /// It has to see every rotation, also one too small to fire.
+    pub(super) fn stride(
+        &mut self,
+        rotation: WheelRotation,
+        action: &Action,
+        resolution: WheelResolution,
+        now: Instant,
+    ) -> Action {
+        let Effect::Playhead(step) = action.effect() else {
+            self.roll = Roll::default();
+            return action.clone();
+        };
+        let per_revolution = if resolution.diverted_res == 0 {
+            USUAL_INCREMENTS
+        } else {
+            resolution.diverted_res
+        };
+        if self.roll.is_fast(rotation, per_revolution, now) {
+            Action::CustomShortcut(step.long_key())
+        } else {
+            action.clone()
+        }
+    }
+
     pub(super) fn advance(
         &mut self,
         rotation: WheelRotation,
@@ -167,7 +294,7 @@ impl WheelDirection {
             action: action.clone(),
             sensitivity,
         };
-        let threshold = next_binding.sensitivity.action_threshold();
+        let threshold = action_threshold(action, sensitivity);
         let (output, progress) = if is_repeatable(action) {
             let (mut increments, last_event) = match std::mem::take(&mut self.state) {
                 WheelState::Action {
@@ -273,7 +400,26 @@ fn advance_non_repeatable(
 }
 
 fn is_repeatable(action: &Action) -> bool {
-    matches!(action, Action::VolumeUp | Action::VolumeDown)
+    matches!(action, Action::VolumeUp | Action::VolumeDown) || is_fine_step(action)
+}
+
+fn is_fine_step(action: &Action) -> bool {
+    matches!(
+        action.effect(),
+        Effect::Value(_) | Effect::Caret(_) | Effect::ValueOrScroll(..) | Effect::Playhead(_)
+    )
+}
+
+/// A value is dialled in, and a line of text or a clip's frames crossed, over
+/// dozens of steps, so each takes half the rotation of any other action. At the default sensitivity
+/// that is about one native ratchet of an MX Master 4.
+fn action_threshold(action: &Action, sensitivity: ThumbwheelSensitivity) -> i32 {
+    let threshold = sensitivity.action_threshold();
+    if is_fine_step(action) {
+        (threshold / 2).max(1)
+    } else {
+        threshold
+    }
 }
 
 #[derive(Default)]
