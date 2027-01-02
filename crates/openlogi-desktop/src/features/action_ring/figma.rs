@@ -110,6 +110,7 @@ const DEV_MODE: Function = function("figma.dev_mode", "Shift+D", ActionRingIcon:
 const GROUPS: &[Group] = &[
     Group {
         title_key: "figma.layout",
+        description_key: None,
         functions: &[
             AUTO_LAYOUT,
             function(
@@ -128,6 +129,7 @@ const GROUPS: &[Group] = &[
     },
     Group {
         title_key: "figma.align",
+        description_key: None,
         functions: &[
             ALIGN_LEFT,
             ALIGN_HORIZONTAL_CENTERS,
@@ -142,6 +144,7 @@ const GROUPS: &[Group] = &[
     },
     Group {
         title_key: "figma.components",
+        description_key: None,
         functions: &[
             CREATE_COMPONENT,
             function(
@@ -162,6 +165,7 @@ const GROUPS: &[Group] = &[
     },
     Group {
         title_key: "figma.view",
+        description_key: None,
         functions: &[
             ACTIONS_MENU,
             ZOOM_TO_FIT,
@@ -178,6 +182,7 @@ const GROUPS: &[Group] = &[
     },
     Group {
         title_key: "figma.tools",
+        description_key: None,
         functions: &[
             function("figma.move_tool", "V", ActionRingIcon::Pointer),
             function("figma.scale_tool", "K", ActionRingIcon::Transform),

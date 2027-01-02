@@ -1525,3 +1525,11 @@ fn function_key_repeats_and_release_follow_the_first_down() {
         }
     }
 }
+
+#[test]
+fn a_native_wheel_turned_away_from_the_user_raises_a_slider() {
+    assert_eq!(slider_steps(ScrollDelta::wheel_ticks(0.0, 1.0)), Some(1.0));
+    assert_eq!(slider_steps(ScrollDelta::wheel_ticks(0.5, 0.0)), Some(-0.5));
+    assert_eq!(slider_steps(ScrollDelta::wheel_ticks(0.0, 0.0)), None);
+    assert_eq!(slider_steps(ScrollDelta::pixels(0.0, 4.0)), None);
+}

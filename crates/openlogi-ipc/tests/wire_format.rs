@@ -58,14 +58,14 @@ use openlogi_core::hid::{
 };
 use openlogi_ipc::{
     ActionRingCommandError, ActionRingInvocation, ActionRingPresentation, ActionRingSessionId,
-    AgentRequest, AgentResponse, AgentSnapshot, AgentStatus, BacklightObservation, ChosenLight,
-    ClientKind, ConfigReloadError, FlowEdgeOff, FlowIdentity, FlowLinkState, FlowPairTarget,
-    FlowPairingCommandError, FlowPairingFailure, FlowPairingPeer, FlowPairingPhase, FlowPeerStatus,
-    FlowPlatform, FlowStatus, ForegroundApps, FoundDevice, Identity, InventoryHealth,
-    LockKeyChange, LockKeyObservation, MonitorEvent, Notice, NoticeKind, NoticeObservation,
-    Observation, ObservedLight, PROTOCOL_VERSION, PairingCommandError, PairingFailure,
-    PairingPhase, PairingUpdate, RingObservation, SavedConfig, SavedConfigVerdict, SecureInput,
-    VirtualKeyboardStatus,
+    ActionRingValue, AgentRequest, AgentResponse, AgentSnapshot, AgentStatus, BacklightObservation,
+    ChosenLight, ClientKind, ConfigReloadError, FlowEdgeOff, FlowIdentity, FlowLinkState,
+    FlowPairTarget, FlowPairingCommandError, FlowPairingFailure, FlowPairingPeer, FlowPairingPhase,
+    FlowPeerStatus, FlowPlatform, FlowStatus, ForegroundApps, FoundDevice, Identity,
+    InventoryHealth, LockKeyChange, LockKeyObservation, MonitorEvent, Notice, NoticeKind,
+    NoticeObservation, Observation, ObservedLight, PROTOCOL_VERSION, PairingCommandError,
+    PairingFailure, PairingPhase, PairingUpdate, RingObservation, SavedConfig, SavedConfigVerdict,
+    SecureInput, VirtualKeyboardStatus,
 };
 use succession::{Compat, Run};
 
@@ -597,9 +597,22 @@ fn action_ring_types() {
             )]),
             language: Some("fr".to_string()),
             size: ActionRingSize::Large,
+            value: None,
         },
-        // The folder's contents follow its icon; after the locale comes the size.
-        "2a01000343757400070101020255700007000102667202",
+        // The folder's contents follow its icon; after the locale come the size
+        // and no slider value.
+        "2a0100034375740007010102025570000700010266720200",
+    );
+    assert_wire(
+        &ActionRingValue {
+            position: ActionRingPosition {
+                folder: Some(ActionRingSlot::Right),
+                slot: ActionRingSlot::Left,
+            },
+            text: "+7".to_string(),
+            level: 53,
+        },
+        "010206022b3735",
     );
     // The literal flag is one byte between label and icon, and a folder's
     // contents follow the icon.
@@ -1607,6 +1620,19 @@ fn audio_output_actions() {
     }])
     .expect("one device is enough");
     assert_wire(&Action::SwitchAudioOutput(outputs), "590101610162");
+}
+
+fn ring_sliders() {
+    use openlogi_core::binding::PhotoshopAdjustment;
+    assert_wire(&ActionRingIcon::Thermometer, "61");
+    assert_wire(
+        &Action::AdjustPhotoshop(PhotoshopAdjustment::Exposure),
+        "5a00",
+    );
+    assert_wire(
+        &Action::AdjustPhotoshop(PhotoshopAdjustment::LayerFill),
+        "5a0f",
+    );
 }
 
 /// Raw device values as varints, all of them past one byte.

@@ -119,6 +119,7 @@ const NEXT_PHOTO: Function = function("lightroom.next_photo", "Right", ActionRin
 const CLASSIC_GROUPS: &[Group] = &[
     Group {
         title_key: "lightroom.editing",
+        description_key: None,
         functions: &[
             BEFORE_AFTER,
             AUTO_TONE,
@@ -148,6 +149,7 @@ const CLASSIC_GROUPS: &[Group] = &[
     },
     Group {
         title_key: "lightroom.masks",
+        description_key: None,
         functions: &[
             MASKING_PANEL,
             BRUSH,
@@ -160,12 +162,14 @@ const CLASSIC_GROUPS: &[Group] = &[
     },
     Group {
         title_key: "lightroom.rating",
+        description_key: None,
         functions: &[
             PICK, REJECT, UNFLAG, STARS[0], STARS[1], STARS[2], STARS[3], STARS[4],
         ],
     },
     Group {
         title_key: "lightroom.view",
+        description_key: None,
         functions: &[
             GRID,
             function("lightroom.single_photo", "E", ActionRingIcon::Monitor),
@@ -192,6 +196,7 @@ const CLOUD_PICK: Function = function("lightroom.pick", "Z", PICK_ICON);
 const CLOUD_GROUPS: &[Group] = &[
     Group {
         title_key: "lightroom.editing",
+        description_key: None,
         functions: &[
             CLOUD_AUTO_TONE,
             CLOUD_CROP,
@@ -204,16 +209,19 @@ const CLOUD_GROUPS: &[Group] = &[
     },
     Group {
         title_key: "lightroom.masks",
+        description_key: None,
         functions: &[CLOUD_BRUSH, CLOUD_LINEAR, CLOUD_RADIAL, OVERLAY],
     },
     Group {
         title_key: "lightroom.rating",
+        description_key: None,
         functions: &[
             CLOUD_PICK, REJECT, UNFLAG, STARS[0], STARS[1], STARS[2], STARS[3], STARS[4],
         ],
     },
     Group {
         title_key: "lightroom.view",
+        description_key: None,
         functions: &[
             GRID,
             function("lightroom.single_photo", "D", ActionRingIcon::Monitor),

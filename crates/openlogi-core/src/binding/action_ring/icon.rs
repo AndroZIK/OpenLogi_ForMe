@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::super::Action;
+use super::super::{Action, PhotoshopAdjustment};
 
 /// Variant names are persisted in TOML and declaration order is part of the
 /// agent IPC wire format, so variants are append-only.
@@ -198,6 +198,10 @@ pub enum ActionRingIcon {
     Ruler,
     /// Headphones glyph.
     Headphones,
+    /// Sun glyph.
+    Sun,
+    /// Thermometer glyph.
+    Thermometer,
 }
 
 impl ActionRingIcon {
@@ -303,6 +307,8 @@ impl ActionRingIcon {
             Self::ZoomIn => "action-icons/zoom-in.svg",
             Self::Ruler => "action-icons/ruler.svg",
             Self::Headphones => "action-icons/headphones.svg",
+            Self::Sun => "action-icons/sun.svg",
+            Self::Thermometer => "action-icons/thermometer.svg",
         }
     }
 
@@ -407,6 +413,30 @@ impl ActionRingIcon {
             Self::ZoomIn => "photoshop.actual_size",
             Self::Ruler => "photoshop.rulers",
             Self::Headphones => "action_ring.headphones",
+            Self::Sun => "adjustments.brightness",
+            Self::Thermometer => "adjustments.temperature",
+        }
+    }
+}
+
+impl ActionRingIcon {
+    /// The icon a Photoshop slider has unless the user picks another.
+    #[must_use]
+    pub const fn for_adjustment(adjustment: PhotoshopAdjustment) -> Self {
+        match adjustment {
+            PhotoshopAdjustment::Exposure => Self::Aperture,
+            PhotoshopAdjustment::Offset | PhotoshopAdjustment::Lightness => Self::Levels,
+            PhotoshopAdjustment::Gamma => Self::Curves,
+            PhotoshopAdjustment::Brightness => Self::Sun,
+            PhotoshopAdjustment::Contrast => Self::Contrast,
+            PhotoshopAdjustment::Vibrance | PhotoshopAdjustment::Saturation => Self::Droplet,
+            PhotoshopAdjustment::Temperature => Self::Thermometer,
+            PhotoshopAdjustment::Tint
+            | PhotoshopAdjustment::CyanRed
+            | PhotoshopAdjustment::MagentaGreen
+            | PhotoshopAdjustment::YellowBlue => Self::Sliders,
+            PhotoshopAdjustment::Hue => Self::Palette,
+            PhotoshopAdjustment::LayerOpacity | PhotoshopAdjustment::LayerFill => Self::Layers,
         }
     }
 }
@@ -432,6 +462,7 @@ macro_rules! derive_action_icon {
                     Action::OpenApplication(_) => Self::Applications,
                     Action::RunIllustratorCommand(_) => Self::Pen,
                     Action::SwitchAudioOutput(_) => Self::Headphones,
+                    Action::AdjustPhotoshop(adjustment) => Self::for_adjustment(*adjustment),
                 }
             }
         }

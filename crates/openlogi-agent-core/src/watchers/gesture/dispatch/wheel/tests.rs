@@ -846,3 +846,13 @@ fn zooming_repeats_for_as_long_as_the_wheel_turns() {
         }
     }
 }
+
+#[test]
+fn a_slider_takes_as_much_rotation_as_a_bound_value() {
+    let sensitivity = ThumbwheelSensitivity::default();
+    let step = i16::try_from(action_threshold(&Action::IncreaseValue, sensitivity)).unwrap();
+    for (increments, steps) in [(step, 1.0), (-2 * step, -2.0)] {
+        let rotation = WheelRotation::from_increments(increments).unwrap();
+        assert!((rotation.slider_steps(sensitivity) - steps).abs() < 1e-9);
+    }
+}

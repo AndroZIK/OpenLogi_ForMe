@@ -39,15 +39,16 @@ pub use succession::Identity;
 /// ones.
 ///
 /// v50: `ActionRingIcon` gained the image-editing glyphs, `Move` to `Ruler`,
-/// then `Headphones`,
+/// then `Headphones`, `Sun`, and `Thermometer`,
 /// and `Action` gained `IncreaseValue`, `DecreaseValue`,
 /// `TextCursorLeft`, `TextCursorRight`, `IncreaseBrushOrScrollLeft` to
 /// `DecreaseBrushOrScrollLeft`, `PlayheadBack`,
 /// `PlayheadForward`, `ApplyColorSpaceTransform`,
 /// `IncreaseSlider`, `DecreaseSlider`, `TabLeft`, `TabRight`,
-/// `RunIllustratorCommand`, `ZoomIn`, `ZoomOut`, `NextAudioOutput`, and
-/// `SwitchAudioOutput`.
-///      `ActionRingPresentation` gained `folder`, and `action_ring_hover` and
+/// `RunIllustratorCommand`, `ZoomIn`, `ZoomOut`, `NextAudioOutput`,
+/// `SwitchAudioOutput`, and `AdjustPhotoshop`.
+///      `ActionRingPresentation` gained `folder`, `ActionRingInvocation` gained
+///      `value`, and `action_ring_hover` and
 ///      `action_ring_activate` take an `ActionRingPosition`.
 ///      `KeyCombo` accepts the key usages of F21 to F24 (`0x70` to `0x73`).
 pub const PROTOCOL_VERSION: u32 = 50;
@@ -666,6 +667,19 @@ pub struct ActionRingInvocation {
     pub language: Option<String>,
     /// How large the overlay draws this ring.
     pub size: ActionRingSize,
+    /// The value of the slider under the pointer. It changes within a session.
+    pub value: Option<ActionRingValue>,
+}
+
+/// The value of one slider on the ring.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionRingValue {
+    /// Where the slider sits.
+    pub position: ActionRingPosition,
+    /// The value as it is written, which is the same in every language.
+    pub text: String,
+    /// How far the slider is filled, from 0 to 100.
+    pub level: u8,
 }
 
 /// Its own cell rather than a field of [`AgentSnapshot`]: the overlay is a

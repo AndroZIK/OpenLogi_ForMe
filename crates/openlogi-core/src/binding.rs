@@ -11,6 +11,7 @@
 
 mod action;
 mod action_ring;
+mod adjustment;
 mod application_target;
 mod audio_output;
 mod button;
@@ -36,6 +37,7 @@ pub use action_ring::{
     ActionRingLayout, ActionRingPosition, ActionRingSize, ActionRingSlot, RingAction,
     RingActionError,
 };
+pub use adjustment::{AdjustmentScale, PhotoshopAdjustment, RingSlider};
 pub use application_target::{ApplicationTarget, ApplicationTargetError};
 pub use audio_output::{AudioOutput, AudioOutputs, AudioOutputsError};
 pub use button::{ButtonId, GridKey, GridSlot, KeypadPage, ParseButtonIdError};

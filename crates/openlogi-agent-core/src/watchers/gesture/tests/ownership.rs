@@ -41,6 +41,7 @@ impl Manager {
             actions.dispatcher(),
             scroll.input(),
             Arc::default(),
+            Arc::default(),
         ));
         let (events, event_rx) = mpsc::unbounded_channel();
         Self {

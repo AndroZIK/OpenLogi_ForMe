@@ -15,10 +15,10 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Subscription, Task, Window, WindowHandle, WindowId,
     WindowOptions, div, point, prelude::FluentBuilder as _, px,
 };
-#[cfg(test)]
-use openlogi_core::binding::ActionRingPosition;
-use openlogi_core::binding::{Action, ActionRingSlot};
-use openlogi_ipc::{ActionRingInvocation, ActionRingPresentation, ActionRingSessionId};
+use openlogi_core::binding::{Action, ActionRingPosition, ActionRingSlot};
+use openlogi_ipc::{
+    ActionRingInvocation, ActionRingPresentation, ActionRingSessionId, ActionRingValue,
+};
 use tokio::sync::mpsc;
 
 use crate::ipc::OverlayCommand;
@@ -193,6 +193,14 @@ impl ActiveRing {
             .is_some_and(|shown| shown.folder.is_none())
     }
 
+    /// The value of a slider shows while the pointer is on it. The agent hears later
+    /// than this view that the pointer has left.
+    fn value_at(&self, target: Target) -> Option<&ActionRingValue> {
+        self.invocation.value.as_ref().filter(|value| {
+            self.hovered == Some(target) && value.position == ActionRingPosition::from(target)
+        })
+    }
+
     fn slots(&self, now: Instant) -> Vec<Div> {
         let geometry = self.geometry();
         let presence = self.motion.presence(now).slots;
@@ -215,6 +223,7 @@ impl ActiveRing {
                         highlight: self.motion.highlight(target, now),
                         presence,
                         scale: 1.0,
+                        value: self.value_at(target),
                     },
                 )
             })
@@ -260,6 +269,7 @@ impl ActiveRing {
                         highlight: self.motion.highlight(item, now),
                         presence: out * presence,
                         scale: 0.5f32.mul_add(out, 0.5),
+                        value: self.value_at(item),
                     },
                 ))
             })

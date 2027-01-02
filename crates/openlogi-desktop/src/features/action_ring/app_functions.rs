@@ -14,7 +14,7 @@ use gpui_kit::component::{Icon, Selectable as _, button::Button, v_flex};
 use openlogi_core::app::{AppAliases, AppProfileKey};
 use openlogi_core::binding::{
     Action, ActionRingEntry, ActionRingFolder, ActionRingIcon, ActionRingItem, ActionRingPosition,
-    ActionRingSlot, ButtonId, IllustratorCommand, KeyCombo, RingAction,
+    ActionRingSlot, ButtonId, IllustratorCommand, KeyCombo, PhotoshopAdjustment, RingAction,
 };
 use openlogi_core::config::AppControls;
 
@@ -61,7 +61,7 @@ pub(crate) struct AppFunctions {
 
 /// One function.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Function {
+pub(crate) struct Function {
     pub(super) name_key: &'static str,
     pub(super) command: Command,
     pub(super) icon: ActionRingIcon,
@@ -76,11 +76,25 @@ pub(super) enum Command {
     ColorSpaceTransform,
     /// [`Action::RunIllustratorCommand`].
     Illustrator(IllustratorCommand),
+    /// [`Action::AdjustPhotoshop`].
+    Adjust(PhotoshopAdjustment),
 }
 
 pub(super) struct Group {
     pub(super) title_key: &'static str,
+    /// What these functions need explained.
+    pub(super) description_key: Option<&'static str>,
     pub(super) functions: &'static [Function],
+}
+
+impl Group {
+    pub(super) const fn new(title_key: &'static str, functions: &'static [Function]) -> Self {
+        Self {
+            title_key,
+            description_key: None,
+            functions,
+        }
+    }
 }
 
 pub(super) const fn function(
@@ -161,9 +175,12 @@ impl AppFunctions {
     /// The function `entry` was filled from. A shortcut someone typed or named
     /// themselves is not one, even when it is the same chord.
     pub(super) fn function_of(&self, entry: &ActionRingEntry) -> Option<Function> {
-        let label = entry.custom_label()?;
         self.functions()
-            .find(|function| &function.action() == entry.action() && function.is_named(label))
+            .filter(|function| &function.action() == entry.action())
+            .find(|function| match entry.custom_label() {
+                Some(label) => function.is_named(label),
+                None => matches!(function.command, Command::Adjust(_)),
+            })
     }
 
     /// Every function, for the slot editor of the application's profile. The
@@ -195,18 +212,23 @@ impl AppFunctions {
                         .label(rust_i18n::t!(self.use_starter_set_key).into_owned())
                         .on_click(move |_, _, cx| {
                             on_picked(cx);
-                            AppState::apply(cx, |state| {
-                                state.commit_action_ring_items(starter_set())
-                            });
+                            AppState::apply(cx, |state| state.fill_action_ring(starter_set()));
                         }),
                 ),
             );
         }
-        for group in self.groups {
+        for group in self
+            .groups
+            .iter()
+            .filter(|group| !group.functions.is_empty())
+        {
             library = library.child(editor_section(
                 rust_i18n::t!(group.title_key).into_owned(),
                 pal,
             ));
+            if let Some(key) = group.description_key {
+                library = library.child(hint(rust_i18n::t!(key).into_owned().into(), pal));
+            }
             for &function in group.functions {
                 let name = function.name();
                 let on_picked = on_picked.clone();
@@ -252,6 +274,7 @@ impl Function {
             }
             Command::ColorSpaceTransform => Action::ApplyColorSpaceTransform,
             Command::Illustrator(command) => Action::RunIllustratorCommand(command),
+            Command::Adjust(adjustment) => Action::AdjustPhotoshop(adjustment),
         }
     }
 
@@ -259,12 +282,14 @@ impl Function {
         clippy::expect_used,
         reason = "a custom shortcut is neither empty nor the ring's own trigger"
     )]
-    pub(super) fn entry(self) -> ActionRingEntry {
-        ActionRingEntry::presented(
-            RingAction::new(self.action()).expect("a shortcut is a ring action"),
-            Some(self.icon),
-            Some(self.name()),
-        )
+    pub(crate) fn entry(self) -> ActionRingEntry {
+        let action = RingAction::new(self.action()).expect("a shortcut is a ring action");
+        if matches!(self.command, Command::Adjust(_)) {
+            // It has a name and an icon of its own, and the name follows the
+            // language.
+            return ActionRingEntry::new(action);
+        }
+        ActionRingEntry::presented(action, Some(self.icon), Some(self.name()))
     }
 
     /// The name is stored in the language it was picked in, so every catalog

@@ -25,7 +25,7 @@ impl AppState {
         app: &AppFunctions,
         profile: &AppProfileKey,
     ) -> StateEvents {
-        let later = later_change(app);
+        let later = later_changes(app);
         let keys: Vec<ConfigKey> = self
             .devices
             .records
@@ -39,7 +39,7 @@ impl AppState {
             .filter(|key| {
                 let added = &self.config.device(key).app_controls_added;
                 !added.contains(&app.marker)
-                    || later.is_some_and(|(marker, _)| !added.contains(&marker))
+                    || later.iter().any(|(marker, _)| !added.contains(marker))
             })
             .cloned()
             .collect();
@@ -54,10 +54,10 @@ impl AppState {
                     if device.app_controls_added.insert(app.marker) {
                         add_controls(device, app, profile, &aliases);
                     }
-                    if let Some((marker, update)) = later
-                        && device.app_controls_added.insert(marker)
-                    {
-                        update(device, &aliases);
+                    for (marker, update) in later {
+                        if device.app_controls_added.insert(*marker) {
+                            update(device, &aliases);
+                        }
                     }
                 });
             }
@@ -72,19 +72,25 @@ impl AppState {
     }
 }
 
-type LaterChange = (AppControls, fn(&mut DeviceConfig, &AppAliases));
+type Update = fn(&mut DeviceConfig, &AppAliases);
 
-/// What was changed about the controls after the first mice had been set up, and
-/// the marker of a mouse that has the change. `None` where nothing was.
-fn later_change(app: &AppFunctions) -> Option<LaterChange> {
+/// What was changed about the controls after the first mice had been set up, in
+/// order, each with the marker of a mouse that has the change.
+const fn later_changes(app: &AppFunctions) -> &'static [(AppControls, Update)] {
     match app.marker {
-        AppControls::Photoshop | AppControls::PhotoshopWheelScroll => {
-            Some((AppControls::PhotoshopWheelScroll, replace_zooming_wheel))
-        }
-        AppControls::Resolve | AppControls::ResolveColorSpace => Some((
+        AppControls::Photoshop
+        | AppControls::PhotoshopWheelScroll
+        | AppControls::PhotoshopAdjustments => &[
+            (AppControls::PhotoshopWheelScroll, replace_zooming_wheel),
+            (
+                AppControls::PhotoshopAdjustments,
+                photoshop::add_adjustments,
+            ),
+        ],
+        AppControls::Resolve | AppControls::ResolveColorSpace => &[(
             AppControls::ResolveColorSpace,
             resolve::update_first_controls,
-        )),
+        )],
         AppControls::LightroomClassic
         | AppControls::Lightroom
         | AppControls::Browser
@@ -92,7 +98,7 @@ fn later_change(app: &AppFunctions) -> Option<LaterChange> {
         | AppControls::Illustrator
         | AppControls::Figma
         // Added by `add_games_profiles`, not as an application.
-        | AppControls::Games => None,
+        | AppControls::Games => &[],
     }
 }
 

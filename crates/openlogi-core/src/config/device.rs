@@ -220,6 +220,9 @@ pub enum AppControls {
     Figma,
     /// Every game: [`AppProfileKey::games`].
     Games,
+    /// The folder of sliders on the Actions Ring, in place of the Curves that
+    /// [`Self::Photoshop`] first stood for.
+    PhotoshopAdjustments,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

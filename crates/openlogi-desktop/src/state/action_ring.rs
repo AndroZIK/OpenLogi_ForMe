@@ -119,15 +119,12 @@ impl AppState {
         })
     }
 
-    /// Fill slots of the open layout with complete items, replacing what they
-    /// held. One call is one save.
-    pub fn commit_action_ring_items(
+    /// Put a ready-made set on the ring of the open profile.
+    pub fn fill_action_ring(
         &mut self,
         items: impl IntoIterator<Item = (ActionRingSlot, ActionRingItem)>,
     ) -> StateEvents {
-        self.edit_action_ring_layout("Actions Ring slots", |layout| {
-            layout.slots.extend(items);
-        })
+        self.edit_action_ring_layout("Actions Ring slots", |layout| layout.slots.extend(items))
     }
 
     /// Whether the open layout has been saved, rather than standing in for a

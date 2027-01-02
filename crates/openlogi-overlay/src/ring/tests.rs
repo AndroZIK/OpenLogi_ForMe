@@ -159,6 +159,7 @@ fn sized_invocation(size: ActionRingSize) -> ActionRingInvocation {
         slots: [(ActionRingSlot::Top, action("Copy"))].into(),
         language: None,
         size,
+        value: None,
     }
 }
 
@@ -785,4 +786,48 @@ fn reusable_ring_window_resets_hover_hands_off_session_and_retitles(cx: &mut Tes
     let _ = sent.try_recv().unwrap_err();
 
     rust_i18n::set_locale("en");
+}
+
+#[gpui::test]
+fn a_slider_shows_its_value_only_while_the_pointer_is_on_it(cx: &mut TestAppContext) {
+    let live = Arc::new(ClickAwaySession::new());
+    let (commands, _sent) = mpsc::unbounded_channel();
+    let pointer = cx.new(|_| RingPointer::default());
+    let ring = cx.add_window(move |window, cx| {
+        RingView::new(
+            invocation(),
+            commands,
+            &live,
+            Placement::Window,
+            pointer,
+            window,
+            cx,
+        )
+    });
+    let geometry = Geometry::of(&invocation());
+    let centre = geometry.window / 2.0;
+    let mut ring_cx = VisualTestContext::from_window(ring.into(), cx);
+    let top = point(px(centre), px(centre - geometry.radius));
+    ring_cx.simulate_mouse_move(top, None, Modifiers::default());
+
+    let turned = ActionRingInvocation {
+        value: Some(ActionRingValue {
+            position: ActionRingSlot::Top.into(),
+            text: "+0.35".to_string(),
+            level: 53,
+        }),
+        ..invocation()
+    };
+    assert!(TestAppContext::update(&ring_cx, |cx| refresh(cx, &turned)));
+    let shown = |cx: &VisualTestContext| {
+        ring.read_with(cx, |view, _| match &view.state {
+            RingState::Active(active) => active.value_at(ActionRingSlot::Top.into()).cloned(),
+            _ => panic!("the ring stays open"),
+        })
+        .unwrap()
+    };
+    assert_eq!(shown(&ring_cx), turned.value);
+
+    ring_cx.simulate_mouse_move(point(px(centre), px(centre)), None, Modifiers::default());
+    assert_eq!(shown(&ring_cx), None);
 }

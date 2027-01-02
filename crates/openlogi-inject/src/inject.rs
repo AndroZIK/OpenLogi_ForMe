@@ -19,6 +19,7 @@ use openlogi_core::binding::KeyboardUsage;
 use openlogi_core::binding::Modifiers;
 use openlogi_core::binding::{
     Action, AudioOutput, BareModifiers, Effect, HeldKeys, KeyCombo, MouseButton,
+    PhotoshopAdjustment,
 };
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use openlogi_core::binding::{Script, WorkflowStep};
@@ -42,6 +43,8 @@ mod illustrator;
 mod node_effect;
 #[cfg(any(target_os = "windows", test))]
 mod photoshop;
+#[cfg(any(target_os = "windows", test))]
+mod photoshop_slider;
 #[cfg(any(target_os = "windows", test))]
 mod question;
 #[cfg(any(target_os = "windows", test))]
@@ -114,6 +117,58 @@ pub fn step_target(action: &Action) -> StepTarget {
         #[cfg(not(target_os = "windows"))]
         Effect::Caret(_) => StepTarget::Absent,
         _ => StepTarget::Present,
+    }
+}
+
+/// One turn of a slider for one of Photoshop's values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SliderTurn {
+    /// The value to change.
+    pub adjustment: PhotoshopAdjustment,
+    /// How many steps, or 0 to only read the value.
+    pub steps: i32,
+    /// This goes on with the turn before, which Photoshop then keeps as one step
+    /// of its history.
+    pub continues: bool,
+}
+
+/// Turns Photoshop's values, on the thread it was made on.
+pub struct PhotoshopSliders {
+    #[cfg(target_os = "windows")]
+    photoshop: windows::SliderConnection,
+    /// Photoshop's automation interface belongs to the thread that opened it.
+    _thread: std::marker::PhantomData<*const ()>,
+}
+
+impl PhotoshopSliders {
+    /// Whether this system lets other programs turn Photoshop's values.
+    pub const AVAILABLE: bool = cfg!(target_os = "windows");
+
+    /// Photoshop need not run yet.
+    #[must_use]
+    #[expect(
+        clippy::new_without_default,
+        reason = "it ties the value to a thread, which a default should not do in passing"
+    )]
+    pub fn new() -> Self {
+        Self {
+            #[cfg(target_os = "windows")]
+            photoshop: windows::SliderConnection::new(),
+            _thread: std::marker::PhantomData,
+        }
+    }
+
+    /// Waits until Photoshop has done it. Returns the value it now has, in
+    /// hundredths, or `None` when Photoshop changed nothing: none is running, it
+    /// has no document open, or it is busy with a dialog.
+    pub fn turn(&mut self, turn: SliderTurn) -> Option<i32> {
+        #[cfg(target_os = "windows")]
+        return self.photoshop.turn(turn);
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = turn;
+            None
+        }
     }
 }
 

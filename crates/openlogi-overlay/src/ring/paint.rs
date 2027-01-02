@@ -5,8 +5,11 @@ use gpui::{
     BoxShadow, Div, Hsla, IntoElement, ParentElement, PathBuilder, Pixels, Point, Rgba,
     SharedString, Styled, canvas, div, point, prelude::FluentBuilder as _, px, svg,
 };
+use openlogi_ipc::ActionRingValue;
 use openlogi_ui::action_icons::RING_CANCEL_ICON;
 use openlogi_ui::color::{neutral, ring_accent};
+
+use crate::slider;
 
 use super::layout::{
     Geometry, Grow, LABEL_LINE_HEIGHT, LABEL_LINES, LABEL_MAX_HEIGHT, LABEL_PADDING_Y, LabelPlace,
@@ -58,7 +61,7 @@ fn disc(geometry: Geometry, (x, y): (f32, f32), size: f32) -> Div {
         .rounded_full()
 }
 
-pub(super) struct Bubble {
+pub(super) struct Bubble<'a> {
     pub(super) at: (f32, f32),
     pub(super) icon: SharedString,
     /// From idle at `0.0` to aimed at at `1.0`.
@@ -66,12 +69,15 @@ pub(super) struct Bubble {
     /// From not there at `0.0` to fully drawn at `1.0`.
     pub(super) presence: f32,
     pub(super) scale: f32,
+    /// Drawn in place of the icon.
+    pub(super) value: Option<&'a ActionRingValue>,
 }
 
-pub(super) fn bubble(geometry: Geometry, bubble: Bubble) -> Div {
+pub(super) fn bubble(geometry: Geometry, bubble: Bubble<'_>) -> Div {
+    let size = geometry.slot * bubble.scale;
     let fill = mix(BUBBLE, ring_accent(), bubble.highlight);
     let glyph = mix(GLYPH, SELECTED_GLYPH, bubble.highlight);
-    disc(geometry, bubble.at, geometry.slot * bubble.scale)
+    disc(geometry, bubble.at, size)
         .bg(fill.opacity(bubble.presence))
         .shadow(vec![BoxShadow {
             color: SHADOW.opacity(bubble.presence),
@@ -80,13 +86,16 @@ pub(super) fn bubble(geometry: Geometry, bubble: Bubble) -> Div {
             spread_radius: px(0.0),
             inset: false,
         }])
-        .child(
-            svg()
-                .path(bubble.icon)
-                .size(px(geometry.glyph))
-                .flex_none()
-                .text_color(glyph.opacity(bubble.presence)),
-        )
+        .map(|disc| match bubble.value {
+            Some(value) => disc.child(slider::face(value, size)),
+            None => disc.child(
+                svg()
+                    .path(bubble.icon)
+                    .size(px(geometry.glyph))
+                    .flex_none()
+                    .text_color(glyph.opacity(bubble.presence)),
+            ),
+        })
 }
 
 pub(super) fn empty_bubble(geometry: Geometry, at: (f32, f32), presence: f32) -> Div {

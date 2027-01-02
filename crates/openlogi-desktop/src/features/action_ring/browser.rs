@@ -157,6 +157,7 @@ const DOWNLOADS: Function = function(
 
 const PAGES: Group = Group {
     title_key: "browser.pages",
+    description_key: None,
     functions: &[
         BOOKMARK_PAGE,
         BOOKMARK_ALL_TABS,
@@ -169,6 +170,7 @@ const PAGES: Group = Group {
 const CHROMIUM_GROUPS: &[Group] = &[
     Group {
         title_key: "browser.windows",
+        description_key: None,
         functions: &[NEW_INCOGNITO_WINDOW, NEW_WINDOW, FULL_SCREEN],
     },
     PAGES,
@@ -177,6 +179,7 @@ const CHROMIUM_GROUPS: &[Group] = &[
 const FIREFOX_GROUPS: &[Group] = &[
     Group {
         title_key: "browser.windows",
+        description_key: None,
         functions: &[NEW_PRIVATE_WINDOW, NEW_WINDOW, FULL_SCREEN],
     },
     PAGES,

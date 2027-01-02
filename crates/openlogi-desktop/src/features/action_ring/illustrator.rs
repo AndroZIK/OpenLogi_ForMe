@@ -136,6 +136,7 @@ const PATHFINDER_PANEL: Function = function(
 
 const TOOLS: Group = Group {
     title_key: "illustrator.tools",
+    description_key: None,
     functions: &[
         SELECTION_TOOL,
         DIRECT_SELECTION_TOOL,
@@ -166,6 +167,7 @@ const TOOLS: Group = Group {
 
 const OBJECTS: Group = Group {
     title_key: "illustrator.objects",
+    description_key: None,
     functions: &[
         REDO,
         GROUP,
@@ -200,6 +202,7 @@ const OBJECTS: Group = Group {
 
 const COLOR_AND_PANELS: Group = Group {
     title_key: "illustrator.color_and_panels",
+    description_key: None,
     functions: &[
         SWAP_FILL_AND_STROKE,
         function(
@@ -222,6 +225,7 @@ const COLOR_AND_PANELS: Group = Group {
 
 const VIEW: Group = Group {
     title_key: "illustrator.view",
+    description_key: None,
     functions: &[
         function("illustrator.outline_view", "Cmd+Y", ActionRingIcon::Globe),
         function("illustrator.fit_artboard", "Cmd+0", ActionRingIcon::Monitor),
@@ -235,6 +239,7 @@ const VIEW: Group = Group {
 
 const PATHFINDER: Group = Group {
     title_key: "illustrator.pathfinder_and_paths",
+    description_key: None,
     functions: &[
         UNITE,
         MINUS_FRONT,
@@ -248,6 +253,7 @@ const PATHFINDER: Group = Group {
 
 const ARRANGE: Group = Group {
     title_key: "illustrator.arrange_and_align",
+    description_key: None,
     functions: &[
         TO_FRONT,
         FORWARD,
