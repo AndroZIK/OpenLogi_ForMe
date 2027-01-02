@@ -127,14 +127,12 @@ fn test_invocation() -> openlogi_ipc::ActionRingInvocation {
                 label: "Copy".to_string(),
                 literal: true,
                 icon: openlogi_core::binding::ActionRingIcon::Copy,
-                folder: false,
+                folder: None,
             },
         )]
         .into(),
         language: None,
         size: openlogi_core::binding::ActionRingSize::Medium,
-        opening: openlogi_ipc::ActionRingSessionId::new(7),
-        in_folder: false,
     }
 }
 

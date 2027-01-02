@@ -140,6 +140,22 @@ pub(crate) fn dismiss_from_window(
     }
 }
 
+/// As [`dismiss_from_window`] for a ring closed without an action, which fades.
+pub(crate) fn fade_from_window(
+    cx: &mut gpui::App,
+    current: &mut gpui::Window,
+    view: &gpui::Entity<RingView>,
+    session_id: ActionRingSessionId,
+) {
+    #[cfg(target_os = "macos")]
+    dismiss_from_window(cx, current, view, session_id);
+    #[cfg(not(target_os = "macos"))]
+    {
+        view.update(cx, |view, cx| view.fade_out(current, cx));
+        fade_ring_windows(cx, session_id);
+    }
+}
+
 /// A ring is one window per display on Wayland (see [`crate::ring`]), so
 /// closing "the" ring means closing all of them: the windows the cursor was
 /// not on are transparent, but they still cover their display and would go on
@@ -176,9 +192,39 @@ pub(crate) fn close_ring_windows(cx: &mut gpui::App, session_id: ActionRingSessi
     closed
 }
 
-/// For when the agent names the ring that should be showing, or none: any
-/// other ring is stale. Only ring windows are touched, so a notice that is
-/// showing stays up while rings come and go.
+/// As [`close_ring_windows`] for a ring closed without an action, which fades.
+pub(crate) fn fade_ring_windows(cx: &mut gpui::App, session_id: ActionRingSessionId) -> bool {
+    #[cfg(target_os = "macos")]
+    return close_ring_windows(cx, session_id);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let mut faded = false;
+        for handle in cx.windows() {
+            if let Some(ring) = handle.downcast::<RingView>() {
+                let result = ring.update(cx, |view, window, cx| {
+                    view.session_id() == Some(session_id) && view.fade_out(window, cx)
+                });
+                faded |= result.unwrap_or(false);
+            }
+        }
+        faded
+    }
+}
+
+/// For when the agent reports that no ring is showing.
+pub(crate) fn fade_all_ring_windows(cx: &mut gpui::App) {
+    #[cfg(target_os = "macos")]
+    close_all_ring_windows(cx);
+    #[cfg(not(target_os = "macos"))]
+    for handle in cx.windows() {
+        if let Some(ring) = handle.downcast::<RingView>() {
+            let _ = ring.update(cx, RingView::ended);
+        }
+    }
+}
+
+/// For when another ring takes over: any older one is stale. Only ring windows are
+/// touched, so a notice that is showing stays up while rings come and go.
 pub(crate) fn close_all_ring_windows(cx: &mut gpui::App) {
     for handle in cx.windows() {
         if let Some(ring) = handle.downcast::<RingView>() {

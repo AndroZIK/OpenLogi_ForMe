@@ -384,7 +384,7 @@ impl From<ActionRingItem> for RawRingItem {
 
 /// Where an action sits: in the ring itself, or in the folder at one of the
 /// ring's slots.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ActionRingPosition {
     /// The ring slot of the folder, or `None` for the ring itself.
     pub folder: Option<ActionRingSlot>,

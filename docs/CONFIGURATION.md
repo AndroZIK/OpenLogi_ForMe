@@ -1103,11 +1103,11 @@ at a slot and click the primary button to run that action, or click the centre
 cancel mark to close it without an action. A right click anywhere on the ring
 also closes it without running the slot it is aimed at.
 
-Choosing a folder shows its actions in place of the ring, around the same point.
-There the centre shows a back arrow: a click on it, a click towards an empty
-direction, or a right click anywhere returns to the ring. A trigger held and
-released over a folder opens the folder and leaves it open for a click. Pressing
-the trigger again closes everything.
+Pointing at a folder fans its actions out beside it, outside the ring. Move the
+pointer past the ring to the one you want and click; pointing back at another
+slot folds the folder up. A click on the folder itself runs nothing. A trigger
+held and released over a folder leaves the ring open for a click; released over
+one of its actions, it runs that action.
 
 On Linux Wayland sessions, the agent starts the Actions Ring overlay helper
 natively by default. Setting `OPENLOGI_OVERLAY_X11=1` in the agent's

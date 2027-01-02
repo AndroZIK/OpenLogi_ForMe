@@ -15,7 +15,7 @@ use std::{
 };
 
 use openlogi_core::action_ring::DISPLAY_LIFETIME;
-use openlogi_core::binding::ActionRingSlot;
+use openlogi_core::binding::ActionRingPosition;
 #[cfg(target_os = "macos")]
 use openlogi_ipc::MicrophoneIndicatorObservation;
 use openlogi_ipc::client::{self, ConnectError, Observer, Stamped};
@@ -35,15 +35,11 @@ pub(crate) enum OverlayCommand {
     /// `None` is off every slot.
     Hover {
         session_id: ActionRingSessionId,
-        slot: Option<ActionRingSlot>,
+        position: Option<ActionRingPosition>,
     },
     Activate {
         session_id: ActionRingSessionId,
-        slot: ActionRingSlot,
-    },
-    /// Out of the folder `session_id` shows.
-    Back {
-        session_id: ActionRingSessionId,
+        position: ActionRingPosition,
     },
     Cancel {
         session_id: ActionRingSessionId,
@@ -51,12 +47,8 @@ pub(crate) enum OverlayCommand {
 }
 
 impl OverlayCommand {
-    /// Ends its session: the ring closes, or another level's session replaces it.
     pub(crate) const fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Activate { .. } | Self::Back { .. } | Self::Cancel { .. }
-        )
+        matches!(self, Self::Activate { .. } | Self::Cancel { .. })
     }
 }
 
@@ -445,9 +437,6 @@ fn coalesce_command(current: OverlayCommand, next: OverlayCommand) -> OverlayCom
                 session_id: closing,
                 ..
             }
-            | OverlayCommand::Back {
-                session_id: closing,
-            }
             | OverlayCommand::Cancel {
                 session_id: closing,
             },
@@ -463,22 +452,22 @@ async fn send_command(client: &AgentClient, command: OverlayCommand) -> bool {
     match command {
         OverlayCommand::Hover {
             session_id,
-            slot: Some(slot),
+            position: Some(position),
         } => client
-            .action_ring_hover(ctx, session_id, slot)
+            .action_ring_hover(ctx, session_id, position)
             .await
             .is_ok(),
         OverlayCommand::Hover {
             session_id,
-            slot: None,
+            position: None,
         } => client.action_ring_unhover(ctx, session_id).await.is_ok(),
-        OverlayCommand::Activate { session_id, slot } => client
-            .action_ring_activate(ctx, session_id, slot)
+        OverlayCommand::Activate {
+            session_id,
+            position,
+        } => client
+            .action_ring_activate(ctx, session_id, position)
             .await
             .is_ok(),
-        OverlayCommand::Back { session_id } => {
-            client.action_ring_back(ctx, session_id).await.is_ok()
-        }
         OverlayCommand::Cancel { session_id } => {
             client.action_ring_cancel(ctx, session_id).await.is_ok()
         }

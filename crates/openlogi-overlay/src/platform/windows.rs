@@ -22,7 +22,9 @@ pub(crate) struct RingPlacement {
     /// pixels.
     dpi: u32,
     /// In logical pixels.
-    edge: Pixels,
+    edge: f32,
+    /// How far past the display's edges the window may reach, in logical pixels.
+    overhang: f32,
 }
 
 impl RingPlacement {
@@ -56,17 +58,21 @@ impl RingPlacement {
         reason = "a ring window of a few hundred DIP scaled by a native display DPI fits in screen-sized i32 pixels"
     )]
     fn bounds(&self, dpi: u32) -> Bounds<DevicePixels> {
-        let edge =
-            DevicePixels((f64::from(self.edge.as_f32()) * f64::from(dpi) / 96.0).round() as i32);
+        let scaled = |logical: f32| {
+            DevicePixels((f64::from(logical) * f64::from(dpi) / 96.0).round() as i32)
+        };
+        let edge = scaled(self.edge);
+        // Only room for labels may hang over the display's edges.
+        let area = self.display.dilate(scaled(self.overhang));
         let half = DevicePixels(edge.0 / 2);
         let desired = self.cursor - point(half, half);
         // If the display is smaller than the ring, anchor to its top-left
         // rather than inverting the clamp range or changing the ring's scale.
         let max = point(
-            (self.display.right() - edge).max(self.display.left()),
-            (self.display.bottom() - edge).max(self.display.top()),
+            (area.right() - edge).max(area.left()),
+            (area.bottom() - edge).max(area.top()),
         );
-        Bounds::new(desired.clamp(&self.display.origin, &max), size(edge, edge))
+        Bounds::new(desired.clamp(&area.origin, &max), size(edge, edge))
     }
 }
 
@@ -147,7 +153,8 @@ mod tests {
                 size(DevicePixels(rect.2 - rect.0), DevicePixels(rect.3 - rect.1)),
             ),
             dpi: 96,
-            edge: gpui::px(360.0),
+            edge: 360.0,
+            overhang: 0.0,
         }
     }
 
@@ -253,6 +260,24 @@ mod tests {
             let bounds = placement(cursor, rect).bounds(dpi);
             assert_eq!(
                 bounds.origin,
+                point(DevicePixels(origin.0), DevicePixels(origin.1))
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_room_for_labels_hangs_over_the_display() {
+        let placement = |cursor| RingPlacement {
+            overhang: 100.0,
+            ..placement(cursor, (1920, 0, 4480, 1440))
+        };
+        for (cursor, origin) in [
+            ((1920, 0), (1720, -200)),
+            ((4479, 1439), (3960, 920)),
+            ((3000, 700), (2640, 340)),
+        ] {
+            assert_eq!(
+                placement(cursor).bounds(192).origin,
                 point(DevicePixels(origin.0), DevicePixels(origin.1))
             );
         }
