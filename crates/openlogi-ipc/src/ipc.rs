@@ -42,7 +42,8 @@ pub use succession::Identity;
 /// and `Action` gained `IncreaseValue`, `DecreaseValue`,
 /// `TextCursorLeft`, `TextCursorRight`, `IncreaseBrushOrScrollLeft` to
 /// `DecreaseBrushOrScrollLeft`, `PlayheadBack`,
-/// `PlayheadForward`, `ApplyColorSpaceTransform`, and `AdjustPhotoshop`.
+/// `PlayheadForward`, `ApplyColorSpaceTransform`, `AdjustPhotoshop`, and
+/// `ActiveAppVolume`.
 ///      `ActionRingPresentation` gained `folder`, `ActionRingInvocation` gained
 ///      `value`, and `action_ring_hover` and `action_ring_activate` take an
 ///      `ActionRingPosition`.

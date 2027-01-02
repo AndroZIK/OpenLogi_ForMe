@@ -11,7 +11,7 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use openlogi_core::binding::RingSlider;
-use openlogi_inject::{PhotoshopSliders, SliderTurn};
+use openlogi_inject::{AppVolume, PhotoshopSliders, SliderTurn, step_ring_program_volume};
 use tracing::debug;
 
 use super::ActionRingManager;
@@ -22,6 +22,17 @@ pub(super) struct SliderReading {
     pub(super) text: String,
     /// From 0 to 100.
     pub(super) level: u8,
+}
+
+impl From<AppVolume> for SliderReading {
+    fn from(volume: AppVolume) -> Self {
+        // A muted program is not heard, whatever its volume will be later.
+        let level = if volume.muted { 0 } else { volume.percent };
+        Self {
+            text: format!("{level}%"),
+            level,
+        }
+    }
 }
 
 /// What the wheel did to a slider.
@@ -38,6 +49,7 @@ struct Turn {
 pub(super) const fn available(slider: RingSlider) -> bool {
     match slider {
         RingSlider::Photoshop(_) => PhotoshopSliders::AVAILABLE,
+        RingSlider::ActiveAppVolume => AppVolume::AVAILABLE,
     }
 }
 
@@ -67,6 +79,9 @@ impl Values {
                     text: scale.text(value),
                     level: scale.level(value),
                 })
+            }
+            RingSlider::ActiveAppVolume => {
+                step_ring_program_volume(turn.steps).map(SliderReading::from)
             }
         }
     }

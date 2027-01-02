@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 pub enum RingSlider {
     /// A value of the selected layer in Adobe Photoshop.
     Photoshop(PhotoshopAdjustment),
+    /// The volume of the program the ring was opened over.
+    ActiveAppVolume,
 }
 
 /// A value of Adobe Photoshop that a slider on the Actions Ring changes.

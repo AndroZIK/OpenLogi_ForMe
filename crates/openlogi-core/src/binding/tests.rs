@@ -413,7 +413,7 @@ fn persisted_action_variant_names_are_stable() {
     // Absent from the Windows catalog; pinned in their own test instead.
     actual.retain(|name| !name.starts_with("MouseButton"));
     // In the Windows catalog alone; pinned in its own test too.
-    actual.retain(|name| name != "ApplyColorSpaceTransform");
+    actual.retain(|name| name != "ApplyColorSpaceTransform" && name != "ActiveAppVolume");
     actual.sort();
     let mut expected = [
         "AppExpose",
@@ -1203,4 +1203,17 @@ fn every_photoshop_adjustment_is_a_slider_that_a_click_leaves_alone() {
         assert_eq!(read["action"], action);
     }
     assert_eq!(Action::Copy.slider(), None);
+}
+
+#[test]
+fn the_volume_of_one_program_is_offered_where_it_works() {
+    let action = Action::ActiveAppVolume;
+    assert_eq!(persisted_name(action.clone()), "ActiveAppVolume");
+    assert_eq!(
+        Action::catalog().contains(&action),
+        cfg!(target_os = "windows")
+    );
+    assert_eq!(action.category(), Category::Media);
+    assert_eq!(action.slider(), Some(RingSlider::ActiveAppVolume));
+    RingAction::try_from(action).expect("the ring takes it");
 }
