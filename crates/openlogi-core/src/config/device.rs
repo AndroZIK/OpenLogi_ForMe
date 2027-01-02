@@ -210,6 +210,10 @@ pub enum AppControls {
     LightroomClassic,
     /// Adobe Lightroom, the one that is not Classic.
     Lightroom,
+    /// Chrome, Edge, and the other browsers built on Chromium.
+    Browser,
+    /// Firefox and the browsers built on it.
+    Firefox,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

@@ -120,6 +120,8 @@ fn combo(shortcut: Shortcut) -> KeyCombo {
         Shortcut::ReopenTab => "Ctrl+Shift+T",
         Shortcut::NextTab => "Ctrl+Tab",
         Shortcut::PrevTab => "Ctrl+Shift+Tab",
+        Shortcut::TabLeft => "Ctrl+PageUp",
+        Shortcut::TabRight => "Ctrl+PageDown",
         Shortcut::ReloadPage => "Ctrl+R",
     };
     super::parse_shortcut(text)

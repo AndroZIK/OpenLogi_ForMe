@@ -1569,6 +1569,13 @@ fn slider_actions() {
     assert_wire(&Action::DecreaseSlider, "52");
 }
 
+#[test]
+fn tab_strip_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::TabLeft, "53");
+    assert_wire(&Action::TabRight, "54");
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {

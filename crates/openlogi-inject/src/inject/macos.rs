@@ -229,8 +229,8 @@ fn combo(shortcut: Shortcut) -> KeyCombo {
         Shortcut::NewTab => "Cmd+T",
         Shortcut::CloseTab => "Cmd+W",
         Shortcut::ReopenTab => "Cmd+Shift+T",
-        Shortcut::NextTab => "Ctrl+Tab",
-        Shortcut::PrevTab => "Ctrl+Shift+Tab",
+        Shortcut::NextTab | Shortcut::TabRight => "Ctrl+Tab",
+        Shortcut::PrevTab | Shortcut::TabLeft => "Ctrl+Shift+Tab",
         Shortcut::ReloadPage => "Cmd+R",
     };
     super::parse_shortcut(text)

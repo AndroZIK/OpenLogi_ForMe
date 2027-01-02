@@ -310,6 +310,10 @@ pub enum Shortcut {
     NextTab,
     /// Switch to the previous tab.
     PrevTab,
+    /// Switch to the tab on the left in the tab strip.
+    TabLeft,
+    /// Switch to the tab on the right in the tab strip.
+    TabRight,
     /// Reload the current page.
     ReloadPage,
 }
@@ -432,6 +436,8 @@ impl Action {
             Action::ReopenTab => Effect::Shortcut(Shortcut::ReopenTab),
             Action::NextTab => Effect::Shortcut(Shortcut::NextTab),
             Action::PrevTab => Effect::Shortcut(Shortcut::PrevTab),
+            Action::TabLeft => Effect::Shortcut(Shortcut::TabLeft),
+            Action::TabRight => Effect::Shortcut(Shortcut::TabRight),
             Action::ReloadPage => Effect::Shortcut(Shortcut::ReloadPage),
 
             Action::MissionControl => Effect::Native(NativeAction::MissionControl),

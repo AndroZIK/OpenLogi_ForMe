@@ -642,6 +642,20 @@ fn a_value_step_repeats_about_once_per_ratchet() {
     );
 }
 
+/// A steady roll goes on through the tabs, about eight to a revolution.
+#[test]
+fn a_roll_goes_through_the_tabs() {
+    let scale = ScrollScale::new(TRACED, ThumbwheelSensitivity::DEFAULT);
+    let now = Instant::now();
+    let mut direction = WheelDirection::default();
+    let tabs = (0..120)
+        .filter(|_| {
+            direction.advance(&Action::TabRight, 1, scale, now) == WheelOutput::FireAction(1)
+        })
+        .count();
+    assert_eq!(tabs, 8);
+}
+
 #[test]
 fn a_step_without_a_target_scrolls() {
     let now = Instant::now();
