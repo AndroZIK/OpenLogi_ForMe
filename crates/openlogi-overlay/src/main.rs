@@ -45,7 +45,7 @@ use crate::platform::RingPlacement;
 use crate::ring::Geometry;
 use crate::session::{
     ClickAwaySession, claim_the_role, close_all_ring_windows, close_ring_windows,
-    spawn_click_away_dismissal,
+    fade_all_ring_windows, fade_ring_windows, spawn_click_away_dismissal,
 };
 
 fn main() -> Result<()> {
@@ -126,13 +126,22 @@ fn main() -> Result<()> {
         cx.spawn(async move |cx| {
             #[cfg(target_os = "macos")]
             warm_up::warm_up(cx).await;
+            let mut shown = None;
             while let Some(observed) = invocations.recv().await {
                 // No ring is what a dismissal looks like. The agent has already forgotten the
                 // session, so there is nothing to acknowledge either.
                 let Some(invocation) = observed else {
-                    cx.update(close_all_ring_windows);
+                    cx.update(fade_all_ring_windows);
                     continue;
                 };
+                openlogi_core::locale::activate(invocation.language.as_deref());
+                let refreshed = cx.update(|cx| ring::refresh(cx, &invocation));
+                // A newer state of a ring that was closed here in the meantime must
+                // not open it again.
+                if refreshed || shown.replace(invocation.session_id) == Some(invocation.session_id)
+                {
+                    continue;
+                }
                 show_ring(cx, &invocation, &commands, &live_session).await;
             }
         })
@@ -158,27 +167,12 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// Shows an observed ring: another level of the open one in its window, or a
-/// newly opened ring in its own.
 async fn show_ring(
     cx: &mut gpui::AsyncApp,
     invocation: &openlogi_ipc::ActionRingInvocation,
     commands: &tokio::sync::mpsc::UnboundedSender<OverlayCommand>,
     live_session: &Arc<ClickAwaySession>,
 ) {
-    openlogi_core::locale::activate(invocation.language.as_deref());
-    if cx.update(|cx| ring::show_level(cx, invocation, live_session)) {
-        spawn_display_timeout(cx, invocation.session_id, commands);
-        return;
-    }
-    if invocation.session_id != invocation.opening {
-        // The ring was closed while the agent opened this level of
-        // it. A new window here would bring it back.
-        let _ = commands.send(OverlayCommand::Cancel {
-            session_id: invocation.session_id,
-        });
-        return;
-    }
     if let Err(error) = cx.update(windowing::connect).await {
         warn!(%error, "could not connect to the display for the Actions Ring");
         let _ = commands.send(OverlayCommand::Cancel {
@@ -191,8 +185,6 @@ async fn show_ring(
     present_ring_invocation(cx, invocation, commands, live_session).await;
 }
 
-/// Each level of a ring is a session of its own, so moving between them starts
-/// the time over, and the timer of the level before finds nothing to close.
 fn spawn_display_timeout(
     cx: &gpui::AsyncApp,
     session_id: ActionRingSessionId,
@@ -201,7 +193,7 @@ fn spawn_display_timeout(
     let commands = commands.clone();
     cx.spawn(async move |cx| {
         cx.background_executor().timer(DISPLAY_LIFETIME).await;
-        if cx.update(|cx| close_ring_windows(cx, session_id)) {
+        if cx.update(|cx| fade_ring_windows(cx, session_id)) {
             let _ = commands.send(OverlayCommand::Cancel { session_id });
         }
     })
@@ -218,8 +210,8 @@ async fn present_ring_invocation(
     live_session: &Arc<ClickAwaySession>,
 ) {
     let session_id = invocation.session_id;
-    let edge = gpui::px(Geometry::of(invocation.size).window);
-    let mut placement = match cx.update(|cx| RingPlacement::capture(cx, edge)) {
+    let geometry = Geometry::of(invocation);
+    let mut placement = match cx.update(|cx| RingPlacement::capture(cx, geometry)) {
         Ok(placement) => placement,
         Err(error) => {
             cx.update(close_all_ring_windows);
@@ -264,10 +256,10 @@ async fn present_ring_invocation(
     live_session: &Arc<ClickAwaySession>,
 ) {
     let session_id = invocation.session_id;
-    let edge = gpui::px(Geometry::of(invocation.size).window);
+    let geometry = Geometry::of(invocation);
     let captured = cx.update(|cx| {
         close_all_ring_windows(cx);
-        RingPlacement::capture(cx, edge)
+        RingPlacement::capture(cx, geometry)
     });
     #[cfg_attr(
         windows,
@@ -287,12 +279,15 @@ async fn present_ring_invocation(
         return;
     };
     if let Err(error) = primary
-        .update(cx, |_, window, cx| {
+        .update(cx, |view, window, cx| {
             // Native placement resizes the window inside this
             // update, where GPUI's own resize/move callbacks
             // cannot borrow the app. Resync its viewport and
             // scale, or it keeps rendering at the bootstrap size.
-            placement.show(window).map(|()| window.bounds_changed(cx))
+            placement.show(window)?;
+            window.bounds_changed(cx);
+            view.restart_opening(cx);
+            anyhow::Ok(())
         })
         .and_then(std::convert::identity)
     {

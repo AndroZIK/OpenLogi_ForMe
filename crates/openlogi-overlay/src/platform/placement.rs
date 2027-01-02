@@ -4,7 +4,7 @@ use gpui::{
 use tracing::warn;
 
 use crate::notice::{BOTTOM_MARGIN, bottom_centre, notice_window_options};
-use crate::ring::{Placement, clamp_window_origin, ring_window_options};
+use crate::ring::{Geometry, Placement, clamp_window_origin, ring_window_options};
 
 pub(crate) struct RingPlacement {
     alternatives: Vec<Vec<(WindowOptions, Placement)>>,
@@ -17,7 +17,7 @@ impl RingPlacement {
         clippy::unnecessary_wraps,
         reason = "the Windows placement capture is fallible"
     )]
-    pub(crate) fn capture(cx: &mut gpui::App, edge: Pixels) -> anyhow::Result<Self> {
+    pub(crate) fn capture(cx: &mut gpui::App, geometry: Geometry) -> anyhow::Result<Self> {
         if on_wayland() {
             let displays = cx.displays();
             if !displays.is_empty() {
@@ -49,7 +49,7 @@ impl RingPlacement {
             }
             warn!("no displays reported; falling back to a positioned Actions Ring window");
         }
-        let positioned = positioned_window(cx, edge);
+        let positioned = positioned_window(cx, geometry);
         Ok(Self {
             alternatives: vec![vec![(positioned.options, Placement::Window)]],
             #[cfg(target_os = "macos")]
@@ -226,11 +226,16 @@ struct PositionedRing {
     cocoa_frame: Option<CocoaRect>,
 }
 
-fn positioned_window(cx: &gpui::App, edge: Pixels) -> PositionedRing {
-    ring_on(&cursor_screen(cx), edge)
+fn positioned_window(cx: &gpui::App, geometry: Geometry) -> PositionedRing {
+    ring_on(
+        &cursor_screen(cx),
+        px(geometry.window),
+        px(geometry.overhang),
+    )
 }
 
-fn ring_on(screen: &CursorScreen, edge: Pixels) -> PositionedRing {
+/// The ring may hang over the display's edges by `overhang`.
+fn ring_on(screen: &CursorScreen, edge: Pixels, overhang: Pixels) -> PositionedRing {
     let size = Size::new(edge, edge);
     let center = screen
         .cursor
@@ -238,7 +243,7 @@ fn ring_on(screen: &CursorScreen, edge: Pixels) -> PositionedRing {
         .unwrap_or_default();
     let desired_origin = point(center.x - size.width / 2.0, center.y - size.height / 2.0);
     let origin = screen.bounds.map_or(desired_origin, |display_bounds| {
-        clamp_window_origin(desired_origin, size, display_bounds)
+        clamp_window_origin(desired_origin, size, display_bounds.dilate(overhang))
     });
     let local_bounds = Bounds::new(origin, size);
     #[cfg(target_os = "macos")]
@@ -472,7 +477,7 @@ mod tests {
             },
         ] {
             let screen = gpui_screen(Some(cursor), vec![display], Some(display));
-            let ring = ring_on(&screen, px(200.0));
+            let ring = ring_on(&screen, px(200.0), px(0.0));
             assert_eq!(
                 ring.options.window_bounds,
                 Some(WindowBounds::Windowed(Bounds::new(
