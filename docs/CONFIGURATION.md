@@ -740,6 +740,11 @@ as it turns, and a fast turn presses Shift+Left and Shift+Right instead, one sec
 each in DaVinci Resolve. The keys go to the panel that has the keyboard focus, so
 in Resolve click the timeline first if the Media Pool has it.
 
+`IncreaseSlider` and `DecreaseSlider` press Up and Down, which in Lightroom move
+the slider under the pointer. Bound to the thumb wheel, they repeat for as long as
+it turns. Hold Shift on the keyboard for larger steps or, in Lightroom Classic, Alt
+for smaller ones.
+
 `ApplyColorSpaceTransform` puts DaVinci Resolve's Color Space Transform on the
 color node under the pointer. On the Actions Ring, that is the node the ring was
 opened over. Resolve has no command for it, so OpenLogi opens Resolve's effects

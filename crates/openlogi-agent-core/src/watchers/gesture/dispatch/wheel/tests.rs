@@ -801,3 +801,18 @@ fn a_playhead_step_repeats_about_once_per_ratchet_and_others_keep_their_action()
         Action::VolumeUp
     );
 }
+
+#[test]
+fn a_slider_steps_about_once_per_ratchet_and_keeps_its_step_in_a_fast_roll() {
+    let now = Instant::now();
+    let mut wheels = WheelAccumulators::default();
+    let scale = ScrollScale::new(TRACED, ThumbwheelSensitivity::DEFAULT);
+    let turn = WheelRotation::from_increments(70).expect("a rotation");
+    for action in [Action::IncreaseSlider, Action::DecreaseSlider] {
+        assert_eq!(wheels.stride(turn, &action, TRACED, now), action);
+        assert_eq!(
+            wheels.advance(turn, &action, scale, now),
+            WheelOutput::FireAction(10)
+        );
+    }
+}
