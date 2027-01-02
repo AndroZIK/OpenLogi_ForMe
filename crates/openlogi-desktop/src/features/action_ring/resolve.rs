@@ -7,7 +7,7 @@
 
 use openlogi_core::app::AppAliases;
 use openlogi_core::binding::{
-    Action, ActionRingEntry, ActionRingIcon, ActionRingSlot, ButtonId, RingAction,
+    Action, ActionRingEntry, ActionRingIcon, ActionRingItem, ActionRingSlot, ButtonId, RingAction,
 };
 use openlogi_core::config::{AppControls, DeviceConfig};
 
@@ -73,9 +73,9 @@ const SPLIT_CLIP: Function = function("resolve.split_clip", "Cmd+B", ActionRingI
 const DELETE_CLIP: Function = function("resolve.delete_clip", "Backspace", ActionRingIcon::Eraser);
 
 const GROUPS: &[Group] = &[
-    Group {
-        title_key: "resolve.nodes",
-        functions: &[
+    Group::new(
+        "resolve.nodes",
+        &[
             ADD_SERIAL,
             function(
                 "resolve.add_node_before",
@@ -91,20 +91,20 @@ const GROUPS: &[Group] = &[
             function("resolve.toggle_all_nodes", "Alt+D", ActionRingIcon::Group),
             BYPASS_GRADES,
         ],
-    },
-    Group {
-        title_key: "resolve.editing",
-        functions: &[
+    ),
+    Group::new(
+        "resolve.editing",
+        &[
             SPLIT_CLIP,
             DELETE_CLIP,
             function("resolve.ripple_delete", "Delete", ActionRingIcon::Merge),
             function("resolve.add_marker", "M", ActionRingIcon::Star),
             REDO,
         ],
-    },
+    ),
 ];
 
-fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
+fn starter_set() -> Vec<(ActionRingSlot, ActionRingItem)> {
     let undo = RingAction::new(Action::Undo).ok().map(ActionRingEntry::new);
     undo.map(|entry| (ActionRingSlot::TopLeft, entry))
         .into_iter()
@@ -120,6 +120,7 @@ fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
             ]
             .map(|(slot, function)| (slot, function.entry())),
         )
+        .map(|(slot, entry)| (slot, entry.into()))
         .collect()
 }
 

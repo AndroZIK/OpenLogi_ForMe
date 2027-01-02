@@ -4,14 +4,12 @@ use gpui::{
     FontWeight, Hsla, IntoElement, ParentElement, PathBuilder, Pixels, Point, SharedString, Styled,
     canvas, div, point, px,
 };
-use openlogi_core::binding::ActionRingSlot;
 use openlogi_ipc::ActionRingValue;
-use openlogi_ui::color::{self, neutral};
+use openlogi_ui::color::{neutral, ring_accent};
 
-/// The accent of the part of a slot above the value and below it. The text has
-/// to be readable on both.
-const REST_L: f32 = 0.60;
-const FILL_L: f32 = 0.36;
+/// Darker than the rest of the slot, which has the accent. The text has to be
+/// readable on both.
+const FILL_L: f32 = 0.44;
 const TEXT: Hsla = neutral(1.0, 1.0);
 
 /// A value's text as a share of its slot's diameter, which fits the longest one.
@@ -20,22 +18,13 @@ const TEXT_SIZE: f32 = 0.28;
 /// Straight pieces the round end of the fill is drawn with.
 const ARC_STEPS: u16 = 32;
 
-/// The value to draw in `slot`, if that is where the slider is.
-pub(crate) fn value_in(
-    value: Option<&ActionRingValue>,
-    slot: ActionRingSlot,
-) -> Option<&ActionRingValue> {
-    value.filter(|value| value.position.slot == slot)
-}
-
-/// What a slot with a value is filled with where the value does not reach.
-pub(crate) fn rest_color() -> Hsla {
-    color::accent_at_lightness(REST_L)
-}
-
 /// Covers a round slot of `diameter`, in place of its icon.
 pub(crate) fn face(value: &ActionRingValue, diameter: f32) -> impl IntoElement + use<> {
     let level = f32::from(value.level) / 100.0;
+    let fill = Hsla {
+        l: FILL_L,
+        ..ring_accent()
+    };
     div()
         .absolute()
         .left_0()
@@ -61,7 +50,7 @@ pub(crate) fn face(value: &ActionRingValue, diameter: f32) -> impl IntoElement +
                     }
                     path.close();
                     if let Ok(path) = path.build() {
-                        window.paint_path(path, color::accent_at_lightness(FILL_L));
+                        window.paint_path(path, fill);
                     }
                 },
             )

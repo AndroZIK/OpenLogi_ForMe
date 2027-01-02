@@ -33,6 +33,13 @@ const fn target(adjustment: PhotoshopAdjustment) -> (&'static str, &'static str)
         PhotoshopAdjustment::YellowBlue => ("colorBalance", "2"),
         PhotoshopAdjustment::LayerOpacity => ("layer", "opacity"),
         PhotoshopAdjustment::LayerFill => ("layer", "fillOpacity"),
+        PhotoshopAdjustment::Clarity => ("clarity", "clarity"),
+        PhotoshopAdjustment::Dehaze => ("clarity", "dehaze"),
+        PhotoshopAdjustment::Grain => ("grainAdjustment", "grainAmount"),
+        PhotoshopAdjustment::Highlights => ("light", "highlights"),
+        PhotoshopAdjustment::Shadows => ("light", "shadows"),
+        PhotoshopAdjustment::Whites => ("light", "whites"),
+        PhotoshopAdjustment::Blacks => ("light", "blacks"),
     }
 }
 

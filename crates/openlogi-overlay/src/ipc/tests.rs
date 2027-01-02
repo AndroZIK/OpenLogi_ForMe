@@ -8,6 +8,8 @@ use openlogi_ipc::{
     RingObservation,
 };
 
+use openlogi_core::binding::ActionRingSlot;
+
 use super::*;
 
 #[test]
@@ -55,28 +57,20 @@ fn an_agent_that_keeps_coming_back_never_accumulates_its_way_to_an_exit() {
 fn activation_takes_priority_over_queued_hover_updates() {
     let hover = OverlayCommand::Hover {
         session_id: ActionRingSessionId::new(1),
-        slot: Some(ActionRingSlot::Top),
+        position: Some(ActionRingSlot::Top.into()),
     };
     let activation = OverlayCommand::Activate {
         session_id: ActionRingSessionId::new(1),
-        slot: ActionRingSlot::Right,
+        position: ActionRingSlot::Right.into(),
     };
     assert!(matches!(
         coalesce_command(hover, activation),
-        OverlayCommand::Activate {
-            slot: ActionRingSlot::Right,
-            ..
-        }
+        OverlayCommand::Activate { position, .. } if position == ActionRingSlot::Right.into()
     ));
     assert!(matches!(
         coalesce_command(activation, hover),
         OverlayCommand::Activate { .. }
     ));
-    let back = OverlayCommand::Back {
-        session_id: ActionRingSessionId::new(1),
-    };
-    assert_eq!(coalesce_command(hover, back), back);
-    assert_eq!(coalesce_command(back, hover), back);
 }
 
 /// Swallowing the new ring's first hover would lose it entirely for as long as
@@ -89,7 +83,7 @@ fn a_new_sessions_hover_survives_the_previous_sessions_dismissal() {
     };
     let hover = OverlayCommand::Hover {
         session_id: ActionRingSessionId::new(2),
-        slot: Some(ActionRingSlot::Top),
+        position: Some(ActionRingSlot::Top.into()),
     };
 
     assert!(matches!(
@@ -105,7 +99,7 @@ async fn newer_activation_supersedes_a_stale_retry_immediately() {
     };
     let replacement = OverlayCommand::Activate {
         session_id: ActionRingSessionId::new(2),
-        slot: ActionRingSlot::Right,
+        position: ActionRingSlot::Right.into(),
     };
     let (tx, mut rx) = mpsc::unbounded_channel();
     tx.send(replacement).unwrap();
@@ -128,7 +122,7 @@ async fn newer_activation_supersedes_a_stalled_terminal_request() {
     };
     let replacement = OverlayCommand::Activate {
         session_id: ActionRingSessionId::new(2),
-        slot: ActionRingSlot::Right,
+        position: ActionRingSlot::Right.into(),
     };
     let stale_started = std::sync::Arc::new(tokio::sync::Notify::new());
     let replacement_sent = std::sync::Arc::new(tokio::sync::Notify::new());
@@ -178,7 +172,7 @@ async fn newer_activation_supersedes_a_stalled_terminal_request() {
 async fn stalled_hover_stops_when_the_command_channel_closes() {
     let hover = OverlayCommand::Hover {
         session_id: ActionRingSessionId::new(1),
-        slot: Some(ActionRingSlot::Top),
+        position: Some(ActionRingSlot::Top.into()),
     };
     let request_started = std::sync::Arc::new(tokio::sync::Notify::new());
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -216,11 +210,11 @@ async fn stalled_hover_stops_when_the_command_channel_closes() {
 fn only_terminal_commands_are_retryable() {
     let hover = OverlayCommand::Hover {
         session_id: ActionRingSessionId::new(1),
-        slot: Some(ActionRingSlot::Top),
+        position: Some(ActionRingSlot::Top.into()),
     };
     let activation = OverlayCommand::Activate {
         session_id: ActionRingSessionId::new(1),
-        slot: ActionRingSlot::Top,
+        position: ActionRingSlot::Top.into(),
     };
     let cancellation = OverlayCommand::Cancel {
         session_id: ActionRingSessionId::new(1),
@@ -572,7 +566,7 @@ async fn all_observers_and_commands_share_a_single_agent_connection() {
     cmd_tx
         .send(OverlayCommand::Activate {
             session_id: ActionRingSessionId::new(1),
-            slot: ActionRingSlot::Top,
+            position: ActionRingSlot::Top.into(),
         })
         .unwrap();
     wait_for_activations(&activations, 1).await;
@@ -597,7 +591,7 @@ async fn all_observers_and_commands_share_a_single_agent_connection() {
     cmd_tx
         .send(OverlayCommand::Activate {
             session_id: ActionRingSessionId::new(2),
-            slot: ActionRingSlot::Right,
+            position: ActionRingSlot::Right.into(),
         })
         .unwrap();
     wait_for_activations(&activations, 2).await;

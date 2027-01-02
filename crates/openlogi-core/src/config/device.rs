@@ -206,6 +206,9 @@ pub enum AppControls {
     /// every keyboard layout can type, in place of what [`Self::Resolve`] first
     /// stood for.
     ResolveColorSpace,
+    /// The folder of sliders on the Actions Ring, in place of the Curves that
+    /// [`Self::Photoshop`] first stood for.
+    PhotoshopAdjustments,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

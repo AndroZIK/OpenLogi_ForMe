@@ -3,12 +3,12 @@ use std::sync::mpsc::channel;
 
 use openlogi_core::binding::{
     Action, ActionRingConfig, ActionRingEntry, ActionRingFolder, ActionRingItem, ActionRingLayout,
-    ActionRingSize, ActionRingSlot, PhotoshopAdjustment, RingAction,
+    ActionRingPosition, ActionRingSize, ActionRingSlot, PhotoshopAdjustment, RingAction,
 };
 use openlogi_core::config::ConfigKey;
 use openlogi_ipc::{ActionRingInvocation, ActionRingValue};
 
-use super::super::{ActionRingChoice, ActionRingSessionSpec, SESSION_LIFETIME, Sliders};
+use super::super::{ActionRingSessionSpec, SESSION_LIFETIME, Sliders};
 use super::*;
 
 const EXPOSURE: RingSlider = RingSlider::Photoshop(PhotoshopAdjustment::Exposure);
@@ -269,23 +269,19 @@ fn a_slider_with_nothing_to_change_says_so() {
 fn a_slider_in_a_folder_turns_too() {
     let mut ring = Ring::new();
     let opened = ring.open();
-    let Ok(ActionRingChoice::Moved(folder)) = ring
-        .manager
-        .activate(opened.session_id, ActionRingSlot::Right)
-    else {
-        panic!("the slot holds a folder");
+    let position = ActionRingPosition {
+        folder: Some(ActionRingSlot::Right),
+        slot: ActionRingSlot::Left,
     };
     ring.manager
-        .hover(folder.session_id, ActionRingSlot::Left)
+        .hover(opened.session_id, position)
         .expect("the folder has a slider there");
     ring.work(Some("+7"));
     assert_eq!(
         ring.turns[0].slider,
         RingSlider::Photoshop(PhotoshopAdjustment::Contrast)
     );
-    let position = ring.value().expect("the value was read").position;
-    assert_eq!(position.folder, Some(ActionRingSlot::Right));
-    assert_eq!(position.slot, ActionRingSlot::Left);
+    assert_eq!(ring.value().expect("the value was read").position, position);
 }
 
 #[tokio::test(start_paused = true)]

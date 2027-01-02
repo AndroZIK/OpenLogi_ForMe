@@ -416,13 +416,19 @@ impl ActionRingIcon {
 }
 
 impl ActionRingIcon {
-    const fn for_adjustment(adjustment: PhotoshopAdjustment) -> Self {
+    /// The icon a Photoshop slider has unless the user picks another.
+    #[must_use]
+    pub const fn for_adjustment(adjustment: PhotoshopAdjustment) -> Self {
         match adjustment {
             PhotoshopAdjustment::Exposure => Self::Aperture,
             PhotoshopAdjustment::Offset | PhotoshopAdjustment::Lightness => Self::Levels,
             PhotoshopAdjustment::Gamma => Self::Curves,
-            PhotoshopAdjustment::Brightness => Self::Sun,
-            PhotoshopAdjustment::Contrast => Self::Contrast,
+            PhotoshopAdjustment::Brightness
+            | PhotoshopAdjustment::Highlights
+            | PhotoshopAdjustment::Whites => Self::Sun,
+            PhotoshopAdjustment::Contrast
+            | PhotoshopAdjustment::Shadows
+            | PhotoshopAdjustment::Blacks => Self::Contrast,
             PhotoshopAdjustment::Vibrance | PhotoshopAdjustment::Saturation => Self::Droplet,
             PhotoshopAdjustment::Temperature => Self::Thermometer,
             PhotoshopAdjustment::Tint
@@ -431,6 +437,9 @@ impl ActionRingIcon {
             | PhotoshopAdjustment::YellowBlue => Self::Sliders,
             PhotoshopAdjustment::Hue => Self::Palette,
             PhotoshopAdjustment::LayerOpacity | PhotoshopAdjustment::LayerFill => Self::Layers,
+            PhotoshopAdjustment::Clarity => Self::Feather,
+            PhotoshopAdjustment::Dehaze => Self::Waves,
+            PhotoshopAdjustment::Grain => Self::Scan,
         }
     }
 }

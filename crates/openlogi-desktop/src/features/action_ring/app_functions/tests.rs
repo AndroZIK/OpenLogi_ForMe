@@ -178,7 +178,7 @@ fn slots(cx: &mut VisualTestContext) -> BTreeMap<ActionRingSlot, ActionRingEntry
             .expect("the Photoshop profile is saved")
             .slots
             .iter()
-            .map(|(slot, item)| (*slot, item.as_action().expect("an action").clone()))
+            .filter_map(|(slot, item)| Some((*slot, item.as_action()?.clone())))
             .collect()
     })
 }
@@ -232,9 +232,19 @@ fn the_starter_set_fills_a_new_profile_and_is_then_withdrawn(cx: &mut TestAppCon
 
     click("ring-photoshop-starter-set", cx);
     let saved = slots(cx);
-    assert_eq!(saved.len(), ActionRingSlot::ALL.len());
+    // The last one is a folder.
+    assert_eq!(saved.len(), ActionRingSlot::ALL.len() - 1);
     assert_eq!(saved[&ActionRingSlot::Left].action(), &Action::Undo);
     assert_eq!(saved[&ActionRingSlot::Top], NEW_LAYER.entry());
+    cx.update(|_, cx| {
+        let ring = AppState::try_read(cx).expect("state").current_action_ring();
+        let layout = &ring.per_app[&AppProfileKey::from(PHOTOSHOP)];
+        let folder = layout.folder(ActionRingSlot::TopLeft).expect("a folder");
+        assert_eq!(folder.slots.len(), ActionRingSlot::ALL.len());
+        for entry in folder.slots.values() {
+            assert!(entry.action().slider().is_some(), "{entry:?}");
+        }
+    });
     assert!(cx.debug_bounds("ring-photoshop-starter-set").is_none());
 }
 
@@ -275,4 +285,33 @@ fn a_resolve_profile_offers_resolve_functions(cx: &mut TestAppContext) {
             Some("resolve.add_outside_node")
         );
     });
+}
+
+#[gpui::test]
+fn a_photoshop_profile_offers_every_slider(cx: &mut TestAppContext) {
+    let _locale = crate::services::i18n::LOCALE_LOCK.lock().unwrap();
+    let offered: HashSet<_> = photoshop::APP
+        .functions()
+        .filter_map(|function| match function.command {
+            Command::Adjust(adjustment) => Some(adjustment),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(offered, PhotoshopAdjustment::ALL.iter().copied().collect());
+
+    let cx = open_panel(cx);
+    open_profile(PHOTOSHOP, cx);
+    click("ring-adjustments.exposure", cx);
+    let top = &slots(cx)[&ActionRingSlot::Top];
+    assert_eq!(
+        top,
+        &ActionRingEntry::new(ring_action(Action::AdjustPhotoshop(
+            PhotoshopAdjustment::Exposure
+        ))),
+        "its name follows the language"
+    );
+    assert_eq!(
+        function_of(top).map(|f| f.name_key),
+        Some("adjustments.exposure")
+    );
 }
