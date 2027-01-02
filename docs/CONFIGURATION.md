@@ -277,7 +277,11 @@ Common device fields are:
   playhead, Back splits the clip, Forward deletes the selected clip and leaves the
   gap, and the ring adds and toggles color nodes and puts Color Space Transform on
   one. `"resolve_color_space"` joins it once the controls an earlier version had
-  set up there have that effect, and a split shortcut every keyboard can type
+  set up there have that effect, and a split shortcut every keyboard can type.
+  `"lightroom_classic"` and `"lightroom"` stand for the controls of the two
+  Lightrooms: the wheel moves the slider under the pointer, Back undoes, Forward
+  redoes, and the ring holds editing functions with a folder of masks and one of
+  ratings
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -1100,6 +1104,12 @@ on Windows, which Photoshop uses for Proof Colors.
 A DaVinci Resolve profile, keyed by any path to `Resolve.exe` or by
 `exe:resolve.exe`, lists color node and editing functions in the same way. Resolve
 has no shortcut that adds one particular effect to a node.
+
+A Lightroom Classic profile and a Lightroom profile list each program's own
+functions: editing, masks, rating, and view. On Windows both programs are
+`lightroom.exe`. A path whose folder is `Adobe Lightroom CC`, where Adobe installs
+Lightroom, is Lightroom; any other path and `exe:lightroom.exe` are Lightroom
+Classic.
 
 The ring chooses a slot by direction. A slot lights up as soon as the pointer
 leaves the centre circle. Inside the circle nothing is chosen: a click there,

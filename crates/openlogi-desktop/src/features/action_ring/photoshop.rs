@@ -14,7 +14,7 @@ pub(crate) const APP: AppFunctions = AppFunctions {
     description_key: "photoshop.functions_description",
     use_starter_set_key: "photoshop.use_starter_set",
     // The bundle id ends in a version for some releases.
-    matches: |file| file == "photoshop.exe" || file.starts_with("com.adobe.photoshop"),
+    matches: |file, _| file == "photoshop.exe" || file.starts_with("com.adobe.photoshop"),
     groups: GROUPS,
     starter_set,
     mouse_controls,

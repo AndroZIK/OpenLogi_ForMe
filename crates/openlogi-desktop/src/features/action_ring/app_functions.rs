@@ -18,14 +18,19 @@ use openlogi_core::binding::{
 };
 use openlogi_core::config::AppControls;
 
-use super::{photoshop, resolve};
+use super::{lightroom, photoshop, resolve};
 use crate::features::binding_editor::editor_section;
 use crate::state::AppState;
 use crate::ui::components::MenuRow;
 use crate::ui::theme::{Palette, Typography as _};
 
 /// Every application with functions of its own.
-pub(crate) const APPS: [&AppFunctions; 2] = [&photoshop::APP, &resolve::APP];
+pub(crate) const APPS: [&AppFunctions; 4] = [
+    &photoshop::APP,
+    &resolve::APP,
+    &lightroom::CLASSIC,
+    &lightroom::CLOUD,
+];
 
 /// What OpenLogi knows about one application.
 pub(crate) struct AppFunctions {
@@ -35,7 +40,9 @@ pub(crate) struct AppFunctions {
     pub(super) description_key: &'static str,
     pub(super) use_starter_set_key: &'static str,
     /// Whether a lower-cased executable name or bundle id is the application's.
-    pub(super) matches: fn(&str) -> bool,
+    /// The second argument is the name of the executable's folder, empty where
+    /// it is not known.
+    pub(super) matches: fn(&str, &str) -> bool,
     pub(super) groups: &'static [Group],
     /// Fills an empty ring.
     pub(crate) starter_set: fn() -> Vec<(ActionRingSlot, ActionRingItem)>,
@@ -107,7 +114,7 @@ impl AppFunctions {
     /// The application the profile under `key` applies to, when it is one of
     /// [`APPS`]: its functions are bare shortcuts that mean something else, or
     /// type letters, everywhere else.
-    pub(super) fn for_profile(key: &AppProfileKey, aliases: &AppAliases) -> Option<&'static Self> {
+    pub(crate) fn for_profile(key: &AppProfileKey, aliases: &AppAliases) -> Option<&'static Self> {
         APPS.into_iter()
             .find(|app| app.applies_to_profile(key, aliases))
     }
@@ -122,23 +129,35 @@ impl AppFunctions {
         }
     }
 
+    pub(crate) fn name(&self) -> String {
+        rust_i18n::t!(self.title_key).into_owned()
+    }
+
     /// Windows and Linux identify an application by its executable path, macOS
     /// by its bundle id.
     fn is_identified_by(&self, identifier: &str) -> bool {
         let identifier = identifier.to_lowercase();
-        let file = identifier
+        let mut parts = identifier
             .strip_prefix("exe:")
             .unwrap_or(&identifier)
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or_default();
-        (self.matches)(file)
+            .rsplit(['/', '\\']);
+        let file = parts.next().unwrap_or_default();
+        let folder = parts.next().unwrap_or_default();
+        (self.matches)(file, folder)
     }
 
     pub(super) fn functions(&self) -> impl Iterator<Item = Function> + use<> {
         self.groups
             .iter()
             .flat_map(|group| group.functions.iter().copied())
+    }
+
+    /// The function of this application `entry` was filled from. Another
+    /// application can have one with the same shortcut and name.
+    fn function_of(&self, entry: &ActionRingEntry) -> Option<Function> {
+        let label = entry.custom_label()?;
+        self.functions()
+            .find(|function| &function.action() == entry.action() && function.is_named(label))
     }
 
     /// Every function, for the slot editor of the application's profile. The
@@ -152,17 +171,12 @@ impl AppFunctions {
         on_picked: &Rc<dyn Fn(&mut gpui::App)>,
         pal: Palette,
     ) -> gpui::Div {
-        let current = current.and_then(function_of);
+        let current = current.and_then(|entry| self.function_of(entry));
         let mut row = 0usize;
-        let mut library = v_flex()
-            .child(editor_section(
-                rust_i18n::t!(self.title_key).into_owned(),
-                pal,
-            ))
-            .child(hint(
-                rust_i18n::t!(self.description_key).into_owned().into(),
-                pal,
-            ));
+        let mut library = v_flex().child(editor_section(self.name(), pal)).child(hint(
+            rust_i18n::t!(self.description_key).into_owned().into(),
+            pal,
+        ));
         if !profile_is_saved {
             let id = self.id;
             let starter_set = self.starter_set;
@@ -258,10 +272,7 @@ impl Function {
 /// The function `entry` was filled from. A shortcut someone typed or named
 /// themselves is not one, even when it is the same chord.
 pub(super) fn function_of(entry: &ActionRingEntry) -> Option<Function> {
-    let label = entry.custom_label()?;
-    APPS.into_iter()
-        .flat_map(AppFunctions::functions)
-        .find(|function| &function.action() == entry.action() && function.is_named(label))
+    APPS.into_iter().find_map(|app| app.function_of(entry))
 }
 
 /// What a slot holds once `action` replaces its content. A function's name and

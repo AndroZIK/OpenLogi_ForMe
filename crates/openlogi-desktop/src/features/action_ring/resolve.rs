@@ -19,7 +19,7 @@ pub(crate) const APP: AppFunctions = AppFunctions {
     title_key: "resolve.functions",
     description_key: "resolve.functions_description",
     use_starter_set_key: "resolve.use_starter_set",
-    matches: |file| {
+    matches: |file, _| {
         file == "resolve.exe" || file.starts_with("com.blackmagic-design.davinciresolve")
     },
     groups: GROUPS,
