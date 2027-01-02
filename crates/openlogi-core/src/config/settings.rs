@@ -940,6 +940,32 @@ pub enum GamingKeyMode {
     NineButtons,
 }
 
+/// Which sounds of a game a mouse with a haptic motor plays as vibration.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GameHaptics {
+    /// None: nothing listens to the game.
+    #[default]
+    Off,
+    /// Only sounds about as loud as the loudest lately, such as own shots.
+    LoudOnly,
+    /// Also sounds clearly quieter than those.
+    Balanced,
+    /// Nearly every sudden sound.
+    Most,
+}
+
+impl GameHaptics {
+    /// Every choice, from none to most.
+    pub const ALL: [Self; 4] = [Self::Off, Self::LoudOnly, Self::Balanced, Self::Most];
+
+    /// Whether games are left without vibration.
+    #[must_use]
+    pub const fn is_off(&self) -> bool {
+        matches!(self, Self::Off)
+    }
+}
+
 /// Vertical wheel reporting resolution for HID++ `0x2121 HiResWheel`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

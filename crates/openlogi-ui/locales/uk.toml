@@ -406,6 +406,12 @@ momentum_custom_general_on = "Ця миша має власні налаштув
 momentum_custom_general_off = "Ця миша має власні налаштування. У Налаштування › Загальні ковзання вимкнено."
 momentum_use_general = "Використовувати загальні налаштування"
 momentum_override_count = "Миші з власними налаштуваннями: %{count}"
+game_haptics = "Вібрація в іграх"
+game_haptics_sounds = "Які звуки відчувати"
+game_haptics_description = "OpenLogi слухає гру, відкриту на екрані, і передає різкі гучні звуки, наприклад постріли й вибухи, короткою вібрацією. Інших програм він не чує і звук не зберігає."
+game_haptics_loud_only = "Лише гучні"
+game_haptics_balanced = "Помірно"
+game_haptics_most = "Майже всі"
 
 [actions]
 bind_control = "Прив'язати %{name}"

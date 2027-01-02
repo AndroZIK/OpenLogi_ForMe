@@ -406,6 +406,12 @@ momentum_custom_general_on = "Cette souris a ses propres réglages. Dans Réglag
 momentum_custom_general_off = "Cette souris a ses propres réglages. Dans Réglages › Général, le glissement est désactivé."
 momentum_use_general = "Utiliser les réglages généraux"
 momentum_override_count = "Souris avec leurs propres réglages : %{count}"
+game_haptics = "Vibration dans les jeux"
+game_haptics_sounds = "Sons à ressentir"
+game_haptics_description = "OpenLogi écoute le jeu au premier plan et restitue les sons forts et soudains, comme les tirs et les explosions, par de courtes vibrations. Il n'entend aucun autre programme et n'enregistre aucun son."
+game_haptics_loud_only = "Forts seulement"
+game_haptics_balanced = "Équilibré"
+game_haptics_most = "La plupart"
 
 [actions]
 bind_control = "Attribuer %{name}"

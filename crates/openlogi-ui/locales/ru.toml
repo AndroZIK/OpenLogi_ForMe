@@ -406,6 +406,12 @@ momentum_custom_general_on = "У этой мыши свои настройки. 
 momentum_custom_general_off = "У этой мыши свои настройки. В разделе Настройки › Основные скольжение выключено."
 momentum_use_general = "Использовать общие настройки"
 momentum_override_count = "Мыши со своими настройками: %{count}"
+game_haptics = "Вибрация в играх"
+game_haptics_sounds = "Какие звуки чувствовать"
+game_haptics_description = "OpenLogi слушает игру, открытую на экране, и передаёт резкие громкие звуки, например выстрелы и взрывы, короткой вибрацией. Другие программы он не слышит и звук не сохраняет."
+game_haptics_loud_only = "Только громкие"
+game_haptics_balanced = "Средне"
+game_haptics_most = "Почти все"
 
 [actions]
 bind_control = "Назначить %{name}"

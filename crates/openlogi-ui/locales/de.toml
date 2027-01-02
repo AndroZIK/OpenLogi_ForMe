@@ -406,6 +406,12 @@ momentum_custom_general_on = "Diese Maus hat eigene Einstellungen. In Einstellun
 momentum_custom_general_off = "Diese Maus hat eigene Einstellungen. In Einstellungen › Allgemein ist das Gleiten aus."
 momentum_use_general = "Allgemeine Einstellungen verwenden"
 momentum_override_count = "Mäuse mit eigenen Einstellungen: %{count}"
+game_haptics = "Vibration in Spielen"
+game_haptics_sounds = "Spürbare Geräusche"
+game_haptics_description = "OpenLogi hört dem Spiel im Vordergrund zu und gibt plötzliche laute Geräusche wie Schüsse und Explosionen als kurze Vibrationen wieder. Andere Programme hört es nicht, und es speichert keinen Ton."
+game_haptics_loud_only = "Nur laute"
+game_haptics_balanced = "Ausgewogen"
+game_haptics_most = "Die meisten"
 
 [actions]
 bind_control = "%{name} zuweisen"

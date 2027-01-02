@@ -22,6 +22,8 @@ openlogi-ui = { path = "../openlogi-ui" }
 openlogi-camera = { path = "../openlogi-camera" }
 # Only whether this OS has a clipboard Flow can sync; the agent uses it.
 openlogi-clipboard = { path = "../openlogi-clipboard" }
+# Only whether this OS lets OpenLogi listen to a game; the agent listens.
+openlogi-game-sound = { path = "../openlogi-game-sound" }
 openlogi-hook = { path = "../openlogi-hook" }
 openlogi-assets = { path = "../openlogi-assets" }
 openlogi-ipc = { path = "../openlogi-ipc" }

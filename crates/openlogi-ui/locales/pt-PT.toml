@@ -406,6 +406,12 @@ momentum_custom_general_on = "Este rato tem definições próprias. Em Definiç�
 momentum_custom_general_off = "Este rato tem definições próprias. Em Definições › Geral, o deslize está desativado."
 momentum_use_general = "Usar definições gerais"
 momentum_override_count = "Ratos com definições próprias: %{count}"
+game_haptics = "Vibração nos jogos"
+game_haptics_sounds = "Sons a sentir"
+game_haptics_description = "O OpenLogi ouve o jogo em primeiro plano e reproduz sons altos e repentinos, como tiros e explosões, em vibrações curtas. Não ouve outros programas nem guarda qualquer som."
+game_haptics_loud_only = "Só os altos"
+game_haptics_balanced = "Equilibrado"
+game_haptics_most = "A maioria"
 
 [actions]
 bind_control = "Atribuir %{name}"

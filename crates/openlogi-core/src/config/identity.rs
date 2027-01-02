@@ -289,6 +289,7 @@ pub(super) fn fold(device: &mut DeviceConfig, legacy: DeviceConfig, route_key: &
         report_rate,
         pointer_speed,
         force_sensing,
+        game_haptics,
         disabled_keys,
         onboard_memory,
         gshift_bindings,
@@ -364,6 +365,9 @@ pub(super) fn fold(device: &mut DeviceConfig, legacy: DeviceConfig, route_key: &
     // Only a mode the user picked is evidence; the default is never-set.
     if device.gaming_key_mode == GamingKeyMode::default() {
         device.gaming_key_mode = gaming_key_mode;
+    }
+    if device.game_haptics.is_off() {
+        device.game_haptics = game_haptics;
     }
     // Both entries' bindings survive, so their pages must remain reachable.
     device.keypad_pages = device.keypad_pages.max(keypad_pages);

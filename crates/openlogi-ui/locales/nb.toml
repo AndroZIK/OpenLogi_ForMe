@@ -406,6 +406,12 @@ momentum_custom_general_on = "Denne musen har egne innstillinger. I Innstillinge
 momentum_custom_general_off = "Denne musen har egne innstillinger. I Innstillinger › Generelt er gliding av."
 momentum_use_general = "Bruk generelle innstillinger"
 momentum_override_count = "Mus med egne innstillinger: %{count}"
+game_haptics = "Vibrasjon i spill"
+game_haptics_sounds = "Lyder du kjenner"
+game_haptics_description = "OpenLogi lytter til spillet i forgrunnen og gjengir plutselige høye lyder, som skudd og eksplosjoner, som korte vibrasjoner. Andre programmer høres ikke, og ingen lyd lagres."
+game_haptics_loud_only = "Bare høye"
+game_haptics_balanced = "Balansert"
+game_haptics_most = "De fleste"
 
 [actions]
 bind_control = "Tilordne %{name}"

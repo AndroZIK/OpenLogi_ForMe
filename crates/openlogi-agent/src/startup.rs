@@ -33,7 +33,7 @@ pub(crate) struct Core {
     pub(crate) event_monitor: Arc<EventMonitor>,
     pub(crate) inputs: InputServices,
     pub(crate) backlight_overlay: BacklightOverlayManager,
-    pub(crate) ring_haptics: server::RingHapticPlayer,
+    pub(crate) haptics: server::HapticPlayer,
     pub(crate) pairing: Arc<pairing::PairingManager>,
     #[cfg(target_os = "macos")]
     pub(crate) server: AgentServer,
@@ -83,7 +83,7 @@ pub(crate) async fn bootstrap(config: Config) -> Option<Core> {
         event_monitor,
         inputs,
         backlight_overlay,
-        ring_haptics: server.ring_haptics.clone(),
+        haptics: server.haptics.clone(),
         pairing,
         #[cfg(target_os = "macos")]
         server,

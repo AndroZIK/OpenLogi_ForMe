@@ -26,6 +26,7 @@ openlogi-agent-core = { path = "../openlogi-agent-core" }
 openlogi-core = { path = "../openlogi-core", features = ["logging", "worker"] }
 openlogi-device = { path = "../openlogi-device" }
 openlogi-fixture = { workspace = true }
+openlogi-game-sound = { path = "../openlogi-game-sound" }
 openlogi-hid = { path = "../openlogi-hid" }
 openlogi-hook = { path = "../openlogi-hook" }
 openlogi-ipc = { path = "../openlogi-ipc" }

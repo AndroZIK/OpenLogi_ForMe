@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use super::button_map::{deserialize_button_map, deserialize_button_maps_by_app};
 use super::settings::{
-    CameraControls, CameraStreamMode, GKeyOwner, GamingKeyMode, GestureOwner, LightSettings,
-    Lighting, MomentumScrolling, OnboardMemory, ScrollResolution, SmartShift,
+    CameraControls, CameraStreamMode, GKeyOwner, GameHaptics, GamingKeyMode, GestureOwner,
+    LightSettings, Lighting, MomentumScrolling, OnboardMemory, ScrollResolution, SmartShift,
     ThumbwheelSensitivity, deserialize_gesture_owner,
 };
 use super::{ConfigKey, default_true, is_false};
@@ -353,6 +353,9 @@ pub struct DeviceConfig {
     /// `None` means "never set — leave the device's force alone".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub force_sensing: Option<u16>,
+    /// Short vibrations on the sudden loud sounds of the game in front.
+    #[serde(skip_serializing_if = "GameHaptics::is_off")]
+    pub game_haptics: GameHaptics,
     /// `None` leaves the firmware unmanaged; an explicit empty set re-enables every
     /// known key.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -498,6 +501,7 @@ impl Default for DeviceConfig {
             report_rate: None,
             pointer_speed: None,
             force_sensing: None,
+            game_haptics: GameHaptics::Off,
             disabled_keys: None,
             onboard_memory: None,
             gshift_bindings: BTreeMap::new(),
@@ -644,6 +648,8 @@ struct RawDeviceConfig {
     pointer_speed: Option<PointerSpeed>,
     #[serde(default)]
     force_sensing: Option<u16>,
+    #[serde(default)]
+    game_haptics: GameHaptics,
     disabled_keys: Option<BTreeSet<DisableKey>>,
     onboard_memory: Option<OnboardMemory>,
     #[serde(default, deserialize_with = "deserialize_button_map")]
@@ -724,6 +730,7 @@ impl From<RawDeviceConfig> for DeviceConfig {
             report_rate: raw.report_rate,
             pointer_speed: raw.pointer_speed,
             force_sensing: raw.force_sensing,
+            game_haptics: raw.game_haptics,
             disabled_keys: raw.disabled_keys,
             onboard_memory: raw.onboard_memory,
             gshift_bindings: raw.gshift_bindings,
@@ -739,7 +746,7 @@ impl From<RawDeviceConfig> for DeviceConfig {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{ConfigKey, DeviceConfig, DisableKey, KeypadPage};
+    use super::{ConfigKey, DeviceConfig, DisableKey, GameHaptics, KeypadPage};
 
     #[test]
     fn host_switch_targets_round_trip_as_physical_keys() -> Result<(), Box<dyn std::error::Error>> {
@@ -796,5 +803,23 @@ mod tests {
         assert_eq!(device.keypad_pages, KeypadPage::FIRST);
         assert!(!toml::to_string(&device)?.contains("keypad_pages"));
         Ok(())
+    }
+
+    /// Left out while off, so an older version still reads the file.
+    #[test]
+    fn vibration_in_games_is_saved_only_when_it_is_on() {
+        let mut config = DeviceConfig::default();
+        assert!(
+            !toml::to_string(&config)
+                .expect("saves")
+                .contains("game_haptics")
+        );
+        config.game_haptics = GameHaptics::LoudOnly;
+        let saved = toml::to_string(&config).expect("saves");
+        assert!(saved.contains("game_haptics = \"loud_only\""), "{saved}");
+        assert_eq!(
+            toml::from_str::<DeviceConfig>(&saved).expect("loads"),
+            config
+        );
     }
 }

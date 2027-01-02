@@ -406,6 +406,12 @@ momentum_custom_general_on = "Tällä hiirellä on omat asetukset. Kohdassa Aset
 momentum_custom_general_off = "Tällä hiirellä on omat asetukset. Kohdassa Asetukset › Yleiset liuku ei ole käytössä."
 momentum_use_general = "Käytä yleisiä asetuksia"
 momentum_override_count = "Hiiret, joilla on omat asetukset: %{count}"
+game_haptics = "Värinä peleissä"
+game_haptics_sounds = "Tunnettavat äänet"
+game_haptics_description = "OpenLogi kuuntelee etualalla olevaa peliä ja toistaa äkilliset kovat äänet, kuten laukaukset ja räjähdykset, lyhyinä värinöinä. Se ei kuule muita ohjelmia eikä tallenna ääntä."
+game_haptics_loud_only = "Vain kovat"
+game_haptics_balanced = "Tasapainoinen"
+game_haptics_most = "Useimmat"
 
 [actions]
 bind_control = "Määritä %{name}"
