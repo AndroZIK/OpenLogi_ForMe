@@ -497,6 +497,8 @@ fn persisted_action_variant_names_are_stable() {
         "VolumeDown",
         "VolumeUp",
         "Workflow",
+        "ZoomIn",
+        "ZoomOut",
     ];
     expected.sort_unstable();
     assert_eq!(actual, expected);
@@ -1212,5 +1214,16 @@ fn illustrator_commands_are_persisted_by_name() {
         assert_eq!(toml::from_str::<Action>(&text).expect("reads"), action);
         assert!(names.insert(command.translation_key()), "{command:?}");
         assert!(names.insert(command.label()), "{command:?}");
+    }
+}
+
+#[test]
+fn zooming_has_a_step_each_way_and_never_scrolls() {
+    for (action, step) in [
+        (Action::ZoomIn, ValueStep::Increase),
+        (Action::ZoomOut, ValueStep::Decrease),
+    ] {
+        assert_eq!(action.effect(), Effect::Zoom(step));
+        assert_eq!(action.effect().scroll_fallback(), None);
     }
 }

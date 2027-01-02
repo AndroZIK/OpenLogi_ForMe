@@ -1589,6 +1589,13 @@ fn illustrator_commands() {
     );
 }
 
+#[test]
+fn zoom_actions() {
+    use openlogi_core::binding::Action;
+    assert_wire(&Action::ZoomIn, "56");
+    assert_wire(&Action::ZoomOut, "57");
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {

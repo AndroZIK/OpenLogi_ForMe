@@ -18,14 +18,14 @@ use openlogi_core::binding::{
 };
 use openlogi_core::config::AppControls;
 
-use super::{browser, illustrator, lightroom, photoshop, resolve};
+use super::{browser, figma, illustrator, lightroom, photoshop, resolve};
 use crate::features::binding_editor::editor_section;
 use crate::state::AppState;
 use crate::ui::components::MenuRow;
 use crate::ui::theme::{Palette, Typography as _};
 
 /// Every application with functions of its own.
-pub(crate) const APPS: [&AppFunctions; 7] = [
+pub(crate) const APPS: [&AppFunctions; 8] = [
     &photoshop::APP,
     &resolve::APP,
     &lightroom::CLASSIC,
@@ -33,6 +33,7 @@ pub(crate) const APPS: [&AppFunctions; 7] = [
     &browser::CHROMIUM,
     &browser::FIREFOX,
     &illustrator::APP,
+    &figma::APP,
 ];
 
 /// What OpenLogi knows about one application.
@@ -157,9 +158,9 @@ impl AppFunctions {
             .flat_map(|group| group.functions.iter().copied())
     }
 
-    /// The function of this application `entry` was filled from. Another
-    /// application can have one with the same shortcut and name.
-    fn function_of(&self, entry: &ActionRingEntry) -> Option<Function> {
+    /// The function `entry` was filled from. A shortcut someone typed or named
+    /// themselves is not one, even when it is the same chord.
+    pub(super) fn function_of(&self, entry: &ActionRingEntry) -> Option<Function> {
         let label = entry.custom_label()?;
         self.functions()
             .find(|function| &function.action() == entry.action() && function.is_named(label))
@@ -275,23 +276,21 @@ impl Function {
     }
 }
 
-/// The function `entry` was filled from. A shortcut someone typed or named
-/// themselves is not one, even when it is the same chord.
-pub(super) fn function_of(entry: &ActionRingEntry) -> Option<Function> {
-    APPS.into_iter().find_map(|app| app.function_of(entry))
-}
-
 /// What a slot holds once `action` replaces its content. A function's name and
 /// icon describe that function only, so they go with it, while an icon the
-/// user chose stays.
+/// user chose stays. Applications share some shortcuts and names, such as a move
+/// tool on V, but not always the icon.
 pub(super) fn replacement(current: &ActionRingEntry, action: RingAction) -> ActionRingEntry {
-    let function = function_of(current);
+    let functions: Vec<Function> = APPS
+        .into_iter()
+        .filter_map(|app| app.function_of(current))
+        .collect();
     let icon = current
         .custom_icon()
-        .filter(|icon| function.is_none_or(|function| function.icon != *icon));
+        .filter(|icon| functions.iter().all(|function| function.icon != *icon));
     let label = current
         .custom_label()
-        .filter(|_| function.is_none())
+        .filter(|_| functions.is_empty())
         .map(str::to_owned);
     ActionRingEntry::presented(action, icon, label)
 }

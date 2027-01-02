@@ -180,6 +180,7 @@ pub(super) fn execute(action: &Action) {
         Effect::ValueOrScroll(step, scroll) => step_value_or_scroll(step, scroll),
         Effect::Playhead(step) => press_combo(&step.frame_key()),
         Effect::Slider(step) => press_combo(&step.field_key()),
+        Effect::Zoom(step) => zoom(step),
         Effect::Node(effect) => node_effect::apply(effect),
         Effect::Illustrator(command) => illustrator::run(command),
         Effect::Media(key) => dispatch_media(key),
@@ -488,6 +489,30 @@ fn send_scroll(delta: QuantizedScroll) {
     }
 }
 
+/// The wheel zooms at the pointer, where the zoom shortcut would keep the middle
+/// of the window in place.
+fn zoom(step: ValueStep) {
+    let layout = ForegroundLayout::current();
+    super::with_held_output(|held| {
+        send_inputs(&zoom_inputs(step, layout, &KeysDown::current(held)));
+    });
+}
+
+/// A Control key that is already down is left alone, as [`KeysDown`] explains.
+fn zoom_inputs(step: ValueStep, layout: ForegroundLayout, down: &KeysDown) -> Vec<INPUT> {
+    let control = (!down.contains(VK_LCONTROL)).then(|| Key::for_vk(VK_LCONTROL, layout));
+    let notch = match step {
+        ValueStep::Increase => WHEEL_DELTA,
+        ValueStep::Decrease => -WHEEL_DELTA,
+    };
+    control
+        .map(|key| key_input(key, KeyPhase::Down))
+        .into_iter()
+        .chain([mouse_input(MOUSEEVENTF_WHEEL, notch)])
+        .chain(control.map(|key| key_input(key, KeyPhase::Up)))
+        .collect()
+}
+
 fn step_value(step: ValueStep) {
     if focused_field::is_focused() {
         press_combo(&step.field_key());
@@ -684,7 +709,7 @@ fn mouse_input(flags: u32, data: i32) -> INPUT {
 mod tests {
     use std::sync::Mutex;
 
-    use openlogi_core::binding::{KeyCombo, KeyboardUsage, NativeAction, Shortcut};
+    use openlogi_core::binding::{KeyCombo, KeyboardUsage, NativeAction, Shortcut, ValueStep};
     use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -694,14 +719,15 @@ mod tests {
     };
 
     use super::{
-        ForegroundLayout, HeldKey, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
-        KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, Key, KeyPhase, KeysDown, ShortcutKeys,
-        VK_BROWSER_BACK, VK_BROWSER_FORWARD, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_HOME,
-        VK_INSERT, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MEDIA_NEXT_TRACK,
-        VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK, VK_MENU, VK_NEXT, VK_PRIOR, VK_RIGHT, VK_RWIN,
-        VK_S, VK_SHIFT, VK_SNAPSHOT, VK_UP, VK_VOLUME_DOWN, VK_VOLUME_MUTE, VK_VOLUME_UP,
-        chord_inputs, combo, combo_inputs, combo_modifiers, held_key, is_extended_key, key_input,
-        modifier_down_with, native_chord, send_inputs, shell_command,
+        ForegroundLayout, HeldKey, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
+        KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, Key, KeyPhase, KeysDown, MOUSEEVENTF_WHEEL,
+        ShortcutKeys, VK_BROWSER_BACK, VK_BROWSER_FORWARD, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END,
+        VK_HOME, VK_INSERT, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN,
+        VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK, VK_MENU, VK_NEXT, VK_PRIOR,
+        VK_RIGHT, VK_RWIN, VK_S, VK_SHIFT, VK_SNAPSHOT, VK_UP, VK_VOLUME_DOWN, VK_VOLUME_MUTE,
+        VK_VOLUME_UP, chord_inputs, combo, combo_inputs, combo_modifiers, held_key,
+        is_extended_key, key_input, modifier_down_with, native_chord, send_inputs, shell_command,
+        zoom_inputs,
     };
 
     fn usage(label: &str) -> KeyboardUsage {
@@ -935,6 +961,34 @@ mod tests {
 
     /// The chord's up edge would release the modifier while the user still holds it
     /// on the keyboard, and the next click would arrive without it (#2413).
+    #[test]
+    fn a_zoom_step_turns_the_wheel_while_control_is_down() {
+        let layout = ForegroundLayout::current();
+        let wheel = |inputs: &[INPUT]| {
+            inputs
+                .iter()
+                .filter(|input| input.r#type == INPUT_MOUSE)
+                .map(|input| {
+                    // SAFETY: a mouse input holds `mi`.
+                    let mi = unsafe { input.Anonymous.mi };
+                    assert_eq!(mi.dwFlags, MOUSEEVENTF_WHEEL);
+                    mi.mouseData.cast_signed()
+                })
+                .collect::<Vec<_>>()
+        };
+        for (step, notch) in [(ValueStep::Increase, 120), (ValueStep::Decrease, -120)] {
+            let inputs = zoom_inputs(step, layout, &KeysDown::default());
+            assert_eq!(wheel(&inputs), [notch]);
+            assert_eq!(inputs.len(), 3);
+            assert_eq!(edges(&inputs[..1]), [(VK_LCONTROL, false)]);
+            assert_eq!(edges(&inputs[2..]), [(VK_LCONTROL, true)]);
+
+            let held = zoom_inputs(step, layout, &KeysDown(vec![VK_LCONTROL]));
+            assert_eq!(wheel(&held), [notch]);
+            assert_eq!(held.len(), 1, "the user's own Control key stays down");
+        }
+    }
+
     #[test]
     fn chord_leaves_modifiers_already_down_alone() {
         let layout = ForegroundLayout::current();

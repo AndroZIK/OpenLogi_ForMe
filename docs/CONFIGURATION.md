@@ -292,7 +292,10 @@ Common device fields are:
   `"illustrator"` stands for the Illustrator controls: the wheel and the side
   buttons do what they do in Photoshop, except that on macOS the wheel only
   scrolls, and the ring holds common functions and folders of tools, Pathfinder,
-  arrange and align commands, or on macOS of tools and panels
+  arrange and align commands, or on macOS of tools and panels;
+  `"figma"` stands for the controls of the Figma desktop app: the wheel scrolls
+  sideways, Back undoes, Forward redoes, and the ring has layout and component
+  functions and two folders, for alignment and for the view
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -767,6 +770,11 @@ which some browsers, such as Firefox with its default setting, take as the tab u
 last. On macOS both pairs press the Tab chords. Bound to the thumb wheel, `TabLeft`
 and `TabRight` repeat as it turns, where `PrevTab` and `NextTab` switch once per
 roll.
+
+`ZoomIn` and `ZoomOut` zoom at the pointer with one step of Ctrl and the mouse
+wheel on Windows, which Figma and browsers understand. macOS and Linux press the
+shortcut Cmd or Ctrl with `=` and `-` instead. Bound to the thumb wheel, they
+repeat as it turns.
 
 `ApplyColorSpaceTransform` puts DaVinci Resolve's Color Space Transform on the
 color node under the pointer. On the Actions Ring, that is the node the ring was

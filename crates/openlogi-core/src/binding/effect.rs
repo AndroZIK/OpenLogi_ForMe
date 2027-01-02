@@ -49,6 +49,8 @@ pub enum Effect<'a> {
     Playhead(PlayheadStep),
     /// Step the slider under the pointer.
     Slider(ValueStep),
+    /// Zoom the document in on an increase, and out on a decrease.
+    Zoom(ValueStep),
     /// Put an effect on the color node under the pointer.
     Node(NodeEffect),
     /// Have Adobe Illustrator run a menu command.
@@ -430,6 +432,8 @@ impl Action {
             Action::DecreaseSlider => Effect::Slider(ValueStep::Decrease),
             Action::ApplyColorSpaceTransform => Effect::Node(NodeEffect::ColorSpaceTransform),
             Action::RunIllustratorCommand(command) => Effect::Illustrator(*command),
+            Action::ZoomIn => Effect::Zoom(ValueStep::Increase),
+            Action::ZoomOut => Effect::Zoom(ValueStep::Decrease),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 

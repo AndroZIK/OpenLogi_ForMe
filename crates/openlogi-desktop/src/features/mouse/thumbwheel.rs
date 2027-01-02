@@ -66,10 +66,11 @@ pub(crate) enum ThumbwheelPreset {
     Playhead,
     PlayheadReversed,
     Slider,
+    Zoom,
 }
 
 impl ThumbwheelPreset {
-    pub(crate) const ALL: [Self; 24] = [
+    pub(crate) const ALL: [Self; 25] = [
         Self::BackForward,
         Self::UndoRedo,
         Self::BrushSizeOrValue,
@@ -94,6 +95,7 @@ impl ThumbwheelPreset {
         Self::Playhead,
         Self::PlayheadReversed,
         Self::Slider,
+        Self::Zoom,
     ];
 
     #[must_use]
@@ -138,6 +140,7 @@ impl ThumbwheelPreset {
             Self::Playhead => (Action::PlayheadForward, Action::PlayheadBack),
             Self::PlayheadReversed => (Action::PlayheadBack, Action::PlayheadForward),
             Self::Slider => (Action::DecreaseSlider, Action::IncreaseSlider),
+            Self::Zoom => (Action::ZoomOut, Action::ZoomIn),
         };
         ThumbwheelPair { backward, forward }
     }
@@ -179,6 +182,7 @@ impl ThumbwheelPreset {
             Self::Playhead => "pointer.playhead",
             Self::PlayheadReversed => "pointer.playhead_reversed",
             Self::Slider => "pointer.slider",
+            Self::Zoom => "pointer.zoom",
         }
     }
 
@@ -205,6 +209,7 @@ impl ThumbwheelPreset {
             Self::TextCursor | Self::TextCursorReversed => "action-icons/type.svg",
             Self::Playhead | Self::PlayheadReversed => "action-icons/play.svg",
             Self::Slider => "action-icons/sliders-horizontal.svg",
+            Self::Zoom => "action-icons/zoom-in.svg",
         }
     }
 }
@@ -257,6 +262,7 @@ mod tests {
             (Action::PlayheadForward, Action::PlayheadBack),
             (Action::PlayheadBack, Action::PlayheadForward),
             (Action::DecreaseSlider, Action::IncreaseSlider),
+            (Action::ZoomOut, Action::ZoomIn),
         ];
 
         assert_eq!(expected.len(), ThumbwheelPreset::ALL.len());

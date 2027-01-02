@@ -216,6 +216,8 @@ pub enum AppControls {
     Firefox,
     /// Adobe Illustrator.
     Illustrator,
+    /// Figma.
+    Figma,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2
