@@ -557,6 +557,7 @@ fn easy_switch_channel_icons() {
     assert_wire(&ActionRingIcon::Channel3, "38");
     assert_wire(&ActionRingIcon::Move, "39");
     assert_wire(&ActionRingIcon::Ruler, "5e");
+    assert_wire(&ActionRingIcon::Headphones, "5f");
 }
 
 /// The agent identity is frozen: a helper from any build has to be able to
@@ -1552,6 +1553,18 @@ fn playhead_actions() {
 fn node_effect_actions() {
     use openlogi_core::binding::Action;
     assert_wire(&Action::ApplyColorSpaceTransform, "50");
+}
+
+#[test]
+fn audio_output_actions() {
+    use openlogi_core::binding::{Action, AudioOutput, AudioOutputs};
+    assert_wire(&Action::NextAudioOutput, "51");
+    let outputs = AudioOutputs::new(vec![AudioOutput {
+        id: "a".into(),
+        name: "b".into(),
+    }])
+    .expect("one device is enough");
+    assert_wire(&Action::SwitchAudioOutput(outputs), "520101610162");
 }
 
 /// Raw device values as varints, all of them past one byte.

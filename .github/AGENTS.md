@@ -177,7 +177,7 @@ Host clippy on macOS is not CI's `clippy` job. For linux cfg outside camera:
 ```sh
 cargo clippy --target aarch64-unknown-linux-musl \
   -p openlogi-hook -p openlogi-inject -p openlogi-hid -p openlogi-hidpp \
-  -p openlogi-core -p openlogi-ipc -p openlogi-clipboard \
+  -p openlogi-core -p openlogi-ipc -p openlogi-clipboard -p openlogi-audio \
   -p openlogi-permissions --all-targets -- -D warnings
 ```
 

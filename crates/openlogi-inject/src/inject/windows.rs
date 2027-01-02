@@ -177,6 +177,7 @@ pub(super) fn execute(action: &Action) {
         Effect::Caret(step) => step_caret(step),
         Effect::ValueOrScroll(step, scroll) => step_value_or_scroll(step, scroll),
         Effect::Playhead(step) => press_combo(&step.frame_key()),
+        Effect::AudioOutput(outputs) => super::switch_audio_output(outputs),
         Effect::Node(effect) => node_effect::apply(effect),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(native),

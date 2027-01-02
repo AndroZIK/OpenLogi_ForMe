@@ -67,6 +67,7 @@ const ACTION_ICONS: &[(&str, &[u8])] = &[
     ("action-icons/globe.svg", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/action-icons/globe.svg"))),
     ("action-icons/grid-3x3.svg", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/action-icons/grid-3x3.svg"))),
     ("action-icons/group.svg", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/action-icons/group.svg"))),
+    ("action-icons/headphones.svg", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/action-icons/headphones.svg"))),
     ("action-icons/heart.svg", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/action-icons/heart.svg"))),
     ("action-icons/image-upscale.svg", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/action-icons/image-upscale.svg"))),
     ("action-icons/keyboard.svg", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/action-icons/keyboard.svg"))),

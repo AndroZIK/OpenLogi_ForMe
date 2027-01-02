@@ -12,6 +12,7 @@
 //! compile rather than silently no-op-ing.
 
 use super::action::{Action, WorkflowStep};
+use super::audio_output::AudioOutput;
 use super::key_combo::KeyCombo;
 
 /// What firing an [`Action`] should do, independent of platform.
@@ -50,6 +51,9 @@ pub enum Effect<'a> {
     Node(NodeEffect),
     /// Fire a media/volume key.
     Media(MediaKey),
+    /// Play sound through the next of these devices that is connected, or the
+    /// next connected device of any kind when none is named.
+    AudioOutput(&'a [AudioOutput]),
     /// A window-manager or power action with no shared cross-platform chord.
     Native(NativeAction),
     /// A power-user scripting escape hatch.
@@ -417,6 +421,8 @@ impl Action {
             Action::PlayheadBack => Effect::Playhead(PlayheadStep::Back),
             Action::PlayheadForward => Effect::Playhead(PlayheadStep::Forward),
             Action::ApplyColorSpaceTransform => Effect::Node(NodeEffect::ColorSpaceTransform),
+            Action::NextAudioOutput => Effect::AudioOutput(&[]),
+            Action::SwitchAudioOutput(outputs) => Effect::AudioOutput(outputs.as_slice()),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),
 
