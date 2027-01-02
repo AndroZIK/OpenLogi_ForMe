@@ -416,7 +416,9 @@ impl ActionRingIcon {
 }
 
 impl ActionRingIcon {
-    const fn for_adjustment(adjustment: PhotoshopAdjustment) -> Self {
+    /// The icon a Photoshop slider has unless the user picks another.
+    #[must_use]
+    pub const fn for_adjustment(adjustment: PhotoshopAdjustment) -> Self {
         match adjustment {
             PhotoshopAdjustment::Exposure => Self::Aperture,
             PhotoshopAdjustment::Offset | PhotoshopAdjustment::Lightness => Self::Levels,

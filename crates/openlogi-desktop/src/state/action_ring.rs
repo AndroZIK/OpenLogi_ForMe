@@ -1,6 +1,6 @@
 use openlogi_core::app::AppProfileKey;
 use openlogi_core::binding::{
-    ActionRingConfig, ActionRingEntry, ActionRingIcon, ActionRingLayout, ActionRingPosition,
+    ActionRingConfig, ActionRingEntry, ActionRingIcon, ActionRingItem, ActionRingLayout, ActionRingPosition,
     ActionRingSize, ActionRingSlot, RingAction,
 };
 
@@ -117,6 +117,14 @@ impl AppState {
                 layout.place(position, entry);
             }
         })
+    }
+
+    /// Put a ready-made set on the ring of the open profile.
+    pub fn fill_action_ring(
+        &mut self,
+        items: impl IntoIterator<Item = (ActionRingSlot, ActionRingItem)>,
+    ) -> StateEvents {
+        self.edit_action_ring_layout("Actions Ring slots", |layout| layout.slots.extend(items))
     }
 
     /// Whether the open layout has been saved, rather than standing in for a
