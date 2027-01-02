@@ -4,7 +4,7 @@ use openlogi_core::config::{AppControls, DeviceConfig};
 
 use super::{AppState, ConfigKey, DeviceRecord, StateEvent, StateEvents};
 use crate::features::action_ring::app_functions::{APPS, AppFunctions};
-use crate::features::action_ring::{photoshop, resolve};
+use crate::features::action_ring::{browser, photoshop, resolve};
 use crate::features::mouse::thumbwheel::ThumbwheelPreset;
 
 impl AppState {
@@ -47,6 +47,7 @@ impl AppState {
             return StateEvents::none();
         }
         self.config.edit(|config| {
+            browser::define_alias(&mut config.apps, app.marker);
             let aliases = config.apps.clone();
             for key in &keys {
                 config.edit_device(key, |device| {
@@ -84,15 +85,17 @@ fn later_change(app: &AppFunctions) -> Option<LaterChange> {
             AppControls::ResolveColorSpace,
             resolve::update_first_controls,
         )),
+        AppControls::Browser | AppControls::Firefox => None,
     }
 }
 
 /// A profile of the application the user already has is completed, never
-/// overwritten: its key would win over `profile`, and its choices are theirs.
+/// overwritten: its key would win over `default_profile`, and its choices are
+/// theirs.
 fn add_controls(
     device: &mut DeviceConfig,
     app: &AppFunctions,
-    profile: &AppProfileKey,
+    default_profile: &AppProfileKey,
     aliases: &AppAliases,
 ) {
     let ring = &mut device.action_ring.per_app;
@@ -104,11 +107,15 @@ fn add_controls(
         .filter(|key| app.applies_to_profile(key, aliases))
         .cloned()
         .collect();
-    if profiles.is_empty() {
-        profiles.push(profile.clone());
+    // A profile shared by several applications is needed beside those of single
+    // ones, which leave the others without controls.
+    let adds_shared =
+        aliases.for_profile_key(default_profile).is_some() && !profiles.contains(default_profile);
+    if profiles.is_empty() || adds_shared {
+        profiles.push(default_profile.clone());
     }
     for profile in profiles {
-        if !has_ring {
+        if !has_ring || (adds_shared && profile == *default_profile) {
             let mut layout = device.action_ring.default.clone();
             layout.slots.extend((app.starter_set)());
             device.action_ring.per_app.insert(profile.clone(), layout);

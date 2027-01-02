@@ -206,6 +206,10 @@ pub enum AppControls {
     /// every keyboard layout can type, in place of what [`Self::Resolve`] first
     /// stood for.
     ResolveColorSpace,
+    /// Chrome, Edge, and the other browsers built on Chromium.
+    Browser,
+    /// Firefox and the browsers built on it.
+    Firefox,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

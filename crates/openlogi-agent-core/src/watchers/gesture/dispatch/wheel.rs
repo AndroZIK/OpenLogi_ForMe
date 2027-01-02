@@ -400,7 +400,10 @@ fn advance_non_repeatable(
 }
 
 fn is_repeatable(action: &Action) -> bool {
-    matches!(action, Action::VolumeUp | Action::VolumeDown) || is_fine_step(action)
+    matches!(
+        action,
+        Action::VolumeUp | Action::VolumeDown | Action::TabLeft | Action::TabRight
+    ) || is_fine_step(action)
 }
 
 fn is_fine_step(action: &Action) -> bool {

@@ -18,14 +18,19 @@ use openlogi_core::binding::{
 };
 use openlogi_core::config::AppControls;
 
-use super::{photoshop, resolve};
+use super::{browser, photoshop, resolve};
 use crate::features::binding_editor::editor_section;
 use crate::state::AppState;
 use crate::ui::components::MenuRow;
 use crate::ui::theme::{Palette, Typography as _};
 
 /// Every application with functions of its own.
-pub(crate) const APPS: [&AppFunctions; 2] = [&photoshop::APP, &resolve::APP];
+pub(crate) const APPS: [&AppFunctions; 4] = [
+    &photoshop::APP,
+    &resolve::APP,
+    &browser::CHROMIUM,
+    &browser::FIREFOX,
+];
 
 /// What OpenLogi knows about one application.
 pub(crate) struct AppFunctions {

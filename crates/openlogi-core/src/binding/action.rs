@@ -288,6 +288,14 @@ pub enum Action {
     /// Windows only. Resolve has no command for it, so the effect is dragged
     /// from Resolve's effects panel, which is opened first if need be.
     ApplyColorSpaceTransform,
+    /// Switch to the tab on the left of the current one.
+    ///
+    /// [`Action::PrevTab`] presses Ctrl+Shift+Tab, which Firefox and Opera can
+    /// take as the tab used last. Ctrl+PageUp always goes by the order of the
+    /// tab strip. Bound to the thumb wheel, it repeats as the wheel turns.
+    TabLeft,
+    /// The opposite of [`Action::TabLeft`].
+    TabRight,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -367,6 +375,8 @@ macro_rules! for_each_unit_action {
             ReopenTab "Reopen Tab" "actions.reopen_tab" Browser ReopenTab,
             NextTab "Next Tab" "actions.next_tab" Browser NextTab,
             PrevTab "Previous Tab" "actions.previous_tab" Browser PreviousTab,
+            TabLeft "Tab to the Left" "actions.tab_left" Browser PreviousTab,
+            TabRight "Tab to the Right" "actions.tab_right" Browser NextTab,
             ReloadPage "Reload Page" "actions.reload_page" Browser Reload,
             MissionControl "Mission Control" "actions.mission_control" Navigation Grid,
             AppExpose "App Exposé" "actions.app_expose" Navigation Layers,
