@@ -277,7 +277,10 @@ Common device fields are:
   playhead, Back splits the clip, Forward deletes the selected clip and leaves the
   gap, and the ring adds and toggles color nodes and puts Color Space Transform on
   one. `"resolve_color_space"` joins it once the controls an earlier version had
-  set up there have that effect, and a split shortcut every keyboard can type
+  set up there have that effect, and a split shortcut every keyboard can type.
+  `"figma"` stands for the controls of the Figma desktop app: the wheel scrolls
+  sideways, Back undoes, Forward redoes, and the ring has layout and component
+  functions and two folders, for alignment and for the view
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS

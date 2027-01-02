@@ -8,6 +8,7 @@ use super::*;
 use crate::features::action_ring::ActionRingPanel;
 
 const RESOLVE: &str = r"c:\program files\blackmagic design\davinci resolve\resolve.exe";
+const FIGMA: &str = r"c:\users\me\appdata\local\figma\app-126.9.13\figma.exe";
 const PHOTOSHOP: &str = r"c:\program files\adobe\adobe photoshop 2026\photoshop.exe";
 
 fn ring_action(action: Action) -> RingAction {
@@ -258,7 +259,11 @@ fn a_profile_finds_its_own_application() {
     ] {
         assert_eq!(id(key), Some("resolve"), "{key}");
     }
+    for key in [FIGMA, "exe:figma.exe", "com.figma.Desktop"] {
+        assert_eq!(id(key), Some("figma"), "{key}");
+    }
     for key in [
+        r"c:\users\me\appdata\local\figma\app-126.9.13\figma_agent.exe",
         r"c:\program files\blackmagic design\davinci resolve\fuscript.exe",
         "exe:resolver.exe",
     ] {
@@ -282,5 +287,29 @@ fn a_resolve_profile_offers_resolve_functions(cx: &mut TestAppContext) {
             resolve::APP.function_of(top).map(|f| f.name_key),
             Some("resolve.add_outside_node")
         );
+    });
+}
+
+#[gpui::test]
+fn the_figma_starter_set_brings_its_folders(cx: &mut TestAppContext) {
+    let _locale = crate::services::i18n::LOCALE_LOCK.lock().unwrap();
+    let cx = open_panel(cx);
+    open_profile(FIGMA, cx);
+
+    click("ring-figma-starter-set", cx);
+    cx.update(|_, cx| {
+        let ring = AppState::try_read(cx).expect("state").current_action_ring();
+        let layout = &ring.per_app[&AppProfileKey::from(FIGMA)];
+        assert_eq!(layout.slots.len(), ActionRingSlot::ALL.len());
+        let align = layout.folder(ActionRingSlot::Right).expect("a folder");
+        assert_eq!(align.custom_label(), Some("Align"));
+        assert_eq!(align.slots.len(), 7);
+        assert!(
+            align
+                .slots
+                .values()
+                .all(|entry| figma::APP.function_of(entry).is_some())
+        );
+        assert!(layout.folder(ActionRingSlot::Bottom).is_some());
     });
 }
