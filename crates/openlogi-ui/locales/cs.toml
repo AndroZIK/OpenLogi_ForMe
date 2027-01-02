@@ -406,6 +406,12 @@ momentum_custom_general_on = "Tato myš má vlastní nastavení. V Nastavení �
 momentum_custom_general_off = "Tato myš má vlastní nastavení. V Nastavení › Obecné je klouzání vypnuté."
 momentum_use_general = "Použít obecná nastavení"
 momentum_override_count = "Myši s vlastním nastavením: %{count}"
+game_haptics = "Vibrace ve hrách"
+game_haptics_sounds = "Které zvuky cítit"
+game_haptics_description = "OpenLogi poslouchá hru v popředí a náhlé hlasité zvuky, například výstřely a výbuchy, přehrává jako krátké vibrace. Jiné programy neslyší a žádný zvuk neukládá."
+game_haptics_loud_only = "Jen hlasité"
+game_haptics_balanced = "Vyváženě"
+game_haptics_most = "Většina"
 
 [actions]
 bind_control = "Přiřadit %{name}"

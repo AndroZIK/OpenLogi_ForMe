@@ -1,10 +1,10 @@
-//! Which device-wide haptic enables the Actions Ring still owes back.
+//! Which device-wide haptic enables OpenLogi still owes back.
 //!
-//! Arming may turn a device's haptic engine on for a ring session
+//! Arming may turn a device's haptic engine on for a ring session or a game
 //! ([`openlogi_hid::ensure_haptics_armed_on`]). That flag is device-wide, so
 //! leaving it on would override a user who turned haptics off in another app.
 //! This ledger decides when each enable is handed back; the worker in
-//! [`super::RingHapticPlayer`] does the I/O.
+//! [`super::HapticPlayer`] does the I/O.
 
 use std::time::{Duration, Instant};
 
@@ -25,7 +25,8 @@ pub(super) struct Owed<R> {
     /// What arming proved, for the restore to check the device against.
     pub(super) restore: R,
     /// The newest session that may still play on the engine.
-    session: ActionRingSessionId,
+    /// `None` when only a game has.
+    session: Option<ActionRingSessionId>,
     /// When the restore is attempted without waiting any longer for a close.
     due: Instant,
 }
@@ -34,11 +35,16 @@ pub(super) struct Owed<R> {
 #[derive(Debug)]
 pub(super) struct RestoreLedger<R> {
     owed: Vec<Owed<R>>,
+    /// The device a game plays on. What it owes waits for the game to end.
+    held: Option<DeviceRoute>,
 }
 
 impl<R> Default for RestoreLedger<R> {
     fn default() -> Self {
-        Self { owed: Vec::new() }
+        Self {
+            owed: Vec::new(),
+            held: None,
+        }
     }
 }
 
@@ -65,7 +71,7 @@ impl<R> RestoreLedger<R> {
             }
         }
         if let Some(owed) = self.owed.iter_mut().find(|owed| owed.route == route) {
-            owed.session = session;
+            owed.session = Some(session);
             owed.due = ends;
             if let Some(restore) = restore {
                 owed.restore = restore;
@@ -74,7 +80,7 @@ impl<R> RestoreLedger<R> {
             self.owed.push(Owed {
                 route,
                 restore,
-                session,
+                session: Some(session),
                 due: ends,
             });
         }
@@ -84,27 +90,59 @@ impl<R> RestoreLedger<R> {
     /// the engine the next session plays on.
     pub(super) fn closed(&mut self, session: ActionRingSessionId, now: Instant) {
         for owed in &mut self.owed {
-            if owed.session <= session {
+            if owed.session <= Some(session) {
                 owed.due = owed.due.min(now);
             }
         }
     }
 
-    /// Leaving, or handing over to a replacement, ends every session.
+    /// A game plays on `route` until the next call; `None` ends it. `restore` is
+    /// `Some` when arming that device turned the engine on.
+    ///
+    /// Ring sessions come and go meanwhile. One that is open when the game ends
+    /// still keeps the engine until it closes.
+    pub(super) fn hold(&mut self, route: Option<DeviceRoute>, restore: Option<R>, now: Instant) {
+        if let Some(route) = &route
+            && let Some(restore) = restore
+        {
+            if let Some(owed) = self.owed.iter_mut().find(|owed| owed.route == *route) {
+                owed.restore = restore;
+            } else {
+                self.owed.push(Owed {
+                    route: route.clone(),
+                    restore,
+                    session: None,
+                    due: now,
+                });
+            }
+        }
+        self.held = route;
+    }
+
+    /// Leaving, or handing over to a replacement, ends every session and game.
     pub(super) fn leaving(&mut self, now: Instant) {
+        self.held = None;
         for owed in &mut self.owed {
             owed.due = owed.due.min(now);
         }
     }
 
     pub(super) fn next_due(&self) -> Option<Instant> {
-        self.owed.iter().map(|owed| owed.due).min()
+        self.owed
+            .iter()
+            .filter(|owed| self.held.as_ref() != Some(&owed.route))
+            .map(|owed| owed.due)
+            .min()
     }
 
     /// The restore is no longer owed unless the caller hands it back through
     /// [`Self::retry`].
     pub(super) fn take_due(&mut self, now: Instant) -> Option<Owed<R>> {
-        let index = self.owed.iter().position(|owed| owed.due <= now)?;
+        let held = self.held.as_ref();
+        let index = self
+            .owed
+            .iter()
+            .position(|owed| owed.due <= now && held != Some(&owed.route))?;
         Some(self.owed.swap_remove(index))
     }
 
@@ -243,6 +281,56 @@ mod tests {
         assert_eq!(due(&mut ledger, switched), vec![(mouse(), 7)]);
         ledger.closed(ActionRingSessionId::new(2), switched);
         assert_eq!(due(&mut ledger, switched), vec![(other_mouse(), 9)]);
+    }
+
+    #[test]
+    fn a_game_keeps_the_engine_on_over_ring_sessions_and_hands_it_back_once() {
+        let start = Instant::now();
+        let mut ledger = RestoreLedger::default();
+        ledger.hold(Some(mouse()), Some(7), start);
+        assert_eq!(ledger.next_due(), None, "nothing wakes the worker");
+        ledger.opened(ActionRingSessionId::new(1), mouse(), None, start);
+        ledger.closed(ActionRingSessionId::new(1), start);
+        let later = start + SESSION_LIFETIME;
+        assert_eq!(due(&mut ledger, later), vec![]);
+        ledger.hold(None, None, later);
+        assert_eq!(due(&mut ledger, later), vec![(mouse(), 7)]);
+        assert_eq!(ledger.next_due(), None);
+    }
+
+    #[test]
+    fn a_game_that_began_under_an_open_ring_outlasts_it() {
+        let start = Instant::now();
+        let mut ledger = RestoreLedger::default();
+        ledger.opened(ActionRingSessionId::new(1), mouse(), Some(7), start);
+        ledger.hold(Some(mouse()), None, start);
+        ledger.closed(ActionRingSessionId::new(1), start);
+        assert_eq!(due(&mut ledger, start), vec![]);
+        ledger.hold(None, None, start);
+        assert_eq!(due(&mut ledger, start), vec![(mouse(), 7)]);
+    }
+
+    #[test]
+    fn a_ring_still_open_when_the_game_ends_keeps_the_engine_until_it_closes() {
+        let start = Instant::now();
+        let mut ledger = RestoreLedger::default();
+        ledger.hold(Some(mouse()), Some(7), start);
+        ledger.opened(ActionRingSessionId::new(1), mouse(), None, start);
+        ledger.hold(None, None, start);
+        assert_eq!(due(&mut ledger, start), vec![]);
+        ledger.closed(ActionRingSessionId::new(1), start);
+        assert_eq!(due(&mut ledger, start), vec![(mouse(), 7)]);
+    }
+
+    #[test]
+    fn leaving_or_another_mouse_ends_a_game() {
+        let start = Instant::now();
+        let mut ledger = RestoreLedger::default();
+        ledger.hold(Some(mouse()), Some(7), start);
+        ledger.hold(Some(other_mouse()), Some(9), start);
+        assert_eq!(due(&mut ledger, start), vec![(mouse(), 7)]);
+        ledger.leaving(start);
+        assert_eq!(due(&mut ledger, start), vec![(other_mouse(), 9)]);
     }
 
     #[test]

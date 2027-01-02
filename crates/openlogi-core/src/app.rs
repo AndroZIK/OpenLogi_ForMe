@@ -84,6 +84,13 @@ impl AppId {
     pub fn as_str(&self) -> &str {
         self.as_ref()
     }
+
+    /// Whether this is a game that a store installed in its library, or that is
+    /// in a `Games` directory at the root of a drive.
+    #[must_use]
+    pub fn is_game(&self) -> bool {
+        games::is_game(self)
+    }
 }
 
 impl std::ops::Deref for AppId {

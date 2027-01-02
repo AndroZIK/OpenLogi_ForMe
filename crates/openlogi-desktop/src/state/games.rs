@@ -1,6 +1,7 @@
 use openlogi_core::app::AppProfileKey;
 use openlogi_core::binding::{Action, ButtonId};
-use openlogi_core::config::AppControls;
+use openlogi_core::config::{AppControls, GameHaptics};
+use tracing::debug;
 
 use super::{AppState, ConfigKey, DeviceRecord, StateEvent, StateEvents};
 
@@ -13,6 +14,40 @@ const SIDE_BUTTON_KEYS: [(ButtonId, &str); 3] = [
 ];
 
 impl AppState {
+    /// Whether the selected device can vibrate with games on this computer.
+    pub(crate) fn current_game_haptics_supported(&self) -> bool {
+        openlogi_game_sound::SUPPORTED
+            && self
+                .current_record()
+                .is_some_and(|record| record.capabilities_or_presumed().haptic_feedback)
+    }
+
+    /// Which sounds of a game the selected device plays as vibration.
+    pub(crate) fn current_game_haptics(&self) -> GameHaptics {
+        self.current_record()
+            .and_then(DeviceRecord::persistent_config_key)
+            .map_or(GameHaptics::Off, |key| self.config.device(key).game_haptics)
+    }
+
+    pub(crate) fn commit_game_haptics(&mut self, sounds: GameHaptics) -> StateEvents {
+        let events = self.for_current_device(StateEvent::DeviceConfigChanged);
+        let Some(key) = self
+            .current_record()
+            .and_then(DeviceRecord::persistent_config_key)
+            .cloned()
+        else {
+            debug!("no persistent device key — vibration in games ignored");
+            return events;
+        };
+        if self.config.device(&key).game_haptics == sounds {
+            return events;
+        }
+        self.config
+            .edit(|config| config.edit_device(&key, |device| device.game_haptics = sounds));
+        self.persist_and_reload("vibration in games");
+        events
+    }
+
     /// Give every mouse with a thumb wheel the games profile, once.
     pub(crate) fn add_games_profiles(&mut self) -> StateEvents {
         let keys = self

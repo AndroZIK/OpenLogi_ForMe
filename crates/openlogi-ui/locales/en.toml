@@ -406,6 +406,12 @@ momentum_custom_general_on = "This mouse has its own settings. In Settings › G
 momentum_custom_general_off = "This mouse has its own settings. In Settings › General, the glide is off."
 momentum_use_general = "Use General settings"
 momentum_override_count = "Mice with their own settings: %{count}"
+game_haptics = "Vibration in games"
+game_haptics_sounds = "Sounds to feel"
+game_haptics_description = "OpenLogi listens to the game in front and plays its sudden loud sounds, such as shots and explosions, as short vibrations. It hears no other program and saves no sound."
+game_haptics_loud_only = "Loud only"
+game_haptics_balanced = "Balanced"
+game_haptics_most = "Most"
 
 [actions]
 bind_control = "Bind %{name}"

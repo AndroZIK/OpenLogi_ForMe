@@ -665,6 +665,20 @@ pub fn frontmost_application() -> Option<ForegroundApp> {
     Backend::frontmost_app()
 }
 
+/// The application [`frontmost_application`] reports, with the process whose
+/// window is in front. Always `None` off Windows, where nothing needs it.
+#[must_use]
+pub fn frontmost_application_process() -> Option<(ForegroundApp, openlogi_core::app::ProcessId)> {
+    #[cfg(target_os = "windows")]
+    {
+        windows::frontmost_application_process()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
 /// A nonblocking atomic snapshot for input callbacks: it does not query AppKit
 /// on the caller's thread.
 #[must_use]
