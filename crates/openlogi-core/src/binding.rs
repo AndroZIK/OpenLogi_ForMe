@@ -11,6 +11,7 @@
 
 mod action;
 mod action_ring;
+mod adjustment;
 mod application_target;
 mod button;
 mod category;
@@ -34,6 +35,7 @@ pub use action_ring::{
     ActionRingLayout, ActionRingPosition, ActionRingSize, ActionRingSlot, RingAction,
     RingActionError,
 };
+pub use adjustment::{AdjustmentScale, PhotoshopAdjustment, RingSlider};
 pub use application_target::{ApplicationTarget, ApplicationTargetError};
 pub use button::{ButtonId, GridKey, GridSlot, KeypadPage, ParseButtonIdError};
 pub use category::Category;

@@ -66,6 +66,9 @@ pub enum Effect<'a> {
     /// [`Action::HoldModifier`] is here because the agent holds its modifiers
     /// for the lifetime of the press (`openlogi_inject::press_hold_modifier`),
     /// so a one-shot dispatch has nothing to post.
+    ///
+    /// [`Action::AdjustPhotoshop`] is turned by the wheel while the Actions Ring
+    /// is open, never fired.
     AgentSide,
 }
 
@@ -464,7 +467,8 @@ impl Action {
             | Action::PreviousKeypadPage
             | Action::NextKeypadPage
             | Action::OpenApplication(_)
-            | Action::HoldModifier(_) => Effect::AgentSide,
+            | Action::HoldModifier(_)
+            | Action::AdjustPhotoshop(_) => Effect::AgentSide,
 
             Action::ScrollUp => Effect::Scroll(ScrollDirection::Up),
             Action::ScrollDown => Effect::Scroll(ScrollDirection::Down),
