@@ -13,15 +13,13 @@ use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 use futures::StreamExt as _;
-use openlogi_agent_core::action_ring::{
-    ActionRingActivation, ActionRingChoice, ActionRingManager, ActionRingMove,
-};
+use openlogi_agent_core::action_ring::{ActionRingActivation, ActionRingManager};
 use openlogi_agent_core::backlight_overlay::BacklightOverlayManager;
 use openlogi_agent_core::event_monitor::SharedEventMonitor;
 use openlogi_agent_core::observable::ObservableState;
 use openlogi_agent_core::orchestrator::{self, Orchestrator, SharedHandles};
 use openlogi_agent_core::runtime::ActionDispatcher;
-use openlogi_core::binding::ActionRingSlot;
+use openlogi_core::binding::ActionRingPosition;
 use openlogi_core::config::{ConfigFile, ConfigRevision, Lighting};
 use openlogi_core::device::DeviceInventory;
 use openlogi_core::hid::HostSlot;
@@ -614,9 +612,9 @@ impl Agent for AgentServer {
         self,
         _: Context,
         session_id: ActionRingSessionId,
-        slot: ActionRingSlot,
+        position: ActionRingPosition,
     ) -> Result<(), ActionRingCommandError> {
-        if let Some(hover) = self.action_ring.hover(session_id, slot)? {
+        if let Some(hover) = self.action_ring.hover(session_id, position)? {
             self.ring_haptics
                 .play(hover.haptic_route, RingFeedback::Hover);
         }
@@ -627,13 +625,10 @@ impl Agent for AgentServer {
         self,
         _: Context,
         session_id: ActionRingSessionId,
-        slot: ActionRingSlot,
+        position: ActionRingPosition,
     ) -> Result<(), ActionRingCommandError> {
-        match self.action_ring.activate(session_id, slot)? {
-            ActionRingChoice::Run(activation) => {
-                run_ring_activation(&self.dispatcher, &self.ring_haptics, session_id, activation);
-            }
-            ActionRingChoice::Moved(moved) => follow_ring_move(&self.ring_haptics, moved),
+        if let Some(activation) = self.action_ring.activate(session_id, position)? {
+            run_ring_activation(&self.dispatcher, &self.ring_haptics, session_id, activation);
         }
         Ok(())
     }
@@ -678,15 +673,6 @@ impl Agent for AgentServer {
     ) -> Result<(), ActionRingCommandError> {
         self.action_ring.unhover(session_id)
     }
-
-    async fn action_ring_back(
-        self,
-        _: Context,
-        session_id: ActionRingSessionId,
-    ) -> Result<(), ActionRingCommandError> {
-        follow_ring_move(&self.ring_haptics, self.action_ring.back(session_id)?);
-        Ok(())
-    }
 }
 
 pub(crate) fn run_ring_activation(
@@ -700,13 +686,6 @@ pub(crate) fn run_ring_activation(
     // After the confirmation buzz, so it plays before the engine is handed
     // back.
     haptics.end_session(session_id);
-}
-
-/// The level showing now takes over the haptic engine from the one before, which
-/// reports no close of its own.
-pub(crate) fn follow_ring_move(haptics: &RingHapticPlayer, moved: ActionRingMove) {
-    haptics.begin_session(moved.session_id, moved.haptic_route.clone());
-    haptics.play(moved.haptic_route, RingFeedback::Activation);
 }
 
 /// Spawning one task per hover let a fast pointer queue HID++ plays faster than

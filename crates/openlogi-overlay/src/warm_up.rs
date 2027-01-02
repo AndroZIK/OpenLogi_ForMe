@@ -17,7 +17,7 @@ use crate::platform;
 use crate::ring::{Geometry, RingPointer, RingView, ring_window_options, window_title};
 
 fn options() -> WindowOptions {
-    let edge = px(Geometry::of(ActionRingSize::Medium).window);
+    let edge = px(Geometry::sized(ActionRingSize::Medium, false).window);
     WindowOptions {
         show: false,
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(

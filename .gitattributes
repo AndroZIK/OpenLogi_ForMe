@@ -1,0 +1,2 @@
+# Built into the agent and sent to Photoshop, so it has to be the same everywhere.
+*.js text eol=lf

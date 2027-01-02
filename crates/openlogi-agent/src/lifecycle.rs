@@ -652,9 +652,6 @@ impl Running {
                 session_id,
                 activation,
             ),
-            ActionRingRelease::Moved(moved) => {
-                server::follow_ring_move(&self.ring_haptics, moved);
-            }
         }
     }
 

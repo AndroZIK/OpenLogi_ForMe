@@ -193,16 +193,19 @@ fn request_variant_order() {
     assert_wire(
         &AgentRequest::ActionRingHover {
             session_id: ActionRingSessionId::new(42),
-            slot: ActionRingSlot::TopRight,
+            position: ActionRingSlot::TopRight.into(),
         },
-        "132a01",
+        "132a0001",
     );
     assert_wire(
         &AgentRequest::ActionRingActivate {
             session_id: ActionRingSessionId::new(42),
-            slot: ActionRingSlot::TopRight,
+            position: ActionRingPosition {
+                folder: Some(ActionRingSlot::Top),
+                slot: ActionRingSlot::TopRight,
+            },
         },
-        "142a01",
+        "142a010001",
     );
     assert_wire(
         &AgentRequest::ActionRingCancel {
@@ -580,18 +583,24 @@ fn action_ring_types() {
                     label: "Cut".to_string(),
                     literal: false,
                     icon: ActionRingIcon::Keyboard,
-                    folder: true,
+                    folder: Some(BTreeMap::from([(
+                        ActionRingSlot::Right,
+                        ActionRingPresentation {
+                            label: "Up".to_string(),
+                            literal: false,
+                            icon: ActionRingIcon::Keyboard,
+                            folder: None,
+                        },
+                    )])),
                 },
             )]),
             language: Some("fr".to_string()),
             size: ActionRingSize::Large,
-            opening: ActionRingSessionId::new(41),
-            in_folder: true,
             value: None,
         },
-        // After the locale come the size, the opening session, the folder
-        // flag, and no slider value, one byte each here.
-        "2a0100034375740007010102667202290100",
+        // The folder's contents follow its icon; after the locale come the size
+        // and no slider value.
+        "2a0100034375740007010102025570000700010266720200",
     );
     assert_wire(
         &ActionRingValue {
@@ -604,14 +613,14 @@ fn action_ring_types() {
         },
         "010206022b3735",
     );
-    // The literal flag is one byte between label and icon, and the folder flag
-    // follows the icon.
+    // The literal flag is one byte between label and icon, and a folder's
+    // contents follow the icon.
     assert_wire(
         &ActionRingPresentation {
             label: "Cut".to_string(),
             literal: true,
             icon: ActionRingIcon::Keyboard,
-            folder: false,
+            folder: None,
         },
         "03437574010700",
     );
@@ -1639,17 +1648,6 @@ fn disable_keys_requests_are_appended() {
             desired: DisableKeysMask::CAPS_LOCK,
         },
         "2d000846303044434146450101",
-    );
-}
-
-/// Leaving a folder follows the indicator query in the service.
-#[test]
-fn action_ring_back_request() {
-    assert_wire(
-        &AgentRequest::ActionRingBack {
-            session_id: ActionRingSessionId::new(42),
-        },
-        "3b2a",
     );
 }
 
