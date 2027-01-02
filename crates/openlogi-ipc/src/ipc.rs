@@ -42,7 +42,8 @@ pub use succession::Identity;
 /// and `Action` gained `IncreaseValue`, `DecreaseValue`,
 /// `TextCursorLeft`, `TextCursorRight`, `IncreaseBrushOrScrollLeft` to
 /// `DecreaseBrushOrScrollLeft`, `PlayheadBack`,
-/// `PlayheadForward`, and `ApplyColorSpaceTransform`.
+/// `PlayheadForward`, `ApplyColorSpaceTransform`,
+/// `IncreaseSlider`, and `DecreaseSlider`.
 ///      `ActionRingPresentation` gained `folder`, and `action_ring_hover` and
 ///      `action_ring_activate` take an `ActionRingPosition`.
 ///      `KeyCombo` accepts the key usages of F21 to F24 (`0x70` to `0x73`).

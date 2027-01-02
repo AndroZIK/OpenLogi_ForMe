@@ -46,6 +46,8 @@ pub enum Effect<'a> {
     ValueOrScroll(ValueStep, ScrollDirection),
     /// Move a video editor's playhead.
     Playhead(PlayheadStep),
+    /// Step the slider under the pointer.
+    Slider(ValueStep),
     /// Put an effect on the color node under the pointer.
     Node(NodeEffect),
     /// Fire a media/volume key.
@@ -118,7 +120,7 @@ impl ScrollDirection {
     }
 }
 
-/// Which way an [`Effect::Value`] steps.
+/// Which way an [`Effect::Value`] or an [`Effect::Slider`] steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ValueStep {
     /// Towards a larger value.
@@ -128,7 +130,8 @@ pub enum ValueStep {
 }
 
 impl ValueStep {
-    /// The key that steps a focused value field.
+    /// The key that steps a focused value field, or the slider under the
+    /// pointer.
     #[must_use]
     pub fn field_key(self) -> KeyCombo {
         named_key(match self {
@@ -416,6 +419,8 @@ impl Action {
             }
             Action::PlayheadBack => Effect::Playhead(PlayheadStep::Back),
             Action::PlayheadForward => Effect::Playhead(PlayheadStep::Forward),
+            Action::IncreaseSlider => Effect::Slider(ValueStep::Increase),
+            Action::DecreaseSlider => Effect::Slider(ValueStep::Decrease),
             Action::ApplyColorSpaceTransform => Effect::Node(NodeEffect::ColorSpaceTransform),
             Action::Find => Effect::Shortcut(Shortcut::Find),
             Action::Save => Effect::Shortcut(Shortcut::Save),

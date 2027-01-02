@@ -288,6 +288,13 @@ pub enum Action {
     /// Windows only. Resolve has no command for it, so the effect is dragged
     /// from Resolve's effects panel, which is opened first if need be.
     ApplyColorSpaceTransform,
+    /// Raise the slider under the pointer with the Up key, as Lightroom does.
+    ///
+    /// Bound to the thumb wheel, it repeats as the wheel turns. Shift held on
+    /// the keyboard applies, for larger steps.
+    IncreaseSlider,
+    /// The opposite of [`Action::IncreaseSlider`].
+    DecreaseSlider,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -357,6 +364,8 @@ macro_rules! for_each_unit_action {
             DecreaseBrushOrScrollLeft "Decrease Brush Size or Scroll Left" "actions.decrease_brush_or_scroll_left" Editing Minus,
             PlayheadBack "Playhead Back" "actions.playhead_back" Editing ScrollLeft,
             PlayheadForward "Playhead Forward" "actions.playhead_forward" Editing ScrollRight,
+            IncreaseSlider "Increase Slider" "actions.increase_slider" Editing Plus,
+            DecreaseSlider "Decrease Slider" "actions.decrease_slider" Editing Minus,
             ApplyColorSpaceTransform "Color Space Transform on Node" "actions.apply_color_space_transform" Editing Palette only_on_windows,
             Find "Find" "actions.find" Editing Search,
             Save "Save" "common.save" Editing Save,

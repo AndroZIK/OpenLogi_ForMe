@@ -25,7 +25,7 @@ impl AppState {
         app: &AppFunctions,
         profile: &AppProfileKey,
     ) -> StateEvents {
-        let (later, update) = later_change(app);
+        let later = later_change(app);
         let keys: Vec<ConfigKey> = self
             .devices
             .records
@@ -38,7 +38,8 @@ impl AppState {
             .filter_map(DeviceRecord::sighting_key)
             .filter(|key| {
                 let added = &self.config.device(key).app_controls_added;
-                !added.contains(&app.marker) || !added.contains(&later)
+                !added.contains(&app.marker)
+                    || later.is_some_and(|(marker, _)| !added.contains(&marker))
             })
             .cloned()
             .collect();
@@ -52,7 +53,9 @@ impl AppState {
                     if device.app_controls_added.insert(app.marker) {
                         add_controls(device, app, profile, &aliases);
                     }
-                    if device.app_controls_added.insert(later) {
+                    if let Some((marker, update)) = later
+                        && device.app_controls_added.insert(marker)
+                    {
                         update(device, &aliases);
                     }
                 });
@@ -68,17 +71,20 @@ impl AppState {
     }
 }
 
+type LaterChange = (AppControls, fn(&mut DeviceConfig, &AppAliases));
+
 /// What was changed about the controls after the first mice had been set up, and
-/// the marker of a mouse that has the change.
-fn later_change(app: &AppFunctions) -> (AppControls, fn(&mut DeviceConfig, &AppAliases)) {
+/// the marker of a mouse that has the change. `None` where nothing was.
+fn later_change(app: &AppFunctions) -> Option<LaterChange> {
     match app.marker {
         AppControls::Photoshop | AppControls::PhotoshopWheelScroll => {
-            (AppControls::PhotoshopWheelScroll, replace_zooming_wheel)
+            Some((AppControls::PhotoshopWheelScroll, replace_zooming_wheel))
         }
-        AppControls::Resolve | AppControls::ResolveColorSpace => (
+        AppControls::Resolve | AppControls::ResolveColorSpace => Some((
             AppControls::ResolveColorSpace,
             resolve::update_first_controls,
-        ),
+        )),
+        AppControls::LightroomClassic | AppControls::Lightroom => None,
     }
 }
 
@@ -105,9 +111,7 @@ fn add_controls(
     for profile in profiles {
         if !has_ring {
             let mut layout = device.action_ring.default.clone();
-            for (slot, entry) in (app.starter_set)() {
-                layout.place(slot, entry);
-            }
+            layout.slots.extend((app.starter_set)());
             device.action_ring.per_app.insert(profile.clone(), layout);
         }
         let buttons = device.per_app_bindings.entry(profile).or_default();

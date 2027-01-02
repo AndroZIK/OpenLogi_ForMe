@@ -277,7 +277,11 @@ Common device fields are:
   playhead, Back splits the clip, Forward deletes the selected clip and leaves the
   gap, and the ring adds and toggles color nodes and puts Color Space Transform on
   one. `"resolve_color_space"` joins it once the controls an earlier version had
-  set up there have that effect, and a split shortcut every keyboard can type
+  set up there have that effect, and a split shortcut every keyboard can type.
+  `"lightroom_classic"` and `"lightroom"` stand for the controls of the two
+  Lightrooms: the wheel moves the slider under the pointer, Back undoes, Forward
+  redoes, and the ring holds editing functions with a folder of masks and one of
+  ratings
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -740,6 +744,11 @@ as it turns, and a fast turn presses Shift+Left and Shift+Right instead, one sec
 each in DaVinci Resolve. The keys go to the panel that has the keyboard focus, so
 in Resolve click the timeline first if the Media Pool has it.
 
+`IncreaseSlider` and `DecreaseSlider` press Up and Down, which in Lightroom move
+the slider under the pointer. Bound to the thumb wheel, they repeat for as long as
+it turns. Hold Shift on the keyboard for larger steps or, in Lightroom Classic, Alt
+for smaller ones.
+
 `ApplyColorSpaceTransform` puts DaVinci Resolve's Color Space Transform on the
 color node under the pointer. On the Actions Ring, that is the node the ring was
 opened over. Resolve has no command for it, so OpenLogi opens Resolve's effects
@@ -1095,6 +1104,12 @@ on Windows, which Photoshop uses for Proof Colors.
 A DaVinci Resolve profile, keyed by any path to `Resolve.exe` or by
 `exe:resolve.exe`, lists color node and editing functions in the same way. Resolve
 has no shortcut that adds one particular effect to a node.
+
+A Lightroom Classic profile and a Lightroom profile list each program's own
+functions: editing, masks, rating, and view. On Windows both programs are
+`lightroom.exe`. A path whose folder is `Adobe Lightroom CC`, where Adobe installs
+Lightroom, is Lightroom; any other path and `exe:lightroom.exe` are Lightroom
+Classic.
 
 The ring chooses a slot by direction. A slot lights up as soon as the pointer
 leaves the centre circle. Inside the circle nothing is chosen: a click there,
