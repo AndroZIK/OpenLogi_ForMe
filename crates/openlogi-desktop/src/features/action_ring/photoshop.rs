@@ -1,7 +1,7 @@
 //! Photoshop's functions and mouse controls.
 
 use openlogi_core::binding::{
-    Action, ActionRingEntry, ActionRingIcon, ActionRingSlot, ButtonId, RingAction,
+    Action, ActionRingEntry, ActionRingIcon, ActionRingItem, ActionRingSlot, ButtonId, RingAction,
 };
 use openlogi_core::config::AppControls;
 
@@ -14,7 +14,7 @@ pub(crate) const APP: AppFunctions = AppFunctions {
     description_key: "photoshop.functions_description",
     use_starter_set_key: "photoshop.use_starter_set",
     // The bundle id ends in a version for some releases.
-    matches: |file| file == "photoshop.exe" || file.starts_with("com.adobe.photoshop"),
+    matches: |file, _| file == "photoshop.exe" || file.starts_with("com.adobe.photoshop"),
     groups: GROUPS,
     starter_set,
     mouse_controls,
@@ -196,9 +196,9 @@ const GROUPS: &[Group] = &[
     },
 ];
 
-fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
+fn starter_set() -> Vec<(ActionRingSlot, ActionRingItem)> {
     let undo = RingAction::new(Action::Undo).ok().map(ActionRingEntry::new);
-    undo.map(|entry| (ActionRingSlot::Left, entry))
+    undo.map(|entry| (ActionRingSlot::Left, entry.into()))
         .into_iter()
         .chain(
             [
@@ -210,7 +210,7 @@ fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
                 (ActionRingSlot::BottomLeft, SWAP_COLORS),
                 (ActionRingSlot::TopLeft, CURVES),
             ]
-            .map(|(slot, function)| (slot, function.entry())),
+            .map(|(slot, function)| (slot, function.entry().into())),
         )
         .collect()
 }

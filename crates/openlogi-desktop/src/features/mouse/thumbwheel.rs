@@ -63,10 +63,11 @@ pub(crate) enum ThumbwheelPreset {
     TextCursorReversed,
     Playhead,
     PlayheadReversed,
+    Slider,
 }
 
 impl ThumbwheelPreset {
-    pub(crate) const ALL: [Self; 21] = [
+    pub(crate) const ALL: [Self; 22] = [
         Self::BackForward,
         Self::UndoRedo,
         Self::BrushSizeOrValue,
@@ -88,6 +89,7 @@ impl ThumbwheelPreset {
         Self::TextCursorReversed,
         Self::Playhead,
         Self::PlayheadReversed,
+        Self::Slider,
     ];
 
     #[must_use]
@@ -128,6 +130,7 @@ impl ThumbwheelPreset {
             // As the scrolling does: up goes left, towards the start.
             Self::Playhead => (Action::PlayheadForward, Action::PlayheadBack),
             Self::PlayheadReversed => (Action::PlayheadBack, Action::PlayheadForward),
+            Self::Slider => (Action::DecreaseSlider, Action::IncreaseSlider),
         };
         ThumbwheelPair { backward, forward }
     }
@@ -166,6 +169,7 @@ impl ThumbwheelPreset {
             Self::TextCursorReversed => "pointer.text_cursor_reversed",
             Self::Playhead => "pointer.playhead",
             Self::PlayheadReversed => "pointer.playhead_reversed",
+            Self::Slider => "pointer.slider",
         }
     }
 
@@ -189,6 +193,7 @@ impl ThumbwheelPreset {
             }
             Self::TextCursor | Self::TextCursorReversed => "action-icons/type.svg",
             Self::Playhead | Self::PlayheadReversed => "action-icons/play.svg",
+            Self::Slider => "action-icons/sliders-horizontal.svg",
         }
     }
 }
@@ -238,6 +243,7 @@ mod tests {
             (Action::TextCursorLeft, Action::TextCursorRight),
             (Action::PlayheadForward, Action::PlayheadBack),
             (Action::PlayheadBack, Action::PlayheadForward),
+            (Action::DecreaseSlider, Action::IncreaseSlider),
         ];
 
         assert_eq!(expected.len(), ThumbwheelPreset::ALL.len());

@@ -34,7 +34,10 @@ fn every_function_is_a_distinct_named_shortcut() {
 
 #[test]
 fn a_stored_function_survives_the_config_file_and_a_language_change() {
-    for function in APPS.into_iter().flat_map(AppFunctions::functions) {
+    for (app, function) in APPS
+        .into_iter()
+        .flat_map(|app| app.functions().map(move |function| (app, function)))
+    {
         let russian = rust_i18n::t!(function.name_key, locale = "ru").into_owned();
         let entry = ActionRingEntry::presented(
             ring_action(function.action()),
@@ -44,7 +47,7 @@ fn a_stored_function_survives_the_config_file_and_a_language_change() {
         let text = toml::to_string(&entry).expect("serializes");
         let read: ActionRingEntry = toml::from_str(&text).expect("deserializes");
         assert_eq!(read, entry);
-        assert_eq!(function_of(&read), Some(function));
+        assert_eq!(app.function_of(&read), Some(function));
     }
 }
 
@@ -251,8 +254,23 @@ fn a_profile_finds_its_own_application() {
         assert_eq!(id(key), Some("resolve"), "{key}");
     }
     for key in [
+        r"c:\program files\adobe\adobe lightroom classic\lightroom.exe",
+        r"d:\photo\lightroom.exe",
+        "exe:lightroom.exe",
+        "com.adobe.LightroomClassicCC7",
+    ] {
+        assert_eq!(id(key), Some("lightroom-classic"), "{key}");
+    }
+    for key in [
+        r"D:\Adobe\Adobe Lightroom CC\lightroom.exe",
+        "com.adobe.lightroomCC",
+    ] {
+        assert_eq!(id(key), Some("lightroom"), "{key}");
+    }
+    for key in [
         r"c:\program files\blackmagic design\davinci resolve\fuscript.exe",
         "exe:resolver.exe",
+        r"c:\program files\adobe\adobe lightroom classic\lightroomhelper.exe",
     ] {
         assert_eq!(id(key), None, "{key}");
     }

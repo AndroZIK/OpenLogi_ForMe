@@ -206,6 +206,10 @@ pub enum AppControls {
     /// every keyboard layout can type, in place of what [`Self::Resolve`] first
     /// stood for.
     ResolveColorSpace,
+    /// Adobe Lightroom Classic.
+    LightroomClassic,
+    /// Adobe Lightroom, the one that is not Classic.
+    Lightroom,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

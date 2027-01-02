@@ -406,7 +406,11 @@ fn is_repeatable(action: &Action) -> bool {
 fn is_fine_step(action: &Action) -> bool {
     matches!(
         action.effect(),
-        Effect::Value(_) | Effect::Caret(_) | Effect::ValueOrScroll(..) | Effect::Playhead(_)
+        Effect::Value(_)
+            | Effect::Caret(_)
+            | Effect::ValueOrScroll(..)
+            | Effect::Playhead(_)
+            | Effect::Slider(_)
     )
 }
 

@@ -7,7 +7,7 @@
 
 use openlogi_core::app::AppAliases;
 use openlogi_core::binding::{
-    Action, ActionRingEntry, ActionRingIcon, ActionRingSlot, ButtonId, RingAction,
+    Action, ActionRingEntry, ActionRingIcon, ActionRingItem, ActionRingSlot, ButtonId, RingAction,
 };
 use openlogi_core::config::{AppControls, DeviceConfig};
 
@@ -19,7 +19,7 @@ pub(crate) const APP: AppFunctions = AppFunctions {
     title_key: "resolve.functions",
     description_key: "resolve.functions_description",
     use_starter_set_key: "resolve.use_starter_set",
-    matches: |file| {
+    matches: |file, _| {
         file == "resolve.exe" || file.starts_with("com.blackmagic-design.davinciresolve")
     },
     groups: GROUPS,
@@ -104,9 +104,9 @@ const GROUPS: &[Group] = &[
     },
 ];
 
-fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
+fn starter_set() -> Vec<(ActionRingSlot, ActionRingItem)> {
     let undo = RingAction::new(Action::Undo).ok().map(ActionRingEntry::new);
-    undo.map(|entry| (ActionRingSlot::TopLeft, entry))
+    undo.map(|entry| (ActionRingSlot::TopLeft, entry.into()))
         .into_iter()
         .chain(
             [
@@ -118,7 +118,7 @@ fn starter_set() -> Vec<(ActionRingSlot, ActionRingEntry)> {
                 (ActionRingSlot::BottomLeft, TOGGLE_NODE),
                 (ActionRingSlot::Left, BYPASS_GRADES),
             ]
-            .map(|(slot, function)| (slot, function.entry())),
+            .map(|(slot, function)| (slot, function.entry().into())),
         )
         .collect()
 }

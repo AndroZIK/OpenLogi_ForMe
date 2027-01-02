@@ -427,6 +427,7 @@ fn persisted_action_variant_names_are_stable() {
         "CycleDpiPresets",
         "DecreaseBrushOrScrollLeft",
         "DecreaseBrushOrScrollRight",
+        "DecreaseSlider",
         "DecreaseValue",
         "DpiShift",
         "EasySwitchChannel1",
@@ -439,6 +440,7 @@ fn persisted_action_variant_names_are_stable() {
         "HoldShortcut",
         "IncreaseBrushOrScrollLeft",
         "IncreaseBrushOrScrollRight",
+        "IncreaseSlider",
         "IncreaseValue",
         "LaunchpadShow",
         "LeftClick",
@@ -1140,6 +1142,20 @@ fn a_brush_step_falls_back_to_scrolling_either_way() {
         assert_eq!(brush.effect().scroll_fallback(), None);
         assert_eq!(scroll.effect(), Effect::Scroll(direction));
         assert_eq!(direction.action(), scroll);
+    }
+}
+
+#[test]
+fn a_slider_step_presses_up_or_down() {
+    for (action, key) in [
+        (Action::IncreaseSlider, "Up"),
+        (Action::DecreaseSlider, "Down"),
+    ] {
+        let Effect::Slider(step) = action.effect() else {
+            panic!("{action:?} steps a slider");
+        };
+        assert_eq!(step.field_key(), key.parse().expect("a key"));
+        assert_eq!(action.effect().scroll_fallback(), None);
     }
 }
 

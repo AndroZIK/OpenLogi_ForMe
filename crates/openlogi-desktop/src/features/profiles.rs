@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, HashSet};
 use self::browse::ChosenApplication;
 pub(crate) use self::catalog::{AppCatalogPicker, ProfileIconCache};
 use self::shell::ProfileScopeShell;
+use crate::features::action_ring::app_functions::AppFunctions;
 use crate::state::{AppState, ConfigKey, DeviceRecord};
 use crate::ui::components::Confirmation;
 use crate::ui::theme::{self, Typography as _};
@@ -272,7 +273,15 @@ pub(crate) fn profile_name(state: &AppState, key: &AppProfileKey) -> String {
         .and_then(|(_, alias)| alias.display_name())
         .or_else(|| state.recent_app_name(key))
         .map_or_else(
-            || alias.map_or_else(|| friendly_app_name(key), |(name, _)| name.to_string()),
+            || {
+                alias.map_or_else(
+                    || {
+                        AppFunctions::for_profile(key, state.app_aliases())
+                            .map_or_else(|| friendly_app_name(key), AppFunctions::name)
+                    },
+                    |(name, _)| name.to_string(),
+                )
+            },
             str::to_string,
         )
 }
