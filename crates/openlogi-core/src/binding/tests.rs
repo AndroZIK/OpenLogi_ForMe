@@ -412,8 +412,8 @@ fn persisted_action_variant_names_are_stable() {
     let mut actual: Vec<String> = actions.into_iter().map(persisted_name).collect();
     // Absent from the Windows catalog; pinned in their own test instead.
     actual.retain(|name| !name.starts_with("MouseButton"));
-    // In the Windows catalog alone; pinned in its own test too.
-    actual.retain(|name| name != "ApplyColorSpaceTransform");
+    // In the Windows catalog alone; pinned in their own tests too.
+    actual.retain(|name| name != "ApplyColorSpaceTransform" && name != "ClipboardHistory");
     actual.sort();
     let mut expected = [
         "AppExpose",
@@ -1180,4 +1180,20 @@ fn color_space_transform_is_offered_where_it_works() {
         panic!("{action:?} acts on a node");
     };
     assert_eq!(effect.library_name(), "Color Space Transform");
+}
+
+#[test]
+fn clipboard_history_is_offered_where_the_system_has_one() {
+    use super::NativeAction;
+
+    let action = Action::ClipboardHistory;
+    assert_eq!(persisted_name(action.clone()), "ClipboardHistory");
+    assert_eq!(
+        Action::catalog().contains(&action),
+        cfg!(target_os = "windows")
+    );
+    assert_eq!(
+        action.effect(),
+        Effect::Native(NativeAction::ClipboardHistory)
+    );
 }

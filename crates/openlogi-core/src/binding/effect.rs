@@ -362,6 +362,8 @@ pub enum NativeAction {
     CaptureRegion,
     /// Put the computer to sleep.
     Sleep,
+    /// Open the history of copied items.
+    ClipboardHistory,
 }
 
 /// A power-user scripting escape hatch, borrowed from its [`Action`].
@@ -440,6 +442,7 @@ impl Action {
             Action::Screenshot => Effect::Native(NativeAction::Screenshot),
             Action::CaptureRegion => Effect::Native(NativeAction::CaptureRegion),
             Action::Sleep => Effect::Native(NativeAction::Sleep),
+            Action::ClipboardHistory => Effect::Native(NativeAction::ClipboardHistory),
 
             Action::PlayPause => Effect::Media(MediaKey::PlayPause),
             Action::NextTrack => Effect::Media(MediaKey::NextTrack),
