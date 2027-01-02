@@ -429,10 +429,11 @@ impl ActionRingIcon {
             PhotoshopAdjustment::Contrast
             | PhotoshopAdjustment::Shadows
             | PhotoshopAdjustment::Blacks => Self::Contrast,
-            PhotoshopAdjustment::Vibrance | PhotoshopAdjustment::Saturation => Self::Droplet,
+            PhotoshopAdjustment::Vibrance => Self::Gradient,
+            PhotoshopAdjustment::Saturation => Self::Droplet,
             PhotoshopAdjustment::Temperature => Self::Thermometer,
-            PhotoshopAdjustment::Tint
-            | PhotoshopAdjustment::CyanRed
+            PhotoshopAdjustment::Tint => Self::Pipette,
+            PhotoshopAdjustment::CyanRed
             | PhotoshopAdjustment::MagentaGreen
             | PhotoshopAdjustment::YellowBlue => Self::Sliders,
             PhotoshopAdjustment::Hue => Self::Palette,

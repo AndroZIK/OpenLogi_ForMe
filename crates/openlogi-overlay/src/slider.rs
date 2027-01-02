@@ -12,8 +12,10 @@ use openlogi_ui::color::{neutral, ring_accent};
 const FILL_L: f32 = 0.44;
 const TEXT: Hsla = neutral(1.0, 1.0);
 
-/// A value's text as a share of its slot's diameter, which fits the longest one.
+/// The size of a value's text as a share of its slot's diameter, for as many
+/// letters as fit at that size. A longer text is smaller.
 const TEXT_SIZE: f32 = 0.28;
+const LETTERS: f32 = 5.0;
 
 /// Straight pieces the round end of the fill is drawn with.
 const ARC_STEPS: u16 = 32;
@@ -21,6 +23,8 @@ const ARC_STEPS: u16 = 32;
 /// Covers a round slot of `diameter`, in place of its icon.
 pub(crate) fn face(value: &ActionRingValue, diameter: f32) -> impl IntoElement + use<> {
     let level = f32::from(value.level) / 100.0;
+    let letters = value.text.chars().fold(0.0_f32, |letters, _| letters + 1.0);
+    let text_size = px(diameter * TEXT_SIZE * (LETTERS / letters.max(1.0)).min(1.0));
     let fill = Hsla {
         l: FILL_L,
         ..ring_accent()
@@ -62,8 +66,8 @@ pub(crate) fn face(value: &ActionRingValue, diameter: f32) -> impl IntoElement +
         .child(
             div()
                 .relative()
-                .text_size(px(diameter * TEXT_SIZE))
-                .line_height(px(diameter * TEXT_SIZE))
+                .text_size(text_size)
+                .line_height(text_size)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(TEXT)
                 .whitespace_nowrap()
