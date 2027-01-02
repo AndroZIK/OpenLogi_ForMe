@@ -44,8 +44,8 @@ pub use defaults::{
     default_binding, default_binding_for, default_binding_on, default_gesture_binding,
 };
 pub use effect::{
-    CaretStep, Effect, MediaKey, MouseButton, NativeAction, PlayheadStep, Script, ScrollDirection,
-    Shortcut, ValueStep,
+    CaretStep, Effect, MediaKey, MouseButton, NativeAction, NodeEffect, PlayheadStep, Script,
+    ScrollDirection, Shortcut, ValueStep,
 };
 pub use g_keys::{GKey, GKeyProfile, GKeySlot, ModeKey};
 pub use gaming::{

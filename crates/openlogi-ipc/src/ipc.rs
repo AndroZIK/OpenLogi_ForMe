@@ -41,7 +41,8 @@ pub use succession::Identity;
 /// v50: `ActionRingIcon` gained the image-editing glyphs, `Move` to `Ruler`,
 /// and `Action` gained `IncreaseValue`, `DecreaseValue`,
 /// `TextCursorLeft`, `TextCursorRight`, `IncreaseBrushOrScrollLeft` to
-/// `DecreaseBrushOrScrollLeft`, `PlayheadBack`, and `PlayheadForward`.
+/// `DecreaseBrushOrScrollLeft`, `PlayheadBack`,
+/// `PlayheadForward`, and `ApplyColorSpaceTransform`.
 ///      `ActionRingPresentation` gained `folder`, `ActionRingInvocation` gained
 ///      `opening` and `in_folder`, and `action_ring_back` was appended.
 ///      `KeyCombo` accepts the key usages of F21 to F24 (`0x70` to `0x73`).

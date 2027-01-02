@@ -35,6 +35,8 @@ mod flick;
 mod space_switch;
 
 #[cfg(any(target_os = "windows", test))]
+mod node_effect;
+#[cfg(any(target_os = "windows", test))]
 mod photoshop;
 #[cfg(any(target_os = "windows", test))]
 mod question;
@@ -109,6 +111,24 @@ pub fn step_target(action: &Action) -> StepTarget {
         Effect::Caret(_) => StepTarget::Absent,
         _ => StepTarget::Present,
     }
+}
+
+/// Remember where the Actions Ring opens, which is where the pointer is now.
+pub fn mark_ring_origin() {
+    #[cfg(target_os = "windows")]
+    windows::mark_ring_origin();
+}
+
+/// Before an action chosen on the Actions Ring that acts on what is under the
+/// pointer: put the pointer back where the ring was opened. Any other action
+/// leaves it.
+pub fn return_to_ring_origin(action: &Action) {
+    #[cfg(target_os = "windows")]
+    if matches!(action.effect(), Effect::Node(_)) {
+        windows::return_to_ring_origin();
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = action;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

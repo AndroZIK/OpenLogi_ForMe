@@ -282,6 +282,12 @@ pub enum Action {
     PlayheadBack,
     /// The opposite of [`Action::PlayheadBack`].
     PlayheadForward,
+    /// Put DaVinci Resolve's Color Space Transform on the color node under the
+    /// pointer, or under the place where the Actions Ring was opened.
+    ///
+    /// Windows only. Resolve has no command for it, so the effect is dragged
+    /// from Resolve's effects panel, which is opened first if need be.
+    ApplyColorSpaceTransform,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -314,7 +320,8 @@ pub enum WorkflowStep {
 
 /// Each row is `Variant "Label" "i18n.key" Category Icon`, optionally followed
 /// by `not_pickable` for a row [`Action::catalog`] must omit, or
-/// `not_on_windows` for a row it omits on Windows only.
+/// `not_on_windows` or `only_on_windows` for a row it omits on Windows, or
+/// everywhere else.
 ///
 /// `macro_rules!` can only emit items into the module it is invoked from, so
 /// this table doesn't generate code itself — it forwards its rows verbatim to
@@ -350,6 +357,7 @@ macro_rules! for_each_unit_action {
             DecreaseBrushOrScrollLeft "Decrease Brush Size or Scroll Left" "actions.decrease_brush_or_scroll_left" Editing Minus,
             PlayheadBack "Playhead Back" "actions.playhead_back" Editing ScrollLeft,
             PlayheadForward "Playhead Forward" "actions.playhead_forward" Editing ScrollRight,
+            ApplyColorSpaceTransform "Color Space Transform on Node" "actions.apply_color_space_transform" Editing Palette only_on_windows,
             Find "Find" "actions.find" Editing Search,
             Save "Save" "common.save" Editing Save,
             BrowserBack "Browser Back" "actions.browser_back" Browser ArrowLeft,
@@ -500,6 +508,9 @@ macro_rules! derive_action_core {
     };
     (@item $variant:ident not_on_windows) => {
         (!cfg!(target_os = "windows")).then_some(Action::$variant)
+    };
+    (@item $variant:ident only_on_windows) => {
+        cfg!(target_os = "windows").then_some(Action::$variant)
     };
 }
 

@@ -4,7 +4,7 @@ use openlogi_core::config::{AppControls, DeviceConfig};
 
 use super::{AppState, ConfigKey, DeviceRecord, StateEvent, StateEvents};
 use crate::features::action_ring::app_functions::{APPS, AppFunctions};
-use crate::features::action_ring::photoshop;
+use crate::features::action_ring::{photoshop, resolve};
 use crate::features::mouse::thumbwheel::ThumbwheelPreset;
 
 impl AppState {
@@ -25,8 +25,7 @@ impl AppState {
         app: &AppFunctions,
         profile: &AppProfileKey,
     ) -> StateEvents {
-        // Photoshop's wheel was changed after the first mice had been set up.
-        let switches_wheel = app.marker == AppControls::Photoshop;
+        let (later, update) = later_change(app);
         let keys: Vec<ConfigKey> = self
             .devices
             .records
@@ -39,8 +38,7 @@ impl AppState {
             .filter_map(DeviceRecord::sighting_key)
             .filter(|key| {
                 let added = &self.config.device(key).app_controls_added;
-                !added.contains(&app.marker)
-                    || (switches_wheel && !added.contains(&AppControls::PhotoshopWheelScroll))
+                !added.contains(&app.marker) || !added.contains(&later)
             })
             .cloned()
             .collect();
@@ -54,12 +52,8 @@ impl AppState {
                     if device.app_controls_added.insert(app.marker) {
                         add_controls(device, app, profile, &aliases);
                     }
-                    if switches_wheel
-                        && device
-                            .app_controls_added
-                            .insert(AppControls::PhotoshopWheelScroll)
-                    {
-                        replace_zooming_wheel(device, &aliases);
+                    if device.app_controls_added.insert(later) {
+                        update(device, &aliases);
                     }
                 });
             }
@@ -71,6 +65,20 @@ impl AppState {
         keys.into_iter()
             .map(StateEvent::BindingsChanged)
             .fold(StateEvents::none(), StateEvents::and)
+    }
+}
+
+/// What was changed about the controls after the first mice had been set up, and
+/// the marker of a mouse that has the change.
+fn later_change(app: &AppFunctions) -> (AppControls, fn(&mut DeviceConfig, &AppAliases)) {
+    match app.marker {
+        AppControls::Photoshop | AppControls::PhotoshopWheelScroll => {
+            (AppControls::PhotoshopWheelScroll, replace_zooming_wheel)
+        }
+        AppControls::Resolve | AppControls::ResolveColorSpace => (
+            AppControls::ResolveColorSpace,
+            resolve::update_first_controls,
+        ),
     }
 }
 

@@ -40,6 +40,9 @@ use super::{HeldKey, HeldOutput, KeyPhase, QuantizedScroll, ScrollQuantizer, Ste
 
 mod focused_field;
 mod keyboard_layout;
+mod node_effect;
+
+pub(super) use node_effect::{mark_ring_origin, return_to_ring_origin};
 
 use keyboard_layout::ForegroundLayout;
 
@@ -174,6 +177,7 @@ pub(super) fn execute(action: &Action) {
         Effect::Caret(step) => step_caret(step),
         Effect::ValueOrScroll(step, scroll) => step_value_or_scroll(step, scroll),
         Effect::Playhead(step) => press_combo(&step.frame_key()),
+        Effect::Node(effect) => node_effect::apply(effect),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(native),
         Effect::Script(script) => super::dispatch_script(script),

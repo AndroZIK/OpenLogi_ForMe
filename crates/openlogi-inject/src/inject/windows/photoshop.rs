@@ -143,10 +143,15 @@ fn run(mut steps: Steps, queued: &Receiver<(ValueStep, Instant)>) {
 }
 
 pub(super) fn is_foreground() -> bool {
+    foreground_is("photoshop.exe")
+}
+
+/// Whether the app in front runs the executable `file`.
+pub(super) fn foreground_is(file: &str) -> bool {
     foreground_executable().is_some_and(|path| {
         path.rsplit('\\')
             .next()
-            .is_some_and(|name| name.eq_ignore_ascii_case("photoshop.exe"))
+            .is_some_and(|name| name.eq_ignore_ascii_case(file))
     })
 }
 

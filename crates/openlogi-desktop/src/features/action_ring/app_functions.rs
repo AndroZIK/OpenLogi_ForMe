@@ -1,6 +1,6 @@
 //! Ready-made functions and mouse controls of single applications.
 //!
-//! Each function is a default shortcut of the application, stored as an
+//! Nearly every function is a default shortcut of the application, stored as an
 //! ordinary [`Action::CustomShortcut`] with an icon and a name. The agent
 //! therefore needs no knowledge of the application, and no plug-in runs inside
 //! it. The cost is that a shortcut changed there no longer matches.
@@ -48,13 +48,21 @@ pub(crate) struct AppFunctions {
     pub(crate) profile: Option<&'static str>,
 }
 
-/// One function. `chord` is a [`KeyCombo`] literal, where `Cmd` is Control on
-/// Windows.
+/// One function.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Function {
     pub(super) name_key: &'static str,
-    pub(super) chord: &'static str,
+    pub(super) command: Command,
     pub(super) icon: ActionRingIcon,
+}
+
+/// What a function has the application do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Command {
+    /// Press a [`KeyCombo`] literal, where `Cmd` is Control on Windows.
+    Chord(&'static str),
+    /// [`Action::ApplyColorSpaceTransform`].
+    ColorSpaceTransform,
 }
 
 pub(super) struct Group {
@@ -69,7 +77,7 @@ pub(super) const fn function(
 ) -> Function {
     Function {
         name_key,
-        chord,
+        command: Command::Chord(chord),
         icon,
     }
 }
@@ -201,7 +209,12 @@ impl Function {
         reason = "every chord is a literal, and a test parses them all"
     )]
     pub(super) fn action(self) -> Action {
-        Action::CustomShortcut(self.chord.parse::<KeyCombo>().expect("a valid chord"))
+        match self.command {
+            Command::Chord(chord) => {
+                Action::CustomShortcut(chord.parse::<KeyCombo>().expect("a valid chord"))
+            }
+            Command::ColorSpaceTransform => Action::ApplyColorSpaceTransform,
+        }
     }
 
     #[expect(

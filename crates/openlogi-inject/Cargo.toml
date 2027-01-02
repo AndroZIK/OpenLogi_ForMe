@@ -68,6 +68,8 @@ windows-sys = { workspace = true, features = [
     # `CREATE_NO_WINDOW`, so the `cmd /C` behind `RunShellCommand` opens no
     # console window.
     "Win32_System_Threading",
+    # Positions in physical pixels, whatever the process is aware of.
+    "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     # The foreground window's thread, whose keyboard layout translates the
     # keys `SendInput` posts.
