@@ -277,7 +277,14 @@ Common device fields are:
   playhead, Back splits the clip, Forward deletes the selected clip and leaves the
   gap, and the ring adds and toggles color nodes and puts Color Space Transform on
   one. `"resolve_color_space"` joins it once the controls an earlier version had
-  set up there have that effect, and a split shortcut every keyboard can type
+  set up there have that effect, and a split shortcut every keyboard can type.
+  `"browser"` and `"firefox"` stand for the browser controls: the thumb wheel
+  goes through the tabs, Back and Forward go back and forward whatever they do
+  elsewhere, and the ring opens, closes, and reopens tabs, opens a private
+  window, goes back and forward, bookmarks all tabs in a new folder, and holds
+  bookmarking, history, downloads, and the address bar in a folder. Each is one profile for several browsers, keyed `app:browser` (Chrome,
+  Edge, Opera, Brave, Vivaldi, Yandex Browser, and others built on Chromium) and
+  `app:firefox`, whose alias is added to `[apps]` with it
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -578,7 +585,8 @@ Windows identifier with an upper-case letter.
 The desktop app shows an alias profile under the alias's name and the icon of
 its first identifier on this platform. It does not offer an application in
 Recent applications or All applications when that application already runs
-under a profile. The desktop app does not create aliases; write them here.
+under a profile. The desktop app creates only the two aliases of its
+browser controls; write any other here.
 
 ### Flow
 
@@ -739,6 +747,13 @@ of a video editor by one frame. Bound to the thumb wheel, they repeat for as lon
 as it turns, and a fast turn presses Shift+Left and Shift+Right instead, one second
 each in DaVinci Resolve. The keys go to the panel that has the keyboard focus, so
 in Resolve click the timeline first if the Media Pool has it.
+
+`TabLeft` and `TabRight` press Ctrl+PageUp and Ctrl+PageDown, which go by the
+order of the tab strip. `PrevTab` and `NextTab` press Ctrl+Shift+Tab and Ctrl+Tab,
+which some browsers, such as Firefox with its default setting, take as the tab used
+last. On macOS both pairs press the Tab chords. Bound to the thumb wheel, `TabLeft`
+and `TabRight` repeat as it turns, where `PrevTab` and `NextTab` switch once per
+roll.
 
 `ApplyColorSpaceTransform` puts DaVinci Resolve's Color Space Transform on the
 color node under the pointer. On the Actions Ring, that is the node the ring was
@@ -1095,6 +1110,11 @@ on Windows, which Photoshop uses for Proof Colors.
 A DaVinci Resolve profile, keyed by any path to `Resolve.exe` or by
 `exe:resolve.exe`, lists color node and editing functions in the same way. Resolve
 has no shortcut that adds one particular effect to a node.
+
+A browser profile lists functions in the same way: a private window, bookmarks,
+history, downloads, and the address bar. They are the shortcuts Chrome, Edge, and
+Firefox document; another browser can lack one, as Opera does for bookmarking all
+tabs.
 
 The ring chooses a slot by direction. A slot lights up as soon as the pointer
 leaves the centre circle. Inside the circle nothing is chosen: a click there,
