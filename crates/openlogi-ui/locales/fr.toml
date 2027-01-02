@@ -721,6 +721,25 @@ downloaded_images_size = "Les images téléchargées occupent actuellement %{siz
 cache_location = "Emplacement du cache"
 show_downloaded_images_description = "Afficher le dossier des images téléchargées dans votre gestionnaire de fichiers."
 
+[backup]
+backup = "Sauvegarde"
+save = "Enregistrer les réglages dans un fichier"
+save_description = "Tout dans un seul fichier : affectations des boutons, profils d’applications, anneau d’actions et réglages des appareils et de l’application."
+save_button = "Enregistrer…"
+restore = "Restaurer les réglages depuis un fichier"
+restore_description = "Remplace tous les réglages actuels par ceux du fichier."
+restore_button = "Choisir un fichier…"
+saved = "Enregistré dans %{file}."
+restored = "Réglages restaurés depuis %{file}."
+undone = "Les réglages précédents sont rétablis."
+dialog_failed = "Impossible d’ouvrir la fenêtre de sélection de fichier."
+nothing_to_save = "Les réglages actuels n’ont pas pu être chargés, il n’y a donc rien à enregistrer."
+save_failed = "Impossible d’enregistrer le fichier. Essayez un autre dossier."
+file_unreadable = "Impossible de lire le fichier. Vos réglages n’ont pas changé."
+file_not_a_backup = "Ce n’est pas un fichier de réglages OpenLogi, ou il est endommagé. Vos réglages n’ont pas changé."
+file_newer = "Ce fichier provient d’une version plus récente d’OpenLogi. Mettez OpenLogi à jour, puis réessayez. Vos réglages n’ont pas changé."
+restore_failed = "Impossible de remplacer les réglages. Rien n’a changé. Réessayez."
+
 [about]
 about_openlogi = "À propos d’OpenLogi"
 copy_diagnostics = "Copier le diagnostic"

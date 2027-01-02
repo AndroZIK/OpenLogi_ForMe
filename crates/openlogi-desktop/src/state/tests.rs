@@ -45,6 +45,7 @@ use super::{
 
 mod asset_targets;
 mod backlight;
+mod backup;
 mod bindings;
 mod browser;
 mod camera;

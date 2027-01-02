@@ -721,6 +721,25 @@ downloaded_images_size = "다운로드한 이미지가 현재 %{size}를 사용�
 cache_location = "캐시 위치"
 show_downloaded_images_description = "다운로드한 이미지 폴더를 파일 관리자에서 표시합니다."
 
+[backup]
+backup = "백업"
+save = "설정을 파일로 저장"
+save_description = "버튼 할당, 앱 프로필, 액션 링, 기기 및 앱 설정을 모두 한 파일에 저장합니다."
+save_button = "저장…"
+restore = "파일에서 설정 복원"
+restore_description = "현재 설정을 모두 파일의 설정으로 바꿉니다."
+restore_button = "파일 선택…"
+saved = "%{file}에 저장했습니다."
+restored = "%{file}에서 설정을 복원했습니다."
+undone = "이전 설정으로 되돌렸습니다."
+dialog_failed = "파일 선택 창을 열 수 없습니다."
+nothing_to_save = "현재 설정을 불러오지 못해 저장할 내용이 없습니다."
+save_failed = "파일을 저장할 수 없습니다. 다른 폴더를 사용해 보세요."
+file_unreadable = "파일을 읽을 수 없습니다. 설정은 바뀌지 않았습니다."
+file_not_a_backup = "OpenLogi 설정 파일이 아니거나 손상된 파일입니다. 설정은 바뀌지 않았습니다."
+file_newer = "더 새로운 버전의 OpenLogi에서 저장한 파일입니다. OpenLogi를 업데이트한 후 다시 시도하세요. 설정은 바뀌지 않았습니다."
+restore_failed = "설정을 바꿀 수 없습니다. 아무것도 바뀌지 않았습니다. 다시 시도하세요."
+
 [about]
 about_openlogi = "OpenLogi 정보"
 copy_diagnostics = "진단 정보 복사"

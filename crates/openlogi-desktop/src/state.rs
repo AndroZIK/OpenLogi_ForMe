@@ -78,6 +78,7 @@ pub use action_ring::ActionRingLayoutKey;
 mod agent;
 mod app_controls;
 mod backlight;
+mod backup;
 mod bindings;
 mod games;
 pub use bindings::BindingLayer;

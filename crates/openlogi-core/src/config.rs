@@ -12,6 +12,8 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "fs")]
+mod backup;
 mod button_map;
 mod device;
 mod drag_hold;
@@ -37,6 +39,8 @@ mod wheel_hold;
 #[cfg(feature = "fs")]
 mod tests;
 
+#[cfg(feature = "fs")]
+pub use backup::RestoreError;
 pub use device::{
     AppControls, DeviceConfig, DeviceIdentity, DisableKey, LinkConfig, LinkOverrides, LinkSetting,
 };
