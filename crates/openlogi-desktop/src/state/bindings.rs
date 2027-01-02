@@ -220,14 +220,18 @@ impl AppState {
             .and(self.set_editing_action_ring_app(Some(ring)))
     }
 
-    /// The selected device's saved button profile that applies to `app`.
+    /// The selected device's saved button profile that applies to `app`, unless
+    /// it is the one all games share: that one is not the application's to edit.
     #[must_use]
     pub fn button_profile_for(&self, app: &AppId) -> Option<&AppProfileKey> {
         let key = self.current_record()?.persistent_config_key()?;
-        self.config.app_profile_for(key, app)
+        self.config
+            .app_profile_for(key, app)
+            .filter(|profile| !profile.is_games())
     }
 
-    /// The selected device's saved Actions Ring layout that applies to `app`.
+    /// The selected device's saved Actions Ring layout that applies to `app`, with
+    /// the same exception.
     #[must_use]
     pub fn action_ring_profile_for(&self, app: &AppId) -> Option<&AppProfileKey> {
         let key = self.current_record()?.persistent_config_key()?;
@@ -236,6 +240,7 @@ impl AppState {
             .get(key.as_str())?
             .action_ring
             .profile_for(&self.config.apps, app)
+            .filter(|profile| !profile.is_games())
     }
 
     /// Which bindings the mouse editor edits.

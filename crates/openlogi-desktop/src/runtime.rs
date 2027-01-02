@@ -596,7 +596,11 @@ impl Runtime {
                     &self.resolver,
                     &self.cams,
                 );
-                let controls = state.add_app_controls();
+                let mut controls = state.add_app_controls();
+                // Elsewhere no application is identified by its path.
+                if cfg!(target_os = "windows") {
+                    controls = controls.and(state.add_games_profiles());
+                }
                 let changed = !(events.is_empty() && controls.is_empty());
                 events.emit(cx);
                 controls.emit(cx);

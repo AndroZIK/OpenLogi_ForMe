@@ -218,6 +218,8 @@ pub enum AppControls {
     Illustrator,
     /// Figma.
     Figma,
+    /// Every game: [`AppProfileKey::games`].
+    Games,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

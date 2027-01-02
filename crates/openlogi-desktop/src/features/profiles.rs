@@ -51,8 +51,10 @@ pub(super) struct ProfileCoverage {
 impl ProfileCoverage {
     fn new(profiles: &[ProfileChoice], aliases: &AppAliases) -> Self {
         Self {
+            // A game under the profile all games share can still get its own.
             profiles: profiles
                 .iter()
+                .filter(|profile| !profile.app.is_games())
                 .map(|profile| (profile.app.clone(), profile.clone()))
                 .collect(),
             aliases: aliases.clone(),
@@ -66,9 +68,13 @@ impl ProfileCoverage {
     fn choices(
         &self,
         editing_app: Option<&AppProfileKey>,
+        games_is_listed: bool,
         catalog: &AppCatalogPicker,
         cx: &App,
     ) -> AddAppChoices {
+        let games = (browse::AVAILABLE && !games_is_listed).then(|| {
+            ProfileChoice::application(AppProfileKey::games(), tr!("profiles.games").to_string())
+        });
         let recent_apps =
             AppState::try_read(cx).map_or_default(|state| state.recent_apps().collect::<Vec<_>>());
         let observed_ids: HashSet<String> = recent_apps
@@ -88,7 +94,11 @@ impl ProfileCoverage {
                 || editing_app.map(AppProfileKey::as_str) == Some(app.as_str())
                 || self.covers(AppContext::Foreground(app))
         });
-        AddAppChoices { recent, catalog }
+        AddAppChoices {
+            games,
+            recent,
+            catalog,
+        }
     }
 }
 
@@ -99,6 +109,8 @@ pub(super) enum CatalogPresentation {
 }
 
 pub(super) struct AddAppChoices {
+    /// The profile all games share, unless it is there already.
+    pub(super) games: Option<ProfileChoice>,
     pub(super) recent: Vec<ProfileChoice>,
     pub(super) catalog: CatalogPresentation,
 }
@@ -127,6 +139,15 @@ impl ProfileScopeActions {
             ProfileScope::Buttons => state.set_editing_app(app),
             ProfileScope::Ring => state.set_editing_action_ring_app(app),
         });
+    }
+
+    /// Opens the profile all games share. For buttons it comes with its keys,
+    /// since an empty one would do nothing.
+    pub(super) fn add_games(&self, cx: &mut App) {
+        if matches!(self.scope, ProfileScope::Buttons) {
+            AppState::apply(cx, AppState::restore_games_profile);
+        }
+        self.select(Some(AppProfileKey::games()), cx);
     }
 
     /// Opens the saved profile that already applies to the application, or a
@@ -268,6 +289,9 @@ fn profile_choice(state: &AppState, key: &AppProfileKey, persisted: bool) -> Pro
 }
 
 pub(crate) fn profile_name(state: &AppState, key: &AppProfileKey) -> String {
+    if key.is_games() {
+        return tr!("profiles.games").to_string();
+    }
     let alias = state.app_aliases().for_profile_key(key);
     alias
         .and_then(|(_, alias)| alias.display_name())
@@ -294,13 +318,24 @@ pub(crate) fn profile_canvas_status(cx: &App) -> Option<gpui::Div> {
     }
     let editing_app = state.editing_app().map(|app| profile_name(state, app));
     let override_count = state.editing_app_overrides().map_or(0, BTreeMap::len);
-    let summary = editing_app.as_deref().map_or_else(
-        || tr!("profiles.default_bindings_description"),
-        |app| app_profile_summary(app, override_count),
+    let summary = if state.editing_app().is_some_and(AppProfileKey::is_games) {
+        tr!("profiles.games_description")
+    } else {
+        editing_app.as_deref().map_or_else(
+            || tr!("profiles.default_bindings_description"),
+            |app| app_profile_summary(app, override_count),
+        )
+    };
+    let active = state.active_profile_name().map_or_else(
+        || tr!("common.default"),
+        |app| {
+            if state.active_profile_is_games() {
+                format!("{} ({app})", tr!("profiles.games")).into()
+            } else {
+                gpui::SharedString::from(app)
+            }
+        },
     );
-    let active = state
-        .active_profile_name()
-        .map_or_else(|| tr!("common.default"), gpui::SharedString::from);
 
     Some(
         h_flex()

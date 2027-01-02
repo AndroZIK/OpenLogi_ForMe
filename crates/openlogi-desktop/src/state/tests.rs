@@ -57,6 +57,7 @@ mod figma;
 mod flow;
 pub(crate) mod fn_lock;
 pub(crate) mod force_sensing;
+mod games;
 pub(crate) mod keypad_pages;
 mod light_adoption;
 mod lighting;

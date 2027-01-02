@@ -90,7 +90,9 @@ fn later_change(app: &AppFunctions) -> Option<LaterChange> {
         | AppControls::Browser
         | AppControls::Firefox
         | AppControls::Illustrator
-        | AppControls::Figma => None,
+        | AppControls::Figma
+        // Added by `add_games_profiles`, not as an application.
+        | AppControls::Games => None,
     }
 }
 
