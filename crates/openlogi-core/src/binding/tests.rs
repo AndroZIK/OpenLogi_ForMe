@@ -413,7 +413,7 @@ fn persisted_action_variant_names_are_stable() {
     // Absent from the Windows catalog; pinned in their own test instead.
     actual.retain(|name| !name.starts_with("MouseButton"));
     // In the Windows catalog alone; pinned in its own test too.
-    actual.retain(|name| name != "ApplyColorSpaceTransform");
+    actual.retain(|name| name != "ApplyColorSpaceTransform" && name != "ActiveAppVolume");
     actual.sort();
     let mut expected = [
         "AppExpose",
@@ -1180,4 +1180,15 @@ fn color_space_transform_is_offered_where_it_works() {
         panic!("{action:?} acts on a node");
     };
     assert_eq!(effect.library_name(), "Color Space Transform");
+}
+
+#[test]
+fn the_volume_of_one_program_is_offered_where_it_works() {
+    let action = Action::ActiveAppVolume;
+    assert_eq!(persisted_name(action.clone()), "ActiveAppVolume");
+    assert_eq!(
+        Action::catalog().contains(&action),
+        cfg!(target_os = "windows")
+    );
+    assert_eq!(action.category(), Category::Media);
 }

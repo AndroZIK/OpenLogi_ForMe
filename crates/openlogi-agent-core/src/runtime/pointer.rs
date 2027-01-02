@@ -184,6 +184,7 @@ fn needs_focus(action: &Action) -> bool {
         Effect::None
         | Effect::Click(_)
         | Effect::Scroll { .. }
+        | Effect::ActiveAppMute
         | Effect::Media(_)
         | Effect::Native(_) => false,
     }

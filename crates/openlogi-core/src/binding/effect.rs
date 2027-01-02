@@ -48,6 +48,8 @@ pub enum Effect<'a> {
     Playhead(PlayheadStep),
     /// Put an effect on the color node under the pointer.
     Node(NodeEffect),
+    /// Mute or unmute the program in front.
+    ActiveAppMute,
     /// Fire a media/volume key.
     Media(MediaKey),
     /// A window-manager or power action with no shared cross-platform chord.
@@ -447,6 +449,7 @@ impl Action {
             Action::VolumeUp => Effect::Media(MediaKey::VolumeUp),
             Action::VolumeDown => Effect::Media(MediaKey::VolumeDown),
             Action::MuteVolume => Effect::Media(MediaKey::Mute),
+            Action::ActiveAppVolume => Effect::ActiveAppMute,
             Action::MuteMicrophone => Effect::Media(MediaKey::MicrophoneMute),
 
             Action::CycleDpiPresets

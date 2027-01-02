@@ -288,6 +288,12 @@ pub enum Action {
     /// Windows only. Resolve has no command for it, so the effect is dragged
     /// from Resolve's effects panel, which is opened first if need be.
     ApplyColorSpaceTransform,
+    /// The volume of the program in front. On the Actions Ring, the wheel
+    /// changes it while the pointer is on the slot.
+    ///
+    /// Windows only. Chosen like any other action, it mutes the program or
+    /// brings its sound back.
+    ActiveAppVolume,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -392,6 +398,7 @@ macro_rules! for_each_unit_action {
             VolumeDown "Volume Down" "actions.volume_down" Media VolumeDown,
             MuteVolume "Mute" "actions.mute" Media Mute,
             MuteMicrophone "Microphone Mute" "actions.mute_microphone" Media Mute,
+            ActiveAppVolume "Active Program Volume" "actions.active_app_volume" Media Volume only_on_windows,
             CycleDpiPresets "Cycle DPI Presets" "pointer.cycle_dpi_presets" Dpi Gauge,
             NextDpiPreset "Next DPI Preset" "pointer.next_dpi_preset" Dpi ArrowUp,
             PreviousDpiPreset "Previous DPI Preset" "pointer.previous_dpi_preset" Dpi ArrowDown,
