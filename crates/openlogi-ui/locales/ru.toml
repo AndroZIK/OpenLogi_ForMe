@@ -842,7 +842,7 @@ remove_folder_description = "Действия в ней тоже будут уд
 back_to_ring = "Назад к кольцу"
 
 [app_functions]
-add_profile_hint = "Чтобы добавить в кольцо функции Photoshop или DaVinci Resolve, откройте профиль этого приложения."
+add_profile_hint = "Чтобы добавить в кольцо функции Photoshop, Illustrator или DaVinci Resolve, откройте профиль этого приложения."
 redo = "Повторить"
 
 [photoshop]
@@ -933,7 +933,7 @@ add_marker = "Поставить маркер"
 
 [illustrator]
 functions = "Illustrator"
-functions_description = "Отправляют стандартные сочетания клавиш Illustrator. Если вы меняли сочетание в Illustrator, используйте своё сочетание."
+functions_description = "В основном отправляют стандартные сочетания клавиш Illustrator. Если вы меняли сочетание в Illustrator, используйте своё сочетание."
 use_starter_set = "Заполнить кольцо набором для Illustrator"
 tools = "Illustrator: инструменты"
 tools_folder = "Инструменты"

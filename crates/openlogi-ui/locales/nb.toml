@@ -842,7 +842,7 @@ remove_folder_description = "Handlingene i den fjernes også."
 back_to_ring = "Tilbake til ringen"
 
 [app_functions]
-add_profile_hint = "To put Photoshop or DaVinci Resolve functions on the ring, open that app's profile."
+add_profile_hint = "To put Photoshop, Illustrator or DaVinci Resolve functions on the ring, open that app's profile."
 redo = "Redo"
 
 [photoshop]
@@ -933,7 +933,7 @@ add_marker = "Add Marker"
 
 [illustrator]
 functions = "Illustrator"
-functions_description = "These send Illustrator's default shortcuts. If you changed a shortcut in Illustrator, use Custom shortcut instead."
+functions_description = "Most of these send Illustrator's default shortcuts. If you changed a shortcut in Illustrator, use Custom shortcut instead."
 use_starter_set = "Use the Illustrator starter set"
 tools = "Illustrator: Tools"
 tools_folder = "Tools"
