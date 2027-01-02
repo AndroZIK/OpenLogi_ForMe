@@ -181,25 +181,8 @@ impl ConfigFile {
                 source,
             })?;
         }
-        // Lock a stable inode, not the config that atomic replacement swaps out.
-        // Place the sidecar beside the target so symlink aliases share the lock.
-        // Keep the sidecar on disk: unlinking it would let writers lock different
-        // inodes. The handle holds the lock through the check, backups and commit.
-        let lock_path = target.with_added_extension("lock");
-        let lock = fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(&lock_path)
-            .map_err(|source| ConfigError::Write {
-                path: lock_path.clone(),
-                source,
-            })?;
-        lock.try_lock().map_err(|source| ConfigError::Write {
-            path: lock_path,
-            source: source.into(),
-        })?;
+        // The handle holds the lock through the check, backups and commit.
+        let _lock = lock_beside(&target)?;
         let current = match fs::read_to_string(&target) {
             Ok(source) => Some(source),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
@@ -257,6 +240,47 @@ impl ConfigFile {
         Ok(())
     }
 
+    /// Make `config` the whole content of `path`, for restoring a settings
+    /// backup. Unlike [`Self::save`] this does not build on what the file holds:
+    /// it may have changed since it was read, or not be readable as a config at
+    /// all. Its bytes are copied to the newest `.backup.N` first, every time.
+    pub fn replace(path: &Path, config: &Config) -> Result<Self, ConfigError> {
+        let write_error = |path: &Path| {
+            let path = path.to_path_buf();
+            move |source| ConfigError::Write { path, source }
+        };
+        let target = resolve_symlinks(path).map_err(|source| ConfigError::Read {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(write_error(&target))?;
+        }
+        let _lock = lock_beside(&target)?;
+        let body = toml::to_string_pretty(config)?;
+        match fs::read(&target) {
+            Ok(current) => backup_existing_config(path, &current).map_err(write_error(path))?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(source) => {
+                return Err(ConfigError::Read {
+                    path: path.to_path_buf(),
+                    source,
+                });
+            }
+        }
+        write_atomic(&target, body.as_bytes(), Some(0o600)).map_err(write_error(&target))?;
+        // The next ordinary save must not push another copy on top of this one.
+        BACKED_UP_CONFIGS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(path.to_path_buf());
+        Ok(Self {
+            path: path.to_path_buf(),
+            source: Some(body),
+            migrated_from: None,
+        })
+    }
+
     /// A missing file has the revision of an empty one.
     #[must_use]
     pub fn revision(&self) -> ConfigRevision {
@@ -283,9 +307,32 @@ impl Config {
     }
 }
 
+/// Lock a stable inode, not the config that atomic replacement swaps out. The
+/// sidecar is beside the target so symlink aliases share the lock, and stays on
+/// disk: unlinking it would let writers lock different inodes. Dropping the
+/// handle releases the lock.
+fn lock_beside(target: &Path) -> Result<fs::File, ConfigError> {
+    let lock_path = target.with_added_extension("lock");
+    let lock = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&lock_path)
+        .map_err(|source| ConfigError::Write {
+            path: lock_path.clone(),
+            source,
+        })?;
+    lock.try_lock().map_err(|source| ConfigError::Write {
+        path: lock_path,
+        source: source.into(),
+    })?;
+    Ok(lock)
+}
+
 /// Also returns the version the file actually declared, so callers can tell a
 /// migrated load from an already-current one.
-fn parse_config(path: &Path, source: &str) -> Result<(Config, u32), ConfigError> {
+pub(super) fn parse_config(path: &Path, source: &str) -> Result<(Config, u32), ConfigError> {
     let header: ConfigHeader = toml::from_str(source).map_err(|source| ConfigError::Parse {
         path: path.to_path_buf(),
         source: Box::new(source),
