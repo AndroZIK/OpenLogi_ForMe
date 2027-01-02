@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 
 use openlogi_core::binding::ValueStep;
 use windows::Win32::System::Com::{
-    CLSIDFromProgID, COINIT_MULTITHREADED, CoInitializeEx, DISPATCH_PROPERTYGET, DISPPARAMS,
-    GetRunningObjectTable, IDispatch,
+    CLSIDFromProgID, COINIT_MULTITHREADED, CoInitializeEx, DISPATCH_FLAGS, DISPATCH_METHOD,
+    DISPATCH_PROPERTYGET, DISPPARAMS, GetRunningObjectTable, IDispatch,
 };
 use windows::Win32::System::Ole::GetActiveObject;
 use windows::Win32::System::Variant::VARIANT;
@@ -28,10 +28,11 @@ use windows_sys::Win32::System::Threading::{
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_LBUTTON;
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
-use super::super::StepTarget;
 use super::super::photoshop::{BrushWatch, Steps, ToolAnswer, ToolReader};
+use super::super::photoshop_slider::SliderMemo;
 use super::super::question::Question;
 use super::super::step_target::TargetReader;
+use super::super::{SliderTurn, StepTarget};
 use super::{async_key_down, press_combo};
 
 /// A step that waited longer, behind a Photoshop that did not answer, would
@@ -86,17 +87,55 @@ fn read_brush(read: impl FnOnce(&mut TargetReader) -> StepTarget) -> StepTarget 
     })
 }
 
+/// Whether this thread can now ask Photoshop. It has to be one that only does
+/// that.
+fn enter_apartment() -> bool {
+    // SAFETY: the thread is made for these questions and lives as long as the
+    // process, so its apartment is never left.
+    unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }
+        .ok()
+        .inspect_err(|error| tracing::warn!(%error, "no COM apartment to ask Photoshop from"))
+        .is_ok()
+}
+
+/// Runs the slider script in Photoshop.
+pub(in super::super) struct SliderConnection {
+    apartment: bool,
+    memo: SliderMemo,
+}
+
+impl SliderConnection {
+    pub(in super::super) fn new() -> Self {
+        Self {
+            apartment: enter_apartment(),
+            memo: SliderMemo::default(),
+        }
+    }
+
+    pub(in super::super) fn turn(&mut self, turn: SliderTurn) -> Option<i32> {
+        if !self.apartment {
+            return None;
+        }
+        let photoshop = registered_instance()
+            .or_else(|_| named_instance().ok_or_else(Error::empty))
+            .inspect_err(|error| tracing::warn!(%error, "no Photoshop to turn a slider of"))
+            .ok()?;
+        let answer = run_script(&photoshop, &self.memo.script(turn))
+            .inspect_err(|error| tracing::warn!(%error, ?turn, "Photoshop did not run the script"))
+            .ok()?;
+        self.memo
+            .answer(&answer)
+            .inspect_err(|error| tracing::warn!(%error, ?turn, "the slider changed nothing"))
+            .ok()
+    }
+}
+
 /// Call it on the thread that asks, whose COM apartment it enters.
 fn tool_question() -> impl FnMut() -> ToolAnswer {
-    // SAFETY: the thread belongs to the question and lives as long as the
-    // process, so its apartment is never left.
-    let apartment = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok();
-    if let Err(error) = &apartment {
-        tracing::warn!(%error, "no COM apartment to ask Photoshop from");
-    }
+    let apartment = enter_apartment();
     let mut last = None;
     move || {
-        let tool = if apartment.is_ok() {
+        let tool = if apartment {
             active_tool()
         } else {
             ToolAnswer::Unavailable
@@ -239,6 +278,16 @@ fn running_instance_tool() -> ToolAnswer {
     }
 }
 
+/// The running Photoshop among all registered objects, by its name.
+fn named_instance() -> Option<IDispatch> {
+    running_objects()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|object| {
+            text_property(object, "Name").is_ok_and(|name| name.starts_with("Adobe Photoshop"))
+        })
+}
+
 fn running_objects() -> Result<Vec<IDispatch>> {
     let mut running = Vec::new();
     // SAFETY: every interface is owned here and used on the thread that got it.
@@ -264,13 +313,41 @@ fn running_objects() -> Result<Vec<IDispatch>> {
 }
 
 fn text_property(object: &IDispatch, name: &str) -> Result<String> {
+    invoke(object, name, DISPATCH_PROPERTYGET, &mut [])
+}
+
+/// Photoshop has to be told that this is a method: it answers a request that
+/// leaves it open, or reads the name as a property, without running the script.
+fn run_script(photoshop: &IDispatch, script: &str) -> Result<String> {
+    call_with_text(photoshop, "DoJavaScript", script)
+}
+
+fn call_with_text(object: &IDispatch, method: &str, text: &str) -> Result<String> {
+    invoke(
+        object,
+        method,
+        DISPATCH_METHOD,
+        &mut [VARIANT::from(BSTR::from(text))],
+    )
+}
+
+fn invoke(
+    object: &IDispatch,
+    name: &str,
+    flags: DISPATCH_FLAGS,
+    arguments: &mut [VARIANT],
+) -> Result<String> {
     let name = HSTRING::from(name);
     let names = PCWSTR(name.as_ptr());
     let mut id = 0;
-    let arguments = DISPPARAMS::default();
+    let arguments = DISPPARAMS {
+        rgvarg: arguments.as_mut_ptr(),
+        cArgs: u32::try_from(arguments.len()).unwrap_or_default(),
+        ..DISPPARAMS::default()
+    };
     let mut value = VARIANT::default();
-    // SAFETY: the name, the empty argument list and the two results outlive the
-    // calls that use them.
+    // SAFETY: the name, the arguments and the two results outlive the calls that
+    // use them, and `cArgs` is the length of the array behind `rgvarg`.
     unsafe {
         object.GetIDsOfNames(
             &GUID::zeroed(),
@@ -283,7 +360,7 @@ fn text_property(object: &IDispatch, name: &str) -> Result<String> {
             id,
             &GUID::zeroed(),
             LOCALE_USER_DEFAULT,
-            DISPATCH_PROPERTYGET,
+            flags,
             &raw const arguments,
             Some(&raw mut value),
             None,
@@ -315,11 +392,38 @@ mod tests {
                     CoCreateInstance(&raw const class, None, CLSCTX_ALL).expect("a shell");
                 let directory = text_property(&shell, "CurrentDirectory").expect("a directory");
                 assert!(std::path::Path::new(&directory).is_dir(), "{directory}");
+                let system = call_with_text(&shell, "ExpandEnvironmentStrings", "%OS%");
+                assert_eq!(system.expect("a method's answer"), "Windows_NT");
                 let missing = text_property(&shell, "CurrentTool").expect_err("no such property");
                 assert!(!is_refusal(&missing), "{missing}");
             }
             assert_eq!(active_tool(), ToolAnswer::Unavailable);
+            assert!(named_instance().is_none(), "no Photoshop runs here");
             CoUninitialize();
         }
+    }
+
+    /// Windows Script Host's JScript is an ECMAScript 3 engine too, so it refuses
+    /// syntax that Photoshop's would refuse.
+    #[test]
+    fn the_slider_script_is_valid_where_only_ecmascript_3_is() {
+        let turn = SliderTurn {
+            adjustment: openlogi_core::binding::PhotoshopAdjustment::Exposure,
+            steps: 1,
+            continues: false,
+        };
+        let script = SliderMemo::default().script(turn);
+        let expression = script.trim_end().trim_end_matches(';');
+        let path = std::env::temp_dir().join(format!("openlogi-slider-{}.js", std::process::id()));
+        std::fs::write(&path, format!("WScript.Echo(\n{expression}\n);")).expect("a file");
+        let output = std::process::Command::new("cscript")
+            .args(["//nologo", "//E:JScript"])
+            .arg(&path)
+            .output()
+            .expect("the script host");
+        std::fs::remove_file(&path).expect("the file goes");
+        let answer = String::from_utf8_lossy(&output.stdout);
+        // It ran up to the first thing only Photoshop has.
+        assert!(answer.starts_with('!'), "{output:?}");
     }
 }
