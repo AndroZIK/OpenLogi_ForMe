@@ -858,8 +858,8 @@ does not know the adjustment; the agent's log has the reason.
 of Windows. On the Actions Ring, turning the wheel over its slot changes it by 2%
 a step, for the program the ring was opened over. Chosen, or bound to a button, it
 mutes that program or brings its sound back. Windows keeps the volume for the next
-time the program runs. It does nothing for a program that has not played any sound
-yet, nor on macOS and Linux.
+time the program runs. For a program that has not played any sound yet, the slot
+shows a dash. It does nothing on macOS and Linux.
 
 On Linux, `PlayPause`, `NextTrack`, and `PrevTrack` go over D-Bus MPRIS to
 the player in use: the first one playing, else the only paused one, else the
