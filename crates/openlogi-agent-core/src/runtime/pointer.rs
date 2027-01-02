@@ -179,7 +179,8 @@ fn needs_focus(action: &Action) -> bool {
         | Effect::Playhead(_)
         | Effect::Node(_)
         | Effect::Script(_)
-        | Effect::Native(NativeAction::AppExpose) => true,
+        // What is chosen in the history is pasted where the focus is.
+        | Effect::Native(NativeAction::AppExpose | NativeAction::ClipboardHistory) => true,
         Effect::AgentSide => action.held_modifier().is_some(),
         Effect::None
         | Effect::Click(_)
@@ -207,7 +208,7 @@ mod tests {
         PointerPress { target, focus }
     }
 
-    fn keyboard_actions() -> [Action; 6] {
+    fn keyboard_actions() -> [Action; 7] {
         let shortcut = "Ctrl+Tab".parse().expect("valid shortcut");
         [
             Action::BrowserForward,
@@ -216,6 +217,7 @@ mod tests {
             Action::TypeText("hello".into()),
             Action::AppExpose,
             Action::Copy,
+            Action::ClipboardHistory,
         ]
     }
 

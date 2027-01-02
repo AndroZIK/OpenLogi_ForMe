@@ -255,6 +255,9 @@ fn dispatch_native(native: NativeAction) {
         // synthesised power key), so ask powermanagement directly. `pmset
         // sleepnow` works for the console user without privileges.
         NativeAction::Sleep => sleep_system(),
+        NativeAction::ClipboardHistory => {
+            tracing::debug!("the clipboard history has no macOS synthesis — action skipped");
+        }
     }
 }
 

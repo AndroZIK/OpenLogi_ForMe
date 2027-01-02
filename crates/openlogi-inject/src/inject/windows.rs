@@ -25,8 +25,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, VK_BROWSER_BACK, VK_BROWSER_FORWARD, VK_CONTROL, VK_D, VK_DELETE, VK_DIVIDE,
     VK_DOWN, VK_END, VK_HOME, VK_INSERT, VK_L, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN,
     VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK, VK_MENU, VK_NEXT, VK_PRIOR,
-    VK_RIGHT, VK_RWIN, VK_S, VK_SHIFT, VK_SNAPSHOT, VK_TAB, VK_UP, VK_VOLUME_DOWN, VK_VOLUME_MUTE,
-    VK_VOLUME_UP,
+    VK_RIGHT, VK_RWIN, VK_S, VK_SHIFT, VK_SNAPSHOT, VK_TAB, VK_UP, VK_V, VK_VOLUME_DOWN,
+    VK_VOLUME_MUTE, VK_VOLUME_UP,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{XBUTTON1, XBUTTON2};
 
@@ -245,6 +245,9 @@ fn native_chord(native: NativeAction) -> Option<(u16, &'static [u16])> {
         // Win+Shift+S opens the snip overlay, which waits for a region, so
         // `Screenshot` must not use it (#1864).
         NativeAction::CaptureRegion => Some((VK_S, &[VK_LWIN, VK_LSHIFT])),
+        // The panel pastes into the window that has the focus. The ring never
+        // takes the focus, so that is still the app it was opened over.
+        NativeAction::ClipboardHistory => Some((VK_V, &[VK_LWIN])),
         // Suspending reliably needs `SetSuspendState` (powrprof.dll), which
         // hibernates instead when hibernation is enabled — no clean win from
         // a background agent, so the action is skipped on Windows for now.
@@ -684,7 +687,7 @@ mod tests {
         VK_BROWSER_BACK, VK_BROWSER_FORWARD, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_HOME,
         VK_INSERT, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MEDIA_NEXT_TRACK,
         VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK, VK_MENU, VK_NEXT, VK_PRIOR, VK_RIGHT, VK_RWIN,
-        VK_S, VK_SHIFT, VK_SNAPSHOT, VK_UP, VK_VOLUME_DOWN, VK_VOLUME_MUTE, VK_VOLUME_UP,
+        VK_S, VK_SHIFT, VK_SNAPSHOT, VK_UP, VK_V, VK_VOLUME_DOWN, VK_VOLUME_MUTE, VK_VOLUME_UP,
         chord_inputs, combo, combo_inputs, combo_modifiers, held_key, is_extended_key, key_input,
         modifier_down_with, native_chord, send_inputs, shell_command,
     };
@@ -1068,6 +1071,10 @@ mod tests {
         assert_eq!(
             native_chord(NativeAction::CaptureRegion),
             Some((VK_S, &[VK_LWIN, VK_LSHIFT][..]))
+        );
+        assert_eq!(
+            native_chord(NativeAction::ClipboardHistory),
+            Some((VK_V, &[VK_LWIN][..]))
         );
 
         let layout = ForegroundLayout::current();

@@ -239,6 +239,7 @@ fn dispatch_generic_linux_native(action: &Action, native: NativeAction) {
             );
         }
         NativeAction::Sleep => sleep_system(),
+        NativeAction::ClipboardHistory => skip_unsupported_native(action),
     }
 }
 
@@ -257,6 +258,7 @@ fn dispatch_hyprland_native(action: &Action, native: NativeAction) {
             press_key(&[], KeyCode::KEY_SYSRQ);
         }
         NativeAction::Sleep => sleep_system(),
+        NativeAction::ClipboardHistory => skip_unsupported_native(action),
     }
 }
 
