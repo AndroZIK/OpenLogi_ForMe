@@ -745,6 +745,10 @@ the default input device’s mute on macOS and Windows. Linux sends the native
 microphone mute key, which the desktop environment handles. The optional mute
 indicator is available on macOS only; see `[app_settings]` above.
 
+`ClipboardHistory` opens the Windows history of copied items, as Win+V does.
+Choosing an item there pastes it into the app in use. If the history is off, the
+panel offers to turn it on. The action works on Windows only.
+
 `MouseButton6` to `MouseButton9` press an extra mouse button, for apps that bind
 one, such as CAD programs, Blender, and games. The desktop app lists them as
 **Button 6** to **Button 9**. An app may count them differently:

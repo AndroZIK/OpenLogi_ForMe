@@ -424,7 +424,7 @@ fn persisted_action_variant_names_are_stable() {
     actual.retain(|name| {
         !matches!(
             name.as_str(),
-            "ApplyColorSpaceTransform" | "NextAudioOutput" | "ActiveAppVolume"
+            "ApplyColorSpaceTransform" | "NextAudioOutput" | "ActiveAppVolume" | "ClipboardHistory"
         )
     });
     actual.sort();
@@ -1286,4 +1286,20 @@ fn the_volume_of_one_program_is_offered_where_it_works() {
     assert_eq!(action.category(), Category::Media);
     assert_eq!(action.slider(), Some(RingSlider::ActiveAppVolume));
     RingAction::try_from(action).expect("the ring takes it");
+}
+
+#[test]
+fn clipboard_history_is_offered_where_the_system_has_one() {
+    use super::NativeAction;
+
+    let action = Action::ClipboardHistory;
+    assert_eq!(persisted_name(action.clone()), "ClipboardHistory");
+    assert_eq!(
+        Action::catalog().contains(&action),
+        cfg!(target_os = "windows")
+    );
+    assert_eq!(
+        action.effect(),
+        Effect::Native(NativeAction::ClipboardHistory)
+    );
 }

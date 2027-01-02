@@ -46,7 +46,8 @@ pub use succession::Identity;
 /// `PlayheadForward`, `ApplyColorSpaceTransform`,
 /// `IncreaseSlider`, `DecreaseSlider`, `TabLeft`, `TabRight`,
 /// `RunIllustratorCommand`, `ZoomIn`, `ZoomOut`, `NextAudioOutput`,
-/// `SwitchAudioOutput`, `AdjustPhotoshop`, and `ActiveAppVolume`.
+/// `SwitchAudioOutput`, `AdjustPhotoshop`, `ActiveAppVolume`, and
+/// `ClipboardHistory`.
 ///      `ActionRingPresentation` gained `folder`, `ActionRingInvocation` gained
 ///      `value`, and `action_ring_hover` and
 ///      `action_ring_activate` take an `ActionRingPosition`.

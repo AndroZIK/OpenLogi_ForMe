@@ -336,6 +336,12 @@ pub enum Action {
     /// Windows only. Chosen like any other action, it mutes the program or
     /// brings its sound back.
     ActiveAppVolume,
+    /// Open the system's history of copied items, where choosing one pastes it
+    /// (Win+V).
+    ///
+    /// Windows only. While the history is turned off in Windows, its panel
+    /// offers to turn it on.
+    ClipboardHistory,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -391,6 +397,7 @@ macro_rules! for_each_unit_action {
             GShift "G-Shift (Hold)" "actions.g_shift_hold" Mouse Layers not_pickable,
             Copy "Copy" "common.copy" Editing Copy,
             Paste "Paste" "common.paste" Editing Paste,
+            ClipboardHistory "Clipboard History" "actions.clipboard_history" Editing Paste only_on_windows,
             Cut "Cut" "common.cut" Editing Cut,
             Undo "Undo" "common.undo" Editing Undo,
             Redo "Redo" "common.redo" Editing Redo,

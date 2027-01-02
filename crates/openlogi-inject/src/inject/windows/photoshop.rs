@@ -129,7 +129,7 @@ impl SliderConnection {
         if !self.apartment {
             return None;
         }
-        let photoshop = registered_instance()
+        let photoshop = registered_instance("Photoshop.Application")
             .or_else(|_| named_instance().ok_or_else(Error::empty))
             .inspect_err(|error| tracing::warn!(%error, "no Photoshop to turn a slider of"))
             .ok()?;
