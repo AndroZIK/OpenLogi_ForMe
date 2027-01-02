@@ -206,6 +206,8 @@ pub enum AppControls {
     /// every keyboard layout can type, in place of what [`Self::Resolve`] first
     /// stood for.
     ResolveColorSpace,
+    /// Every game: [`AppProfileKey::games`].
+    Games,
 }
 
 /// Deserialization goes through `RawDeviceConfig` (`#[serde(from)]`) so pre-v2

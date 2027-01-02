@@ -277,7 +277,8 @@ Common device fields are:
   playhead, Back splits the clip, Forward deletes the selected clip and leaves the
   gap, and the ring adds and toggles color nodes and puts Color Space Transform on
   one. `"resolve_color_space"` joins it once the controls an earlier version had
-  set up there have that effect, and a split shortcut every keyboard can type
+  set up there have that effect, and a split shortcut every keyboard can type.
+  `"games"` stands for the profile of all [games](#games)
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -566,6 +567,7 @@ The most specific key wins, in this order:
 2. the Windows `exe:<filename>` key
 3. the alias that lists the exact identifier
 4. the alias that lists `exe:<filename>`
+5. `category:games`, when the application is a game (see [Games](#games))
 
 A key in the platform's own namespace therefore wins over an alias profile for
 the same application.
@@ -579,6 +581,32 @@ The desktop app shows an alias profile under the alias's name and the icon of
 its first identifier on this platform. It does not offer an application in
 Recent applications or All applications when that application already runs
 under a profile. The desktop app does not create aliases; write them here.
+
+### Games
+
+A profile keyed `category:games` applies in every game that has no profile of
+its own. It works on Windows, where OpenLogi reads the path of the program in
+front. A program is a game when it is in a folder of:
+
+- a Steam library (`steamapps\common`) or `XboxGames`
+- `Epic Games`, `GOG Galaxy\Games`, `GOG Games`, `EA Games`, `Origin Games`,
+  `Ubisoft Game Launcher\games`, `Riot Games`, or `Rockstar Games`
+- `Games` or `Игры` at the root of a drive
+
+Store clients, Unreal Engine, and some applications that Steam sells, such as
+Wallpaper Engine and Blender, do not count. Give a game installed elsewhere a
+profile of its own with **Choose app file**.
+
+The desktop app adds this profile once to each mouse with a thumb wheel: Back
+holds F13, Forward F14, and the gesture button F15. After you remove it, **Add
+app** offers it again.
+
+```toml
+[devices."<physical-key>".per_app_bindings."category:games"]
+Back = { HoldShortcut = "F13" }
+Forward = { HoldShortcut = "F14" }
+GestureButton = { HoldShortcut = "F15" }
+```
 
 ### Flow
 
