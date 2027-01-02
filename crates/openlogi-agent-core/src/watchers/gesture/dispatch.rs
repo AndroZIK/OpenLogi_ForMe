@@ -257,22 +257,39 @@ impl InputDispatcher {
                 delta,
                 per_notch,
             } => self.dispatch_held_wheel(session, plan, button, delta, per_notch),
-            CapturedInput::MainWheel { delta, per_notch } => self.outputs.post_main_wheel_scroll(
-                session,
-                main_wheel_scroll(
-                    delta,
-                    per_notch,
-                    plan.invert_wheel,
-                    openlogi_inject::natural_scrolling(),
-                ),
-                plan.momentum.resolve(),
-            ),
+            CapturedInput::MainWheel { delta, per_notch } => {
+                self.dispatch_main_wheel(session, plan, delta, per_notch);
+            }
             CapturedInput::Interrupted => self.cancel_session(session),
             CapturedInput::HostModeEntered => self.outputs.actions.host_mode_entered(key),
             CapturedInput::ButtonDiverted(_) => {
                 unreachable!("the session's forwarder records diverted buttons instead")
             }
         }
+    }
+
+    fn dispatch_main_wheel(
+        &self,
+        session: &HidppSessionId,
+        plan: &DispatchPlan,
+        delta: i16,
+        per_notch: NonZeroU8,
+    ) {
+        // Away from the user is more, however the wheel scrolls.
+        let notches = f64::from(delta) / f64::from(per_notch.get());
+        if self.outputs.ring.turn_slider(notches) {
+            return;
+        }
+        self.outputs.post_main_wheel_scroll(
+            session,
+            main_wheel_scroll(
+                delta,
+                per_notch,
+                plan.invert_wheel,
+                openlogi_inject::natural_scrolling(),
+            ),
+            plan.momentum.resolve(),
+        );
     }
 
     /// For a firmware-reported tap with no hold, such as the thumb-wheel touch
@@ -381,6 +398,12 @@ impl InputDispatcher {
         let key = session.device_key();
         let button = rotation.button();
         let configuration = WheelConfiguration::for_plan(plan);
+        let steps = rotation.slider_steps(configuration.sensitivity);
+        if self.outputs.ring.turn_slider(steps) {
+            // What the wheel had gathered belongs to the time before the ring.
+            self.wheels.cancel_session(session);
+            return;
+        }
         let wheels = self.wheels.for_session(session);
         let now = Instant::now();
         let Some((rotation, action)) = wheels.settle(
