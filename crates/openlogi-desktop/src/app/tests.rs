@@ -566,6 +566,26 @@ fn a_long_profile_strip_keeps_the_buttons_inspector_in_the_window(cx: &mut gpui:
         inspector.right() <= window_w,
         "the inspector {inspector:?} must end inside the {window_w:?} window"
     );
+
+    let open = "com.example.Application29";
+    cx.update(|window, cx| {
+        crate::state::AppState::apply(cx, |state| state.set_editing_app(Some(open.into())));
+        window.draw(cx).clear(cx);
+    });
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    let tabs = cx
+        .debug_bounds("button-profile:tabs-scroll")
+        .expect("the bar still holds the profile tabs");
+    let icon = cx
+        .debug_bounds("button-profile:open-tab-icon")
+        .expect("the open profile has a tab");
+    assert!(
+        icon.left() >= tabs.left() && icon.right() <= tabs.right(),
+        "the open profile's tab {icon:?} must scroll into view in {tabs:?}"
+    );
 }
 
 /// A reported percentage remains a reading even at zero while charging.

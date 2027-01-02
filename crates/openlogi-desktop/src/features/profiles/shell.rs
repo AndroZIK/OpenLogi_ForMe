@@ -1,5 +1,5 @@
 use gpui::{
-    App, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce,
+    App, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce, ScrollHandle,
     StatefulInteractiveElement as _, Styled, Window, div, img, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::{
@@ -45,14 +45,42 @@ impl ProfileScopeShell {
     }
 }
 
-impl RenderOnce for ProfileScopeShell {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let pal = theme::palette(cx);
-        profile_scope_content(self, pal)
+impl ProfileScopeShell {
+    /// The scroll position of the tabs. It moves to the open profile once when
+    /// that changes, as the tabs do not all fit, and is the user's otherwise.
+    fn tabs_scroll(&self, window: &mut Window, cx: &mut App) -> ScrollHandle {
+        // The default profile's tab comes first.
+        let open = self.model.editing_app.as_ref().map_or(Some(0), |app| {
+            let profiles = &self.model.profiles;
+            Some(1 + profiles.iter().position(|profile| &profile.app == app)?)
+        });
+        let state = window.use_keyed_state(format!("{}:tabs", self.id_base), cx, |_, _| {
+            (None, ScrollHandle::new())
+        });
+        let (shown, scroll) = state.read(cx).clone();
+        if open.is_some() && shown != open {
+            if let Some(open) = open {
+                scroll.scroll_to_item(open);
+            }
+            state.update(cx, |state, _| state.0 = open);
+        }
+        scroll
     }
 }
 
-fn profile_scope_content(shell: ProfileScopeShell, pal: Palette) -> impl IntoElement + use<> {
+impl RenderOnce for ProfileScopeShell {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let pal = theme::palette(cx);
+        let tabs = self.tabs_scroll(window, cx);
+        profile_scope_content(self, &tabs, pal)
+    }
+}
+
+fn profile_scope_content(
+    shell: ProfileScopeShell,
+    tabs_scroll: &ScrollHandle,
+    pal: Palette,
+) -> impl IntoElement + use<> {
     let default_selected = shell.model.editing_app.is_none();
     let selected_profile = shell
         .model
@@ -78,12 +106,17 @@ fn profile_scope_content(shell: ProfileScopeShell, pal: Palette) -> impl IntoEle
                 format!("{}:app:{}", shell.id_base, profile.app),
                 profile.name.clone(),
             )
-            .leading(application_mark(
-                shell.icons.state(&profile.icon),
-                &profile.name,
-                TAB_ICON_EDGE,
-                pal,
-            ))
+            .leading(
+                application_mark(
+                    shell.icons.state(&profile.icon),
+                    &profile.name,
+                    TAB_ICON_EDGE,
+                    pal,
+                )
+                .when(selected, |mark| {
+                    mark.debug_selector(|| format!("{}:open-tab-icon", shell.id_base))
+                }),
+            )
             .selected(selected)
             .on_click(move |_event, _window, cx| {
                 actions.select(Some(app.clone()), cx);
@@ -120,6 +153,7 @@ fn profile_scope_content(shell: ProfileScopeShell, pal: Palette) -> impl IntoEle
                 .items_center()
                 .gap_1()
                 .overflow_x_scroll()
+                .track_scroll(tabs_scroll)
                 .child(
                     ProfileTab::new(format!("{}:default", shell.id_base), tr!("common.default"))
                         .selected(default_selected)
