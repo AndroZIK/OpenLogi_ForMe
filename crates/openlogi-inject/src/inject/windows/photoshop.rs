@@ -99,11 +99,16 @@ impl BrushReader {
     }
 }
 
+/// For a thread that does nothing but talk to an app for as long as the process
+/// lives, and so never leaves the apartment.
+pub(super) fn enter_apartment() -> Result<()> {
+    // SAFETY: initializes COM for the calling thread only.
+    unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok()
+}
+
 /// Call it on the thread that asks, whose COM apartment it enters.
 fn tool_question(active_tool: fn() -> ToolAnswer) -> impl FnMut() -> ToolAnswer {
-    // SAFETY: the thread belongs to the question and lives as long as the
-    // process, so its apartment is never left.
-    let apartment = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok();
+    let apartment = enter_apartment();
     if let Err(error) = &apartment {
         tracing::warn!(%error, "no COM apartment to ask for a tool from");
     }

@@ -280,7 +280,8 @@ Common device fields are:
   set up there have that effect, and a split shortcut every keyboard can type.
   `"illustrator"` stands for the Illustrator controls: the wheel and the side
   buttons do what they do in Photoshop, except that on macOS the wheel only
-  scrolls, and the ring holds six common functions and folders of tools and panels
+  scrolls, and the ring holds common functions and folders of tools, Pathfinder,
+  arrange and align commands, or on macOS of tools and panels
 - `per_app_bindings`: sparse action overlays keyed by macOS bundle id (or the
   exact executable path for applications without a bundle id), Linux application
   id, exact lower-cased Windows executable path, or `exe:<filename>.exe`. macOS
@@ -1102,9 +1103,15 @@ has no shortcut that adds one particular effect to a node.
 An Illustrator profile, keyed by any path to `Illustrator.exe` or by
 `exe:illustrator.exe`, lists tools, object and path commands, panels, and view
 functions. Illustrator shortcuts that some keyboard layouts cannot type, such as
-`Ctrl+]` to bring an object forward, are not listed. On Windows, OpenLogi has
-Illustrator run a one-line script that names the active tool while the wheel
-turns. If Illustrator cannot be asked, the wheel scrolls.
+`Ctrl+]` to bring an object forward, are not listed as shortcuts.
+
+On Windows the list also has commands that `RunIllustratorCommand` runs by their
+name instead of by a shortcut, such as `{ RunIllustratorCommand = "Unite" }`. They
+work whatever the keyboard layout and the shortcuts set in Illustrator. OpenLogi
+has the Illustrator that is in front run a short script through its automation
+interface; with nothing suitable selected the script does nothing and leaves a
+warning in the log. A similar script names the active tool while the wheel turns.
+If Illustrator cannot be asked, the wheel scrolls.
 
 The ring chooses a slot by direction. A slot lights up as soon as the pointer
 leaves the centre circle. Inside the circle nothing is chosen: a click there,

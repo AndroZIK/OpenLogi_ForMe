@@ -87,8 +87,8 @@ fn every_application_gets_its_own_controls() {
     let layout = ring.effective_layout(&state.config.apps, Some(&AppId::new(ILLUSTRATOR)));
     assert_eq!(layout.slots.len(), ActionRingSlot::ALL.len());
     assert_eq!(
-        layout.entry(ActionRingSlot::TopRight).unwrap().action(),
-        &chord("Cmd+G")
+        layout.entry(ActionRingSlot::Right).unwrap().action(),
+        &chord("Cmd+7")
     );
     let position = ActionRingPosition {
         folder: Some(ActionRingSlot::Top),

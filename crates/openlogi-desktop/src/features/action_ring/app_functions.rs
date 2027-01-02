@@ -14,7 +14,7 @@ use gpui_kit::component::{Icon, Selectable as _, button::Button, v_flex};
 use openlogi_core::app::{AppAliases, AppProfileKey};
 use openlogi_core::binding::{
     Action, ActionRingEntry, ActionRingFolder, ActionRingIcon, ActionRingItem, ActionRingPosition,
-    ActionRingSlot, ButtonId, KeyCombo, RingAction,
+    ActionRingSlot, ButtonId, IllustratorCommand, KeyCombo, RingAction,
 };
 use openlogi_core::config::AppControls;
 
@@ -63,6 +63,8 @@ pub(super) enum Command {
     Chord(&'static str),
     /// [`Action::ApplyColorSpaceTransform`].
     ColorSpaceTransform,
+    /// [`Action::RunIllustratorCommand`].
+    Illustrator(IllustratorCommand),
 }
 
 pub(super) struct Group {
@@ -231,6 +233,7 @@ impl Function {
                 Action::CustomShortcut(chord.parse::<KeyCombo>().expect("a valid chord"))
             }
             Command::ColorSpaceTransform => Action::ApplyColorSpaceTransform,
+            Command::Illustrator(command) => Action::RunIllustratorCommand(command),
         }
     }
 

@@ -6,6 +6,7 @@ use crate::hid::HostSlot;
 
 use super::application_target::ApplicationTarget;
 use super::category::Category;
+use super::illustrator::IllustratorCommand;
 use super::key_combo::KeyCombo;
 use super::modifiers::BareModifiers;
 
@@ -288,6 +289,11 @@ pub enum Action {
     /// Windows only. Resolve has no command for it, so the effect is dragged
     /// from Resolve's effects panel, which is opened first if need be.
     ApplyColorSpaceTransform,
+    /// Have Adobe Illustrator run one of its menu commands on the selection.
+    ///
+    /// Windows only, while Illustrator is in front: the command is run by a
+    /// script through Illustrator's COM automation interface.
+    RunIllustratorCommand(IllustratorCommand),
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -433,6 +439,7 @@ macro_rules! derive_action_core {
                         None => format!("Tap {}", combo.rendered_key()),
                     },
                     Action::HoldModifier(mods) => format!("Hold {}", mods.rendered_label()),
+                    Action::RunIllustratorCommand(command) => command.label().into(),
                 }
             }
 
@@ -452,7 +459,8 @@ macro_rules! derive_action_core {
                     | Action::OpenApplication(_)
                     | Action::HoldShortcut(_)
                     | Action::TapKeyHoldingModifiers(_)
-                    | Action::HoldModifier(_) => None,
+                    | Action::HoldModifier(_)
+                    | Action::RunIllustratorCommand(_) => None,
                 }
             }
 
@@ -481,7 +489,8 @@ macro_rules! derive_action_core {
                     | Action::Workflow(_)
                     | Action::HoldShortcut(_)
                     | Action::TapKeyHoldingModifiers(_)
-                    | Action::HoldModifier(_) => Category::Editing,
+                    | Action::HoldModifier(_)
+                    | Action::RunIllustratorCommand(_) => Category::Editing,
                     Action::SetDpiPreset(_) => Category::Dpi,
                     Action::OpenApplication(_) => Category::System,
                 }

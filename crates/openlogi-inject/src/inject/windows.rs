@@ -180,6 +180,7 @@ pub(super) fn execute(action: &Action) {
         Effect::ValueOrScroll(step, scroll) => step_value_or_scroll(step, scroll),
         Effect::Playhead(step) => press_combo(&step.frame_key()),
         Effect::Node(effect) => node_effect::apply(effect),
+        Effect::Illustrator(command) => illustrator::run(command),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(native),
         Effect::Script(script) => super::dispatch_script(script),
