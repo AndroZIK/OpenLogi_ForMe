@@ -12,7 +12,7 @@ pub enum RingSlider {
 
 /// A value of Adobe Photoshop that a slider on the Actions Ring changes.
 ///
-/// All but the last two belong to an adjustment layer, so the picture itself
+/// All but the layer's own opacity and fill belong to an adjustment layer, so the picture itself
 /// is never altered. Variant names are persisted in TOML and declaration order
 /// is part of the agent IPC wire format, so variants are append-only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, strum::VariantArray)]
@@ -49,6 +49,20 @@ pub enum PhotoshopAdjustment {
     LayerOpacity,
     /// Fill opacity of the selected layer.
     LayerFill,
+    /// Clarity of Clarity and Dehaze.
+    Clarity,
+    /// Dehaze of Clarity and Dehaze.
+    Dehaze,
+    /// Amount of Grain.
+    Grain,
+    /// Highlights of Light.
+    Highlights,
+    /// Shadows of Light.
+    Shadows,
+    /// Whites of Light.
+    Whites,
+    /// Blacks of Light.
+    Blacks,
 }
 
 /// The values a [`PhotoshopAdjustment`] can take, counted in hundredths so that
@@ -157,7 +171,17 @@ impl PhotoshopAdjustment {
             | Self::Lightness
             | Self::CyanRed
             | Self::MagentaGreen
-            | Self::YellowBlue => AdjustmentScale::whole(-100, 100),
+            | Self::YellowBlue
+            | Self::Clarity
+            | Self::Dehaze
+            | Self::Highlights
+            | Self::Shadows
+            | Self::Whites
+            | Self::Blacks => AdjustmentScale::whole(-100, 100),
+            Self::Grain => AdjustmentScale {
+                signed: false,
+                ..AdjustmentScale::whole(0, 100)
+            },
             Self::LayerOpacity | Self::LayerFill => AdjustmentScale::percent(),
         }
     }
@@ -192,6 +216,13 @@ impl PhotoshopAdjustment {
             Self::YellowBlue => ("Yellow to Blue", "adjustments.yellow_blue"),
             Self::LayerOpacity => ("Layer Opacity", "adjustments.layer_opacity"),
             Self::LayerFill => ("Layer Fill", "adjustments.layer_fill"),
+            Self::Clarity => ("Clarity", "adjustments.clarity"),
+            Self::Dehaze => ("Dehaze", "adjustments.dehaze"),
+            Self::Grain => ("Grain", "adjustments.grain"),
+            Self::Highlights => ("Highlights", "adjustments.highlights"),
+            Self::Shadows => ("Shadows", "adjustments.shadows"),
+            Self::Whites => ("Whites", "adjustments.whites"),
+            Self::Blacks => ("Blacks", "adjustments.blacks"),
         }
     }
 }

@@ -1584,8 +1584,8 @@ fn ring_sliders() {
         "5100",
     );
     assert_wire(
-        &Action::AdjustPhotoshop(PhotoshopAdjustment::LayerFill),
-        "510f",
+        &Action::AdjustPhotoshop(PhotoshopAdjustment::Blacks),
+        "5116",
     );
 }
 

@@ -1,7 +1,7 @@
 use openlogi_core::app::AppProfileKey;
 use openlogi_core::binding::{
-    ActionRingConfig, ActionRingEntry, ActionRingIcon, ActionRingItem, ActionRingLayout, ActionRingPosition,
-    ActionRingSize, ActionRingSlot, RingAction,
+    ActionRingConfig, ActionRingEntry, ActionRingIcon, ActionRingItem, ActionRingLayout,
+    ActionRingPosition, ActionRingSize, ActionRingSlot, RingAction,
 };
 
 use super::events::StateEvents;

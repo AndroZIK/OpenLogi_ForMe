@@ -172,9 +172,7 @@ impl AppFunctions {
                         .label(rust_i18n::t!(self.use_starter_set_key).into_owned())
                         .on_click(move |_, _, cx| {
                             on_picked(cx);
-                            AppState::apply(cx, |state| {
-                                state.fill_action_ring(starter_set())
-                            });
+                            AppState::apply(cx, |state| state.fill_action_ring(starter_set()));
                         }),
                 ),
             );
@@ -250,11 +248,7 @@ impl Function {
             // language.
             return ActionRingEntry::new(action);
         }
-        ActionRingEntry::presented(
-            action,
-            Some(self.icon),
-            Some(self.name()),
-        )
+        ActionRingEntry::presented(action, Some(self.icon), Some(self.name()))
     }
 
     /// The name is stored in the language it was picked in, so every catalog

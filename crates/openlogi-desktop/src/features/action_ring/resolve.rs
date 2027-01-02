@@ -73,29 +73,35 @@ const SPLIT_CLIP: Function = function("resolve.split_clip", "Cmd+B", ActionRingI
 const DELETE_CLIP: Function = function("resolve.delete_clip", "Backspace", ActionRingIcon::Eraser);
 
 const GROUPS: &[Group] = &[
-    Group::new("resolve.nodes", &[
-        ADD_SERIAL,
-        function(
-            "resolve.add_node_before",
-            "Shift+S",
-            ActionRingIcon::ArrowLeft,
-        ),
-        ADD_PARALLEL,
-        ADD_LAYER,
-        ADD_OUTSIDE,
-        ADD_CIRCULAR,
-        COLOR_SPACE_TRANSFORM,
-        TOGGLE_NODE,
-        function("resolve.toggle_all_nodes", "Alt+D", ActionRingIcon::Group),
-        BYPASS_GRADES,
-    ]),
-    Group::new("resolve.editing", &[
-        SPLIT_CLIP,
-        DELETE_CLIP,
-        function("resolve.ripple_delete", "Delete", ActionRingIcon::Merge),
-        function("resolve.add_marker", "M", ActionRingIcon::Star),
-        REDO,
-    ]),
+    Group::new(
+        "resolve.nodes",
+        &[
+            ADD_SERIAL,
+            function(
+                "resolve.add_node_before",
+                "Shift+S",
+                ActionRingIcon::ArrowLeft,
+            ),
+            ADD_PARALLEL,
+            ADD_LAYER,
+            ADD_OUTSIDE,
+            ADD_CIRCULAR,
+            COLOR_SPACE_TRANSFORM,
+            TOGGLE_NODE,
+            function("resolve.toggle_all_nodes", "Alt+D", ActionRingIcon::Group),
+            BYPASS_GRADES,
+        ],
+    ),
+    Group::new(
+        "resolve.editing",
+        &[
+            SPLIT_CLIP,
+            DELETE_CLIP,
+            function("resolve.ripple_delete", "Delete", ActionRingIcon::Merge),
+            function("resolve.add_marker", "M", ActionRingIcon::Star),
+            REDO,
+        ],
+    ),
 ];
 
 fn starter_set() -> Vec<(ActionRingSlot, ActionRingItem)> {

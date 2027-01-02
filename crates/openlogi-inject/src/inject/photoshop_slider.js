@@ -15,8 +15,20 @@
         brightnessEvent: { brightness: 0, center: 0 },
         vibrance: { vibrance: 0, saturation: 0, temperature: 0, tint: 0 },
         hueSaturation: { hue: 0, saturation: 0, lightness: 0 },
-        colorBalance: { 0: 0, 1: 0, 2: 0 }
+        colorBalance: { 0: 0, 1: 0, 2: 0 },
+        clarity: { clarity: 0, dehaze: 0 },
+        grainAdjustment: { grainAmount: 0 },
+        light: { highlights: 0, shadows: 0, whites: 0, blacks: 0 }
     };
+
+    // These are made with Photoshop's own settings first and changed then, since
+    // they have settings that are not known here.
+    var MADE_AS_THEY_ARE = { clarity: true, grainAdjustment: true, light: true };
+
+    // The class a kind has in Photoshop. Light is a mode of Brightness/Contrast.
+    function classOf(kind) {
+        return id(kind === "light" ? "brightnessEvent" : kind);
+    }
 
     function layerAt(put) {
         var reference = new ActionReference();
@@ -39,9 +51,20 @@
             if (list.count > 0) {
                 layer.kind = typeIDToStringID(list.getObjectType(0));
                 layer.settings = list.getObjectValue(0);
+                if (layer.kind === "brightnessEvent" && isLight(layer.settings)) {
+                    layer.kind = "light";
+                }
             }
         }
         return layer;
+    }
+
+    function isLight(settings) {
+        var key = id("brightnessMode");
+        return (
+            settings.hasKey(key) &&
+            settings.getEnumerationValue(key) === id("brightnessModeLight")
+        );
     }
 
     function flag(descriptor, name) {
@@ -103,11 +126,27 @@
     function number(descriptor, name) {
         var key = id(name);
         if (!descriptor || !descriptor.hasKey(key)) {
+            key = job.kind === "light" && descriptor ? keyLike(descriptor, name) : null;
+        }
+        if (key === null) {
             return null;
         }
         return descriptor.getType(key) === DescValueType.DOUBLETYPE
             ? descriptor.getDouble(key)
             : descriptor.getInteger(key);
+    }
+
+    // What Photoshop calls the settings of a Light layer is not documented, so the
+    // layer is asked for the one that begins like "highlight".
+    function keyLike(settings, name) {
+        var start = name.substring(0, name.length - 1);
+        for (var i = 0; i < settings.count; i++) {
+            var key = settings.getKey(i);
+            if (typeIDToStringID(key).toLowerCase().indexOf(start) === 0) {
+                return key;
+            }
+        }
+        return null;
     }
 
     // Photoshop leaves brightness and contrast out of the layer's description
@@ -178,6 +217,10 @@
     function settingsOf(values, layer) {
         var settings = new ActionDescriptor();
         var old = layer && layer.settings;
+        if (old) {
+            // Whatever else the layer is set to stays.
+            settings.fromStream(old.toStream());
+        }
         if (job.kind === "exposure" || job.kind === "hueSaturation") {
             settings.putEnumerated(id("presetKind"), id("presetKindType"), id("presetKindCustom"));
         }
@@ -222,13 +265,23 @@
                 luminosity = flag(old, "preserveLuminosity");
             }
             settings.putBoolean(id("preserveLuminosity"), luminosity);
+        } else if (job.kind === "light") {
+            var key = keyLike(old, job.key);
+            if (key === null) {
+                throw new Error("no " + job.key + " among " + namesIn(old));
+            }
+            putNumber(settings, key, values[job.key]);
         } else {
             for (var name in values) {
                 // Older versions know no temperature and tint.
                 var newer = name === "temperature" || name === "tint";
                 if (!newer || name === job.key || values[name] !== 0) {
-                    settings.putInteger(id(name), values[name]);
+                    putNumber(settings, id(name), values[name]);
                 }
+            }
+            if (job.kind === "vibrance" && !old) {
+                // The method without which temperature and tint do nothing.
+                settings.putBoolean(id("useLegacy"), false);
             }
             if (job.kind === "brightnessEvent") {
                 settings.putBoolean(id("useLegacy"), old ? flag(old, "useLegacy") : false);
@@ -237,26 +290,60 @@
         return settings;
     }
 
+    function putNumber(settings, key, value) {
+        if (settings.hasKey(key) && settings.getType(key) === DescValueType.DOUBLETYPE) {
+            settings.putDouble(key, value);
+        } else {
+            settings.putInteger(key, value);
+        }
+    }
+
+    function namesIn(settings) {
+        var names = [];
+        for (var i = 0; i < settings.count; i++) {
+            names.push(typeIDToStringID(settings.getKey(i)));
+        }
+        return names.join(" ");
+    }
+
+    // Photoshop records grain as a content layer and the older kinds as adjustment
+    // layers.
+    function layerClass() {
+        return id(job.kind === "grainAdjustment" ? "contentLayer" : "adjustmentLayer");
+    }
+
     function make(values, clipped) {
         var reference = new ActionReference();
-        reference.putClass(id("adjustmentLayer"));
+        reference.putClass(layerClass());
         var layer = new ActionDescriptor();
         if (clipped) {
             layer.putBoolean(id("group"), true);
         }
-        layer.putObject(id("type"), id(job.kind), settingsOf(values, null));
+        if (job.kind === "light") {
+            var mode = new ActionDescriptor();
+            mode.putEnumerated(
+                id("brightnessMode"),
+                id("brightnessMode"),
+                id("brightnessModeLight")
+            );
+            layer.putObject(id("type"), classOf(job.kind), mode);
+        } else if (MADE_AS_THEY_ARE[job.kind]) {
+            layer.putClass(id("type"), classOf(job.kind));
+        } else {
+            layer.putObject(id("type"), classOf(job.kind), settingsOf(values, null));
+        }
         var request = new ActionDescriptor();
         request.putReference(id("null"), reference);
-        request.putObject(id("using"), id("adjustmentLayer"), layer);
+        request.putObject(id("using"), layerClass(), layer);
         executeAction(id("make"), request, DialogModes.NO);
     }
 
     function change(values, layer) {
         var reference = new ActionReference();
-        reference.putEnumerated(id("adjustmentLayer"), id("ordinal"), id("targetEnum"));
+        reference.putEnumerated(layerClass(), id("ordinal"), id("targetEnum"));
         var request = new ActionDescriptor();
         request.putReference(id("null"), reference);
-        request.putObject(id("to"), id(job.kind), settingsOf(values, layer));
+        request.putObject(id("to"), classOf(job.kind), settingsOf(values, layer));
         executeAction(id("set"), request, DialogModes.NO);
     }
 
@@ -368,6 +455,9 @@
                 ? now + "|" + memoOf(target.id, keepsChange(memo, target.id), values)
                 : now + "|";
         }
+        if (!target && MADE_AS_THEY_ARE[job.kind]) {
+            return turnNewLayer(clipped);
+        }
         values[job.key] = next / 100;
         var made = !target;
         if (!made) {
@@ -381,6 +471,27 @@
         app.refresh();
         // Making the layer stays a step of its own.
         return next + "|" + memoOf(target.id, !made, values);
+    }
+
+    function turnNewLayer(clipped) {
+        var before = app.activeDocument.activeHistoryState;
+        try {
+            make(null, clipped);
+            var target = selectedLayer();
+            if (target.kind !== job.kind) {
+                throw new Error("made " + target.kind + " in place of " + job.kind);
+            }
+            var values = readValues(target, null);
+            var next = stepped(values[job.key]);
+            values[job.key] = next / 100;
+            change(values, target);
+            app.refresh();
+            return next + "|" + memoOf(target.id, true, values);
+        } catch (refused) {
+            // Leave no layer behind that does nothing.
+            app.activeDocument.activeHistoryState = before;
+            throw refused;
+        }
     }
 
     try {
