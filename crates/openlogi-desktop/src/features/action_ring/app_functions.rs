@@ -141,6 +141,14 @@ impl AppFunctions {
             .flat_map(|group| group.functions.iter().copied())
     }
 
+    /// The function `entry` was filled from. A shortcut someone typed or named
+    /// themselves is not one, even when it is the same chord.
+    pub(super) fn function_of(&self, entry: &ActionRingEntry) -> Option<Function> {
+        let label = entry.custom_label()?;
+        self.functions()
+            .find(|function| &function.action() == entry.action() && function.is_named(label))
+    }
+
     /// Every function, for the slot editor of the application's profile. The
     /// starter set is offered only while nothing has been saved that it would
     /// replace.
@@ -152,7 +160,7 @@ impl AppFunctions {
         on_picked: &Rc<dyn Fn(&mut gpui::App)>,
         pal: Palette,
     ) -> gpui::Div {
-        let current = current.and_then(function_of);
+        let current = current.and_then(|entry| self.function_of(entry));
         let mut row = 0usize;
         let mut library = v_flex()
             .child(editor_section(
@@ -255,26 +263,21 @@ impl Function {
     }
 }
 
-/// The function `entry` was filled from. A shortcut someone typed or named
-/// themselves is not one, even when it is the same chord.
-pub(super) fn function_of(entry: &ActionRingEntry) -> Option<Function> {
-    let label = entry.custom_label()?;
-    APPS.into_iter()
-        .flat_map(AppFunctions::functions)
-        .find(|function| &function.action() == entry.action() && function.is_named(label))
-}
-
 /// What a slot holds once `action` replaces its content. A function's name and
 /// icon describe that function only, so they go with it, while an icon the
-/// user chose stays.
+/// user chose stays. Applications share some shortcuts and names, such as a move
+/// tool on V, but not always the icon.
 pub(super) fn replacement(current: &ActionRingEntry, action: RingAction) -> ActionRingEntry {
-    let function = function_of(current);
+    let functions: Vec<Function> = APPS
+        .into_iter()
+        .filter_map(|app| app.function_of(current))
+        .collect();
     let icon = current
         .custom_icon()
-        .filter(|icon| function.is_none_or(|function| function.icon != *icon));
+        .filter(|icon| functions.iter().all(|function| function.icon != *icon));
     let label = current
         .custom_label()
-        .filter(|_| function.is_none())
+        .filter(|_| functions.is_empty())
         .map(str::to_owned);
     ActionRingEntry::presented(action, icon, label)
 }

@@ -34,7 +34,10 @@ fn every_function_is_a_distinct_named_shortcut() {
 
 #[test]
 fn a_stored_function_survives_the_config_file_and_a_language_change() {
-    for function in APPS.into_iter().flat_map(AppFunctions::functions) {
+    for (app, function) in APPS
+        .into_iter()
+        .flat_map(|app| app.functions().map(move |function| (app, function)))
+    {
         let russian = rust_i18n::t!(function.name_key, locale = "ru").into_owned();
         let entry = ActionRingEntry::presented(
             ring_action(function.action()),
@@ -44,7 +47,12 @@ fn a_stored_function_survives_the_config_file_and_a_language_change() {
         let text = toml::to_string(&entry).expect("serializes");
         let read: ActionRingEntry = toml::from_str(&text).expect("deserializes");
         assert_eq!(read, entry);
-        assert_eq!(function_of(&read), Some(function));
+        assert_eq!(app.function_of(&read), Some(function));
+        assert_eq!(
+            replacement(&read, ring_action(Action::Copy)),
+            ActionRingEntry::new(ring_action(Action::Copy)),
+            "{function:?} leaves something behind"
+        );
     }
 }
 
@@ -204,7 +212,7 @@ fn picking_a_function_fills_the_slot_and_another_action_replaces_it(cx: &mut Tes
     let saved = slots(cx);
     let top = &saved[&ActionRingSlot::Top];
     assert_eq!(
-        function_of(top).map(|f| f.name_key),
+        photoshop::APP.function_of(top).map(|f| f.name_key),
         Some("photoshop.merge_down")
     );
     assert_eq!(top.custom_icon(), Some(ActionRingIcon::Merge));
@@ -271,7 +279,7 @@ fn a_resolve_profile_offers_resolve_functions(cx: &mut TestAppContext) {
         let layout = &ring.per_app[&AppProfileKey::from(RESOLVE)];
         let top = layout.entry(ActionRingSlot::Top).expect("an action");
         assert_eq!(
-            function_of(top).map(|f| f.name_key),
+            resolve::APP.function_of(top).map(|f| f.name_key),
             Some("resolve.add_outside_node")
         );
     });
