@@ -65,7 +65,7 @@ pub(crate) const CLOUD: AppFunctions = AppFunctions {
 
 const PICK_ICON: ActionRingIcon = ActionRingIcon::Heart;
 
-const BEFORE_AFTER: Function = function("lightroom.before_after", "Y", ActionRingIcon::TwoLayers);
+const BEFORE_AFTER: Function = function("lightroom.before_after", "Y", ActionRingIcon::Swap);
 const AUTO_TONE: Function = function("lightroom.auto_tone", "Cmd+U", ActionRingIcon::Wand);
 const CROP: Function = function("lightroom.crop", "R", ActionRingIcon::Crop);
 const REMOVE: Function = function("lightroom.remove_tool", "Q", ActionRingIcon::Bandage);
