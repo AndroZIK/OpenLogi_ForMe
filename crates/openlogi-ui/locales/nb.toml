@@ -507,6 +507,7 @@ sound_output_description = "Velg én enhet å bytte til, eller flere å bytte me
 sound_output_loading = "Leter etter enheter…"
 sound_output_none = "Fant ingen lydutgang."
 sound_output_not_connected = "Ikke tilkoblet"
+active_app_volume = "Volum for aktivt program"
 scroll_up = "Rull opp"
 scroll_down = "Rull ned"
 scroll_left = "Rull til venstre"

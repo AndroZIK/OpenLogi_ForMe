@@ -56,6 +56,8 @@ pub enum Effect<'a> {
     Node(NodeEffect),
     /// Have Adobe Illustrator run a menu command.
     Illustrator(IllustratorCommand),
+    /// Mute or unmute the program in front.
+    ActiveAppMute,
     /// Fire a media/volume key.
     Media(MediaKey),
     /// Play sound through the next of these devices that is connected, or the
@@ -476,6 +478,7 @@ impl Action {
             Action::VolumeUp => Effect::Media(MediaKey::VolumeUp),
             Action::VolumeDown => Effect::Media(MediaKey::VolumeDown),
             Action::MuteVolume => Effect::Media(MediaKey::Mute),
+            Action::ActiveAppVolume => Effect::ActiveAppMute,
             Action::MuteMicrophone => Effect::Media(MediaKey::MicrophoneMute),
 
             Action::CycleDpiPresets

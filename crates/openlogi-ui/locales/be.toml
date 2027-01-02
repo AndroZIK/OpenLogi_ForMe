@@ -507,6 +507,7 @@ sound_output_description = "Выберыце адну прыладу, на як�
 sound_output_loading = "Пошук прылад…"
 sound_output_none = "Прылады вываду гуку не знойдзены."
 sound_output_not_connected = "Не падключана"
+active_app_volume = "Гучнасць актыўнай праграмы"
 scroll_up = "Пракруціць уверх"
 scroll_down = "Пракруціць уніз"
 scroll_left = "Пракруціць улева"

@@ -330,6 +330,12 @@ pub enum Action {
     /// Windows only. Choosing the slot only closes the ring, and as the binding
     /// of a button the action does nothing.
     AdjustPhotoshop(PhotoshopAdjustment),
+    /// The volume of the program in front. On the Actions Ring, the wheel
+    /// changes it while the pointer is on the slot.
+    ///
+    /// Windows only. Chosen like any other action, it mutes the program or
+    /// brings its sound back.
+    ActiveAppVolume,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -441,6 +447,7 @@ macro_rules! for_each_unit_action {
             MuteVolume "Mute" "actions.mute" Media Mute,
             NextAudioOutput "Next Sound Output" "actions.next_audio_output" Media Headphones only_on_windows,
             MuteMicrophone "Microphone Mute" "actions.mute_microphone" Media Mute,
+            ActiveAppVolume "Active Program Volume" "actions.active_app_volume" Media Volume only_on_windows,
             CycleDpiPresets "Cycle DPI Presets" "pointer.cycle_dpi_presets" Dpi Gauge,
             NextDpiPreset "Next DPI Preset" "pointer.next_dpi_preset" Dpi ArrowUp,
             PreviousDpiPreset "Previous DPI Preset" "pointer.previous_dpi_preset" Dpi ArrowDown,
@@ -462,6 +469,7 @@ impl Action {
     pub const fn slider(&self) -> Option<RingSlider> {
         match self {
             Self::AdjustPhotoshop(adjustment) => Some(RingSlider::Photoshop(*adjustment)),
+            Self::ActiveAppVolume => Some(RingSlider::ActiveAppVolume),
             _ => None,
         }
     }

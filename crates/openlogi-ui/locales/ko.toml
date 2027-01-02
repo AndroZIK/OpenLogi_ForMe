@@ -507,6 +507,7 @@ sound_output_description = "전환할 장치를 하나 선택하거나, 차례�
 sound_output_loading = "장치를 찾는 중…"
 sound_output_none = "사운드 출력을 찾을 수 없습니다."
 sound_output_not_connected = "연결되지 않음"
+active_app_volume = "활성 프로그램 볼륨"
 scroll_up = "위로 스크롤"
 scroll_down = "아래로 스크롤"
 scroll_left = "왼쪽으로 스크롤"

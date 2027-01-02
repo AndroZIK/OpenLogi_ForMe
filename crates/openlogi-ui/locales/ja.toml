@@ -507,6 +507,7 @@ sound_output_description = "切り替え先のデバイスを1つ選ぶか、順
 sound_output_loading = "デバイスを検索中…"
 sound_output_none = "サウンド出力が見つかりません。"
 sound_output_not_connected = "未接続"
+active_app_volume = "アクティブなアプリの音量"
 scroll_up = "上にスクロール"
 scroll_down = "下にスクロール"
 scroll_left = "左にスクロール"

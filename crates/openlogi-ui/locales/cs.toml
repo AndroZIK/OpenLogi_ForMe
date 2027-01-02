@@ -507,6 +507,7 @@ sound_output_description = "Vyberte jedno zařízení, na které se má přepnou
 sound_output_loading = "Hledání zařízení…"
 sound_output_none = "Nebyl nalezen žádný zvukový výstup."
 sound_output_not_connected = "Nepřipojeno"
+active_app_volume = "Hlasitost aktivního programu"
 scroll_up = "Posunout nahoru"
 scroll_down = "Posunout dolů"
 scroll_left = "Posunout doleva"

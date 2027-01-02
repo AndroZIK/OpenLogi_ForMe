@@ -507,6 +507,7 @@ sound_output_description = "Choisissez un appareil vers lequel basculer, ou plus
 sound_output_loading = "Recherche d’appareils…"
 sound_output_none = "Aucune sortie audio trouvée."
 sound_output_not_connected = "Non connecté"
+active_app_volume = "Volume du programme actif"
 scroll_up = "Défiler vers le haut"
 scroll_down = "Défiler vers le bas"
 scroll_left = "Défiler vers la gauche"

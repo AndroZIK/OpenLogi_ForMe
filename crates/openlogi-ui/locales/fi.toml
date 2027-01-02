@@ -507,6 +507,7 @@ sound_output_description = "Valitse yksi laite, johon vaihdetaan, tai useita, jo
 sound_output_loading = "Etsitään laitteita…"
 sound_output_none = "Äänilähtöä ei löytynyt."
 sound_output_not_connected = "Ei yhdistetty"
+active_app_volume = "Aktiivisen ohjelman äänenvoimakkuus"
 scroll_up = "Vieritä ylös"
 scroll_down = "Vieritä alas"
 scroll_left = "Vieritä vasemmalle"

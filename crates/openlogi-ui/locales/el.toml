@@ -507,6 +507,7 @@ sound_output_description = "Επιλέξτε μία συσκευή για ενα
 sound_output_loading = "Αναζήτηση συσκευών…"
 sound_output_none = "Δεν βρέθηκε έξοδος ήχου."
 sound_output_not_connected = "Μη συνδεδεμένη"
+active_app_volume = "Ένταση ενεργού προγράμματος"
 scroll_up = "Κύλιση προς τα πάνω"
 scroll_down = "Κύλιση προς τα κάτω"
 scroll_left = "Κύλιση προς τα αριστερά"

@@ -507,6 +507,7 @@ sound_output_description = "Kies één apparaat om naar over te schakelen, of me
 sound_output_loading = "Apparaten zoeken…"
 sound_output_none = "Geen geluidsuitvoer gevonden."
 sound_output_not_connected = "Niet verbonden"
+active_app_volume = "Volume van actief programma"
 scroll_up = "Omhoog scrollen"
 scroll_down = "Omlaag scrollen"
 scroll_left = "Naar links scrollen"

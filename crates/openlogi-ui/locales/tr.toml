@@ -507,6 +507,7 @@ sound_output_description = "Geçilecek bir cihaz veya sırayla aralarında geçi
 sound_output_loading = "Cihazlar aranıyor…"
 sound_output_none = "Ses çıkışı bulunamadı."
 sound_output_not_connected = "Bağlı değil"
+active_app_volume = "Etkin Programın Sesi"
 scroll_up = "Yukarı Kaydır"
 scroll_down = "Aşağı Kaydır"
 scroll_left = "Sola Kaydır"

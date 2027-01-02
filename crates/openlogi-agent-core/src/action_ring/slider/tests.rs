@@ -298,3 +298,16 @@ async fn turning_a_slider_keeps_the_ring_open() {
     assert!(!ring.manager.is_showing());
     assert!(!ring.manager.turn_slider(1.0), "the wheel is free again");
 }
+
+#[test]
+fn a_muted_program_shows_no_volume() {
+    let reading = |muted| SliderReading::from(openlogi_inject::AppVolume { percent: 40, muted });
+    assert_eq!(
+        (reading(false).text.as_str(), reading(false).level),
+        ("40%", 40)
+    );
+    assert_eq!(
+        (reading(true).text.as_str(), reading(true).level),
+        ("0%", 0)
+    );
+}

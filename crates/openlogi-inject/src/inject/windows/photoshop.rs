@@ -214,6 +214,11 @@ fn foreground_executable() -> Option<String> {
     // SAFETY: GetForegroundWindow takes no arguments, and a null or stale window
     // leaves `process_id` at 0.
     unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &raw mut process_id) };
+    process_executable(process_id)
+}
+
+/// `None` for a process that is gone or does not let itself be asked.
+pub(super) fn process_executable(process_id: u32) -> Option<String> {
     if process_id == 0 {
         return None;
     }

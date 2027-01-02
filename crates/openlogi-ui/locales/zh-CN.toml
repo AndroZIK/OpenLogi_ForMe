@@ -507,6 +507,7 @@ sound_output_description = "选择一个要切换到的设备，或选择多个�
 sound_output_loading = "正在查找设备…"
 sound_output_none = "未找到声音输出。"
 sound_output_not_connected = "未连接"
+active_app_volume = "当前程序音量"
 scroll_up = "向上滚动"
 scroll_down = "向下滚动"
 scroll_left = "向左滚动"

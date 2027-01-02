@@ -38,6 +38,8 @@ mod flick;
 mod space_switch;
 
 #[cfg(any(target_os = "windows", test))]
+mod app_volume;
+#[cfg(any(target_os = "windows", test))]
 mod illustrator;
 #[cfg(any(target_os = "windows", test))]
 mod node_effect;
@@ -176,6 +178,43 @@ impl PhotoshopSliders {
 pub fn mark_ring_origin() {
     #[cfg(target_os = "windows")]
     windows::mark_ring_origin();
+}
+
+/// The volume of one program, as the system's volume mixer shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AppVolume {
+    /// 0 to 100.
+    pub percent: u8,
+    /// A muted program keeps its `percent`.
+    pub muted: bool,
+}
+
+impl AppVolume {
+    /// Whether this system has a volume for each program.
+    pub const AVAILABLE: bool = cfg!(target_os = "windows");
+}
+
+/// Remember which program is in front as the Actions Ring opens. Its volume is
+/// the one that [`step_ring_program_volume`] changes.
+pub fn mark_ring_program() {
+    #[cfg(target_os = "windows")]
+    windows::mark_ring_program();
+}
+
+/// Make the program the Actions Ring was opened over louder, or quieter for
+/// negative steps, and return its volume. Zero steps only read it. `None` when
+/// it makes no sound, and on every system but Windows.
+///
+/// Blocks while the system looks for the program's sound, a few milliseconds.
+#[must_use]
+pub fn step_ring_program_volume(steps: i32) -> Option<AppVolume> {
+    #[cfg(target_os = "windows")]
+    return windows::step_ring_program(steps);
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = steps;
+        None
+    }
 }
 
 /// Before an action chosen on the Actions Ring that acts on what is under the

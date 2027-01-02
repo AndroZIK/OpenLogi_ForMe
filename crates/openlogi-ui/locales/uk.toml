@@ -507,6 +507,7 @@ sound_output_description = "Виберіть один пристрій, щоб �
 sound_output_loading = "Пошук пристроїв…"
 sound_output_none = "Пристрої виводу звуку не знайдено."
 sound_output_not_connected = "Не підключено"
+active_app_volume = "Гучність активної програми"
 scroll_up = "Прокрутити вгору"
 scroll_down = "Прокрутити вниз"
 scroll_left = "Прокрутити ліворуч"

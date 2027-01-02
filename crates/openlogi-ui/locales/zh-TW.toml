@@ -507,6 +507,7 @@ sound_output_description = "選擇一個要切換到的裝置，或選擇多個�
 sound_output_loading = "正在尋找裝置…"
 sound_output_none = "找不到音效輸出。"
 sound_output_not_connected = "未連接"
+active_app_volume = "目前程式音量"
 scroll_up = "向上捲動"
 scroll_down = "向下捲動"
 scroll_left = "向左捲動"

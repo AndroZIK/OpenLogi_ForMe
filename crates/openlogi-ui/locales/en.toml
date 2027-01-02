@@ -507,6 +507,7 @@ sound_output_description = "Choose one device to switch to, or several to switch
 sound_output_loading = "Looking for devices…"
 sound_output_none = "No sound output found."
 sound_output_not_connected = "Not connected"
+active_app_volume = "Active Program Volume"
 scroll_up = "Scroll Up"
 scroll_down = "Scroll Down"
 scroll_left = "Scroll Left"

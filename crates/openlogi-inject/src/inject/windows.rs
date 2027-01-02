@@ -4,12 +4,14 @@
     reason = "SendInput and the low-level keyboard hook are the Win32 APIs for synthetic input and for watching it"
 )]
 
+mod app_volume;
 mod illustrator;
 mod microphone;
 mod photoshop;
 mod text;
 mod text_focus;
 
+pub(super) use app_volume::{mark_ring_program, step_ring_program};
 pub(super) use text::type_text;
 pub(super) use text_focus::text_focus;
 
@@ -186,6 +188,7 @@ pub(super) fn execute(action: &Action) {
         Effect::AudioOutput(outputs) => super::switch_audio_output(outputs),
         Effect::Node(effect) => node_effect::apply(effect),
         Effect::Illustrator(command) => illustrator::run(command),
+        Effect::ActiveAppMute => app_volume::toggle_mute(),
         Effect::Media(key) => dispatch_media(key),
         Effect::Native(native) => dispatch_native(native),
         Effect::Script(script) => super::dispatch_script(script),

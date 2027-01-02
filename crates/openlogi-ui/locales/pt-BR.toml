@@ -507,6 +507,7 @@ sound_output_description = "Escolha um dispositivo para o qual mudar ou vários 
 sound_output_loading = "Procurando dispositivos…"
 sound_output_none = "Nenhuma saída de som encontrada."
 sound_output_not_connected = "Não conectado"
+active_app_volume = "Volume do programa ativo"
 scroll_up = "Rolar para Cima"
 scroll_down = "Rolar para Baixo"
 scroll_left = "Rolar para a Esquerda"

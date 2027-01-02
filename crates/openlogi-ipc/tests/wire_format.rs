@@ -1636,6 +1636,11 @@ fn ring_sliders() {
     );
 }
 
+#[test]
+fn active_app_volume_action() {
+    assert_wire(&Action::ActiveAppVolume, "5b");
+}
+
 /// Raw device values as varints, all of them past one byte.
 #[test]
 fn force_sensing_dtos_and_errors() {
