@@ -4,7 +4,7 @@ use openlogi_core::config::AppControls;
 
 use super::fn_lock::drain;
 use super::*;
-use crate::features::action_ring::app_functions::APPS;
+use crate::features::action_ring::{illustrator, photoshop, resolve};
 
 const INSTALLED: &str = r"c:\program files\blackmagic design\davinci resolve\resolve.exe";
 const ILLUSTRATOR: &str =
@@ -27,11 +27,11 @@ fn every_application_gets_its_own_controls() {
         .expect("a persistent mouse")
         .clone();
 
-    for (app, profile) in APPS.into_iter().zip([
-        "exe:photoshop.exe",
-        "exe:resolve.exe",
-        "exe:illustrator.exe",
-    ]) {
+    for (app, profile) in [
+        (&photoshop::APP, "exe:photoshop.exe"),
+        (&resolve::APP, "exe:resolve.exe"),
+        (&illustrator::APP, "exe:illustrator.exe"),
+    ] {
         assert!(!state.add_controls_of(app, &profile.into()).is_empty());
         assert!(state.add_controls_of(app, &profile.into()).is_empty());
     }
@@ -116,7 +116,7 @@ fn the_first_resolve_controls_are_brought_up_to_date_once() {
         .clone();
     let chord = |keys: &str| Action::CustomShortcut(keys.parse().expect("a valid chord"));
     let profile = AppProfileKey::from("exe:resolve.exe");
-    let resolve = APPS[1];
+    let resolve = &resolve::APP;
 
     let set_back_to_first = |state: &mut AppState, added: bool| {
         state.config.edit(|config| {
